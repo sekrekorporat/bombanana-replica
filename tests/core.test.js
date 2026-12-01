@@ -20,7 +20,7 @@ t('maze: goal reachable, markers unique per maze',()=>{
     while(q.length){const c=q.shift();for(const [d,[dx,dy,bit]] of Object.entries({up:[0,-1,1],right:[1,0,2],down:[0,1,4],left:[-1,0,8]})){if(cells[c]&bit){const nn=c+dx+dy*6;if(!seen.has(nn)){seen.add(nn);q.push(nn);}}}}
     assert(seen.has(m.goal),'seed '+s);}
 });
-function mkState(cfg,seed){const b=C.newBomb(C.mkCfg(cfg),seed);return {phase:'play',edge:b.edge,rules:b.rules,mods:b.mods,strikes:0,timeLeft:300,rate:1,cfg:C.mkCfg(cfg)};}
+function mkState(cfg,seed){const b=C.newBomb(C.mkCfg(cfg),seed);return {edge0:0,phase:'play',edge:b.edge,rules:b.rules,mods:b.mods,strikes:0,timeLeft:300,rate:1,cfg:C.mkCfg(cfg)};}
 t('wires: right cut solves, wrong cut strikes',()=>{
   const S=mkState({count:1,types:['wires']},5);const m=S.mods[0];
   const wrong=m.sol===0?1:0;assert.strictEqual(C.ACT.wires(m,'cut',wrong,S),'strike');
@@ -112,5 +112,44 @@ t('R7a callAllowed: listener accepts only listed links while it can hear',()=>{
   assert.strictEqual(C.callAllowed(L,'b','c','deaf'),false,'deaf never accepts');
   assert.strictEqual(C.callAllowed(L,'c','b','deaf'),false,'role changed to deaf -> reject');
   assert.strictEqual(C.callAllowed(null,'c','b','blind'),false,'no game, no voice');
+});
+
+// ---- M7 Direction (Braille number × light color -> arrow, 4 rounds) ----
+t('M7 direction: following the manual table solves in 4 rounds; wrong arrow strikes',()=>{
+  for(let s=1;s<200;s++){const S=mkState({count:1,types:['direction']},s);const m=S.mods[0];
+    assert.strictEqual(m.rounds.length,4);
+    for(const r of m.rounds){assert(r.n>=1&&r.n<=6);assert(C.DIR_LIGHTS.includes(r.light));}
+    let res;
+    for(let k=0;k<4;k++){const r=m.rounds[m.round];const want=S.rules.direction[r.n-1][C.DIR_LIGHTS.indexOf(r.light)];
+      if(k===1){const wrong=['up','right','down','left'].find(d=>d!==want);const before=m.round;assert.strictEqual(C.ACT.direction(m,'press',wrong,S),'strike');assert.strictEqual(m.round,before,'round kept after strike');}
+      res=C.ACT.direction(m,'press',want,S);}
+    assert.strictEqual(res,'solve','seed '+s);assert.strictEqual(C.ACT.direction(m,'press','up',S),null,'solved module ignores input');}
+});
+t('M7 direction manual: every number×light cell is an arrow',()=>{
+  for(let s=1;s<100;s++){const R=C.genRules(C.RNG(s));assert.strictEqual(R.direction.length,6);
+    for(const row of R.direction){assert.strictEqual(row.length,4);for(const d of row)assert(['up','right','down','left'].includes(d));}}
+});
+// ---- M8 Pressure chaos module ----
+t('M8 pressure: rises over time, Blind presses lower it, full gauge = strike + reset; never blocks the win',()=>{
+  const S=mkState({count:2,types:['wires'],chaos:1},7);const p=S.mods.find(m=>m.type==='pressure');
+  assert(p&&p.chaos,'chaos module added');assert.strictEqual(S.mods.length,3);
+  const t0=1000000;C.pressureReset(p,0.5,t0);
+  assert(Math.abs(C.pressureAt(p,t0+10000)-(0.5+10*p.rise))<1e-9);
+  assert.strictEqual(C.ACT.pressure(p,'press',null,S,t0+10000),'ok');
+  assert(Math.abs(C.pressureAt(p,t0+10000)-Math.max(0,0.5+10*p.rise-C.PRESSURE_DROP))<1e-9);
+  assert.strictEqual(C.pressureOver(p,t0+10000),false);
+  assert.strictEqual(C.pressureOver(p,t0+10000+200000),true);
+  // win ignores chaos modules
+  S.mods.forEach(m=>{if(!m.chaos)m.solved=true;});assert.strictEqual(C.bombDone(S),true);
+});
+t('M8 pressure only appears when cfg.chaos is on',()=>{
+  for(let s=1;s<50;s++){const b=C.newBomb(C.mkCfg({count:4}),s);assert(!b.mods.some(m=>m.chaos),'seed '+s);}
+});
+// ---- R8 Blind's hand: Deaf sees which module Blind is touching ----
+t('R8 hand marker goes only to Deaf (and the Blind itself)',()=>{
+  assert.strictEqual(C.SENSES.seesHand('deaf'),true);assert.strictEqual(C.SENSES.seesHand('blind'),true);assert.strictEqual(C.SENSES.seesHand('mute'),false);
+});
+t('number gestures go 1..10 and "no" is not a number',()=>{
+  assert.strictEqual(C.isNumEmote('n10'),true);assert.strictEqual(C.isNumEmote('n1'),true);assert.strictEqual(C.isNumEmote('no'),false);assert.strictEqual(C.isNumEmote('n0'),false);
 });
 console.log(n+' tests passed');

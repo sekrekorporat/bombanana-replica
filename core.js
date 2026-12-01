@@ -23,8 +23,10 @@ const COLORS={red:'#e53935',blue:'#1e63d6',yellow:'#fdd835',white:'#f4f4f4',blac
 const WIRE_COLORS=['red','blue','yellow','white','black','green'];
 const ORD=['first','second','third','fourth','fifth','sixth'];
 const SYMS=['🍌','🐍','⭐','🌙','☂️','⚓','🔔','🎈','🦴','🍄','🌵','🐟','🦀','👑','💎','🔑','🕷️','🌀','🔥','💀','🎃','🦷','🪐','🧲','🐙','🥥','🌶️','🐌','🎩','🧦'];
-const ALL_TYPES=['wires','button','keypad','simon','maze'];
-const TYPE_NAMES={wires:'Wires',button:'The Button',keypad:'Symbol Keypad',simon:'Simon Says',maze:'Invisible Maze'};
+const ALL_TYPES=['wires','button','keypad','simon','maze','direction'];
+const TYPE_NAMES={wires:'Wires',button:'The Button',keypad:'Symbol Keypad',simon:'Simon Says',maze:'Invisible Maze',direction:'Direction',pressure:'Pressure (chaos)'};
+const DIR_LIGHTS=['red','blue','green','yellow'];const ARROWS=['up','right','down','left'];
+const PRESSURE_DROP=0.22;
 const BTN_LABELS=['ABORT','DETONATE','HOLD','PRESS','PEEL'];
 const BTN_COLORS=['red','blue','yellow','white','green'];
 const STRIP_COLORS=['blue','white','yellow','red','green'];
@@ -125,7 +127,9 @@ function genMazeRules(r){
   for(const a of firsts){let b;do{b=r.int(0,35);}while(b===a);mazes.push({cells:genMazeCells(r),m:[a,b]});}
   return {mazes};
 }
-function genRules(r){return {wires:genWireRules(r),button:genButtonRules(r),keypad:genKeypadRules(r),simon:genSimonRules(r),maze:genMazeRules(r)};}
+function genDirectionRules(r){const t=[];for(let n=0;n<6;n++)t.push(DIR_LIGHTS.map(()=>r.pick(ARROWS)));return t;}
+// direction rules use their own stream so older rule sets keep the same values per seed
+function genRules(r){const o={wires:genWireRules(r),button:genButtonRules(r),keypad:genKeypadRules(r),simon:genSimonRules(r),maze:genMazeRules(r)};o.direction=genDirectionRules(r);return o;}
 
 /* ---------- module generation ---------- */
 const GEN={
@@ -158,6 +162,11 @@ const GEN={
     const len=Math.max(2,Math.min(6,cfg.simonLen||3));const seq=[];for(let i=0;i<len;i++)seq.push(r.pick(SIMON_COLORS));
     return {pos,seq,stage:1,input:0};
   },
+  direction(r){
+    const rounds=[];for(let i=0;i<4;i++)rounds.push({n:r.int(1,6),light:r.pick(DIR_LIGHTS)});
+    return {rounds,round:0,reveal:0};
+  },
+  pressure(r,cfg){return {chaos:true,solved:false,rise:(cfg.pressureRise||1/40),p0:0.15,t0:0};},
   maze(r,cfg,e,R){
     const idx=r.int(0,R.maze.mazes.length-1);let me,goal;
     do{me=r.int(0,35);goal=r.int(0,35);}while(Math.abs(me%6-goal%6)+Math.abs(((me/6)|0)-((goal/6)|0))<5);
@@ -172,24 +181,25 @@ const CAMPAIGN=[
   {name:'First Banana',count:1,types:['wires'],time:300,strikes:3,wmax:4},
   {name:'Big Red Button',count:2,types:['wires','button'],time:300,strikes:3},
   {name:'Weird Symbols',count:3,types:['wires','button','keypad'],time:300,strikes:3},
-  {name:'Simon Ape',count:3,types:['simon','wires','keypad'],time:300,strikes:3},
+  {name:'Simon Ape',count:3,types:['simon','direction','keypad'],time:300,strikes:3},
   {name:'Invisible Maze',count:4,types:['maze','wires','button','keypad'],time:330,strikes:3,haz:{outage:1}},
   {name:'Blackout',count:4,types:ALL_TYPES,time:300,strikes:3,haz:{outage:1,alarm:1}},
-  {name:'Jungle Chaos',count:5,types:ALL_TYPES,time:330,strikes:2,haz:HAZ_ALL,simonLen:4},
-  {name:'Monkey Panic',count:5,types:ALL_TYPES,time:300,strikes:2,haz:HAZ_ALL,hazFreq:1.4,simonLen:4},
-  {name:'Almost Ripe',count:6,types:ALL_TYPES,time:330,strikes:2,haz:HAZ_ALL,hazFreq:1.4,simonLen:4},
-  {name:'Banana King',count:7,types:ALL_TYPES,time:360,strikes:1,haz:HAZ_ALL,hazFreq:1.8,simonLen:5}
+  {name:'Jungle Chaos',count:5,types:ALL_TYPES,time:330,strikes:2,haz:HAZ_ALL,simonLen:4,chaos:1},
+  {name:'Monkey Panic',count:5,types:ALL_TYPES,time:330,strikes:2,haz:HAZ_ALL,hazFreq:1.4,simonLen:4,chaos:1},
+  {name:'Almost Ripe',count:6,types:ALL_TYPES,time:360,strikes:2,haz:HAZ_ALL,hazFreq:1.4,simonLen:4,chaos:1},
+  {name:'Banana King',count:7,types:ALL_TYPES,time:390,strikes:2,haz:HAZ_ALL,hazFreq:1.8,simonLen:5,chaos:1}
 ];
 function endlessCfg(wave){
   const count=Math.min(wave+1,9);
-  return mkCfg({count,types:ALL_TYPES,time:Math.max(90,60+55*count-6*wave),strikes:3,haz:wave>=3?HAZ_ALL:{},hazFreq:1+wave*0.08,simonLen:Math.min(5,3+Math.floor(wave/4))});
+  return mkCfg({count,types:ALL_TYPES,time:Math.max(90,60+55*count-6*wave),strikes:3,chaos:wave>=4?1:0,haz:wave>=3?HAZ_ALL:{},hazFreq:1+wave*0.08,simonLen:Math.min(5,3+Math.floor(wave/4))});
 }
 
 function newBomb(cfg,seed){
   const r=RNG(seed);const rules=genRules(RNG(Math.imul(seed,2654435761)>>>0));const edge=genEdge(r);
   const types=(cfg.types&&cfg.types.length)?cfg.types:ALL_TYPES;const list=[];let pool=[];
   for(let i=0;i<cfg.count;i++){if(!pool.length)pool=r.shuffle(types);list.push(pool.pop());}
-  const mods=r.shuffle(list).map((t,i)=>Object.assign({id:i,type:t,solved:false},GEN[t](r,cfg,edge,rules)));
+  const order=r.shuffle(list);if(cfg.chaos)order.push('pressure');
+  const mods=order.map((t,i)=>Object.assign({id:i,type:t,solved:false},GEN[t](r,cfg,edge,rules)));
   return {edge,rules,mods};
 }
 
@@ -216,6 +226,12 @@ const ACT={
     if(color===tbl[m.seq[m.input]]){m.input++;if(m.input>=m.stage){m.stage++;m.input=0;if(m.stage>m.seq.length)return 'solve';}return 'ok';}
     m.input=0;return 'strike';
   },
+  direction(m,a,arg,S){
+    if(m.solved||a!=='press'||!ARROWS.includes(arg))return null;const r=m.rounds[m.round];if(!r)return null;
+    const want=S.rules.direction[r.n-1][DIR_LIGHTS.indexOf(r.light)];
+    if(arg!==want)return 'strike';m.round++;return m.round>=m.rounds.length?'solve':'ok';
+  },
+  pressure(m,a,arg,S,now){if(a!=='press')return null;now=now||Date.now();pressureReset(m,Math.max(0,pressureAt(m,now)-PRESSURE_DROP),now);return 'ok';},
   maze(m,a,arg,S){
     if(a!=='move'||!DIRS[arg])return null;const [dx,dy,bit]=DIRS[arg];
     const cells=S.rules.maze.mazes[m.mz].cells;const x=m.me%6,y=(m.me/6)|0;
@@ -225,12 +241,19 @@ const ACT={
 };
 
 
+/* ---- chaos: pressure gauge (M8) ---- */
+function pressureAt(m,now){return Math.min(1,Math.max(0,m.p0+(now-m.t0)/1000*m.rise));}
+function pressureReset(m,p,now){m.p0=p;m.t0=now;}
+function pressureOver(m,now){return pressureAt(m,now)>=1;}
+function bombDone(S){return S.mods.every(x=>x.solved||x.chaos);}
+const isNumEmote=e=>/^n([1-9]|10)$/.test(e);
 /* ---- senses routing (SPEC R4a/R4b/R7) ---- */
 const SENSES={
   canSendGesture:r=>!!r,
   canSeeGesture:r=>r==='mute'||r==='deaf',   // Blind can't see
   canSpeak:r=>r==='blind'||r==='deaf',       // Mute can't speak
-  canHear:r=>r==='blind'||r==='mute'         // Deaf can't hear
+  canHear:r=>r==='blind'||r==='mute',        // Deaf can't hear
+  seesHand:r=>r==='deaf'||r==='blind'        // R8: Deaf sees which module Blind is touching
 };
 // what the host forwards to a recipient with role r for an emote fx (null = nothing)
 function emoteFor(r,fx){
@@ -250,4 +273,4 @@ function callAllowed(links,from,to,myRole){
   if(!links||!SENSES.canHear(myRole))return false;
   return links.some(l=>l.from===from&&l.to===to);
 }
-if(typeof module!=='undefined')module.exports={SENSES,emoteFor,voiceLinks,callAllowed,RNG,newBomb,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,genRules,edgeVowel};
+if(typeof module!=='undefined')module.exports={DIR_LIGHTS,PRESSURE_DROP,pressureAt,pressureReset,pressureOver,bombDone,isNumEmote,SENSES,emoteFor,voiceLinks,callAllowed,RNG,newBomb,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,genRules,edgeVowel};

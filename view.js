@@ -65,6 +65,24 @@ const MOD_HTML={
   }
 };
 
+const BRAILLE=['','⠁','⠃','⠉','⠙','⠑','⠋'];
+const ARROW_CH={up:'▲',right:'▶',down:'▼',left:'◀'};
+MOD_HTML.direction=function(m,role){
+  const r=m.rounds[Math.min(m.round,m.rounds.length-1)];const B=role==='blind';
+  const prog=m.rounds.map((_,i)=>`<i class="led ${i<m.round?'on':''}"></i>`).join('');
+  const rev=typeof C!=='undefined'&&C.reveal&&C.reveal[m.id]>Date.now();
+  const mid=m.solved?'✔':B?(rev?dots(r.n):`<span class="braille">${BRAILLE[r.n]}</span>`):'<span class="plate"></span>';
+  const arrow=d=>`<button class="darrow da-${d}" data-el="d${d}" data-a="press" data-arg="${d}">${ARROW_CH[d]}</button>`;
+  return `<div class="dirmod"><i class="dlight" data-el="light" style="--lc:${m.solved?'#333':colorFor(role,r.light)}"></i>
+    ${arrow('up')}${arrow('left')}<div class="dmid" data-el="mid" ${B&&!m.solved?'data-read="1"':''}>${mid}</div>${arrow('right')}${arrow('down')}</div><div class="stages">${prog}</div>`;
+};
+MOD_HTML.pressure=function(m,role){
+  const B=role==='blind';
+  const arc=B?'<path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="#eee" stroke-width="10"/>'
+    :'<path d="M10 60 A50 50 0 0 1 85.4 16.7" fill="none" stroke="#1e63d6" stroke-width="10"/><path d="M85.4 16.7 A50 50 0 0 1 110 60" fill="none" stroke="#e53935" stroke-width="10"/>';
+  return `<div class="presmod"><svg viewBox="0 0 120 66" class="gauge" data-el="gauge">${arc}<line class="needle" x1="60" y1="60" x2="60" y2="16" stroke="${B?'#fff':'#111'}" stroke-width="4" stroke-linecap="round" data-mod="${m.id}"/><circle cx="60" cy="60" r="6" fill="${B?'#fff':'#111'}"/></svg>
+    <div class="presbtn" data-el="pbtn" data-a="press"></div></div>`;
+};
 function modHTML(m,role,i,S){
   return `<div class="mod mod-${m.type} ${m.solved?'solved':''}" data-mod="${i}">${modHead(m,role,i)}<div class="mbody">${MOD_HTML[m.type](m,role,S)}</div><div class="smoke">💨💨</div></div>`;
 }
@@ -132,12 +150,23 @@ const MANUAL={
     return `<h3>🟡 Simon Says</h3><p>The pads flash a sequence that grows every stage. Each time, press the <b>whole sequence so far</b>, translating every flashed color with the table. Wrong pad = strike and the stage restarts. Note: the table changes after a strike!</p>
      <p><b>Serial number has a vowel (A, E, I, O, U):</b></p>${tbl(S.rules.simon.v,'vowel')}<p><b>No vowel:</b></p>${tbl(S.rules.simon.n,'no vowel')}`;
   },
+  direction(S){
+    const R=S.rules.direction;
+    return `<h3>🧭 Direction</h3><p>Four arrows around a middle panel, a light in the top-right corner. The middle panel has a <b>Braille number</b>: only the 🙈 Blind monkey can read it (by touching it). The 🙉 Deaf monkey sees the light color.</p>
+     <p>Find the row for the number and the column for the light, press that arrow. Do it <b>4 rounds</b> in a row (number and light change every round). Wrong arrow = strike, same round again.</p>
+     <table class="stbl"><tr><th>#</th>${DIR_LIGHTS.map(c=>'<th>'+cw(c)+' light</th>').join('')}</tr>${R.map((row,i)=>`<tr><td><b>${i+1}</b></td>${row.map(d=>'<td class="arr">'+ARROW_CH[d]+'</td>').join('')}</tr>`).join('')}</table>`;
+  },
+  pressure(S){
+    return `<h3>⏲️ Pressure (chaos)</h3><p>A chaos module never gets solved: it just has to be kept alive until every other module is done.</p>
+     <p>The needle keeps rising from <span class="cw" style="--c:#1e63d6">blue</span> into <span class="cw" style="--c:#e53935">red</span>. Each press of the big round button pushes it back down a bit. If the needle hits the end = <b>strike</b> (then it drops back a little and keeps rising).</p>
+     <p>The 🙈 Blind monkey can see the needle as an outline but not the colors. Someone should keep an eye on it and call for a pause.</p>`;
+  },
   maze(S){
     return `<h3>🌀 Invisible Maze</h3><p>The maze module shows two green circles. Find the maze below with circles in the same places. Guide the <b>square</b> (you) to the <b>triangle</b> with the arrows. Walls are invisible on the bomb: walking into one = strike.</p>
      <div class="mazes">${S.rules.maze.mazes.map((mz,i)=>`<div class="mzbox"><div class="kh">Maze ${i+1}</div>${mazeSVG(mz,true)}</div>`).join('')}</div>`;
   }
 };
-function manualPages(S){return ['intro'].concat(ALL_TYPES.filter(t=>S.mods.some(m=>m.type===t)));}
+function manualPages(S){return ['intro'].concat(ALL_TYPES.concat(['pressure']).filter(t=>S.mods.some(m=>m.type===t)));}
 function manualHTML(S,page){
   const pages=manualPages(S);if(!pages.includes(page))page='intro';
   const tabs=pages.map(p=>`<button class="mtab ${p===page?'on':''}" data-page="${p}">${p==='intro'?'📖 Intro':TYPE_NAMES[p]}</button>`).join('');
@@ -148,11 +177,11 @@ function manualHTML(S,page){
 const EMOTES=[
   {g:'Gestures',items:[['wave','👋'],['yes','👍'],['no','👎'],['what','❓'],['panic','😱'],['please','🙏'],['shh','🤫'],['party','🎉'],['look','👀'],['done','✅']]},
   {g:'Actions',items:[['cut','✂️'],['tap','👇'],['hold','✊'],['letgo','🖐️'],['up','⬆️'],['down','⬇️'],['left','⬅️'],['right','➡️'],['wait','⏳'],['this','👉']]},
-  {g:'Numbers',items:[1,2,3,4,5,6].map(n=>['n'+n,String(n)])},
+  {g:'Numbers',items:[1,2,3,4,5,6,7,8,9,10].map(n=>['n'+n,String(n)])},
   {g:'Color cards',items:WIRE_COLORS.map(c=>['c_'+c,c])},
 ];
 function emoteFace(e,role){
-  if(e.startsWith('n'))return role==='blind'?dots(+e.slice(1)):`<b class="num">${e.slice(1)}</b>`;
+  if(isNumEmote(e))return role==='blind'?dots(+e.slice(1)):`<b class="num">${e.slice(1)}</b>`;
   if(e.startsWith('c_')){const c=e.slice(2);return `<i class="card" style="--c:${colorFor(role,c)}"></i>`;}
   for(const g of EMOTES)for(const it of g.items)if(it[0]===e)return it[1];
   if(e==='banana')return '🍌';if(e==='slap')return '🖐️💥';

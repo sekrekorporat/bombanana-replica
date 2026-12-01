@@ -47,9 +47,12 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
         if(S.hazards.some(h=>h.type==='smoke'&&h.mod===m.mod&&h.until>now)&&m.a!=='up')return;
         const res=ACT[md.type](md,m.a,m.arg,S,now);
         if(res==='strike')this.strike(m.mod);
-        else if(res==='solve'){md.solved=true;this.fx({k:'solve',mod:m.mod});if(S.mods.every(x=>x.solved)){this.end('won');return;}}
+        else if(res==='solve'){md.solved=true;this.fx({k:'solve',mod:m.mod});if(bombDone(S)){this.end('won');return;}}
         if(res)this.state();
         return;}
+      case 'hand':{if(this.roleOf(id)!=='blind'||!this.S||this.S.phase!=='play')return;const fx={t:'fx',k:'hand',mod:+m.mod|0,now:Date.now()};
+        if(this.solo){Net.broadcast(fx);return;}
+        for(const pid in this.players)if(SENSES.seesHand(this.players[pid].role))Net.sendTo(pid,fx);return;}
       case 'point':{const r=this.roleOf(id);if(r!=='deaf'&&r!=='blind')return;this.fx({k:'point',from:r,mod:m.mod,el:String(m.el).slice(0,12)});return;}
       case 'emote':{const r=this.roleOf(id);if(!r)return;const fx={t:'fx',k:'emote',from:r,e:String(m.e).slice(0,12),target:ROLE_KEYS.includes(m.target)?m.target:null,now:Date.now()};
         if(this.solo){Net.broadcast(fx);return;} // solo: one device plays all 3 views, the client filters per view
@@ -62,7 +65,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     const L=this.L;
     if(L.mode==='campaign')return mkCfg(CAMPAIGN[L.level]);
     if(L.mode==='endless')return endlessCfg(wave);
-    const c=L.custom;return mkCfg({count:Math.max(1,Math.min(12,+c.count||4)),types:c.types.length?c.types:ALL_TYPES,time:Math.max(30,Math.min(3600,+c.time||300)),strikes:Math.max(1,Math.min(9,+c.strikes||3)),haz:c.haz,simonLen:+c.simonLen||3,speedup:!!c.speedup});
+    const c=L.custom;return mkCfg({count:Math.max(1,Math.min(12,+c.count||4)),types:c.types.length?c.types:ALL_TYPES,time:Math.max(30,Math.min(3600,+c.time||300)),strikes:Math.max(1,Math.min(9,+c.strikes||3)),haz:c.haz,simonLen:+c.simonLen||3,speedup:!!c.speedup,chaos:c.chaos?1:0});
   },
   start(wave){
     clearTimeout(this.waveTimer);
@@ -70,6 +73,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     const L=this.L;
     this.S={phase:'play',mode:L.mode,level:L.level,levelName:L.mode==='campaign'?CAMPAIGN[L.level].name:(L.mode==='endless'?'Wave '+wave:'Custom bomb'),
       wave,cfg,seed,edge:b.edge,rules:b.rules,mods:b.mods,timeLeft:cfg.time,rate:1,strikes:0,maxStrikes:cfg.strikes,hazards:[],end:null,voice:this.voiceLinks()};
+    for(const md of this.S.mods)if(md.type==='pressure')pressureReset(md,0.15,Date.now());
     this.last=Date.now();this.nextHaz=Date.now()+(20000+Math.random()*20000)/(cfg.hazFreq||1);
     this.state();this.fx({k:'start'});
   },
@@ -91,6 +95,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     S.timeLeft-=dt*S.rate;
     if(S.timeLeft<=0){S.timeLeft=0;this.end('boom');return;}
     const before=S.hazards.length;S.hazards=S.hazards.filter(h=>h.until>now);let changed=before!==S.hazards.length;
+    for(const md of S.mods)if(md.type==='pressure'&&pressureOver(md,now)){pressureReset(md,0.35,now);this.strike(md.id);if(S.phase!=='play'){return;}changed=true;}
     const hz=Object.keys(S.cfg.haz||{}).filter(k=>S.cfg.haz[k]);
     if(hz.length&&now>=this.nextHaz){
       const type=hz[Math.floor(Math.random()*hz.length)];const unsolved=S.mods.map((m,i)=>i).filter(i=>!S.mods[i].solved);
@@ -105,7 +110,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
 };
 
 /* ===================== CLIENT ===================== */
-const C={fxLog:[],id:null,L:null,S:null,base:null,offset:0,role:null,page:'intro',pointMode:false,chat:[],gest:[],points:[],holding:null,
+const C={fxLog:[],hand:null,reveal:{},id:null,L:null,S:null,base:null,offset:0,role:null,page:'intro',pointMode:false,chat:[],gest:[],points:[],holding:null,
   lastSec:null,haz:new Set(),bombKey:null};
 window.BN={C,Host};
 
@@ -154,6 +159,7 @@ function helpHTML(){
   <p><b>Voice</b> (🎙️ button, online only): 🙈 talks and hears, 🙉 talks but hears nobody, 🙊 only listens. So 🙈 → 🙊 and 🙉 → 🙈+🙊. The 🚨 alarm drowns out voice too.</p>
   <p><b>Gestures</b> (🖐️ button): anyone can send them, but only 🙊 and 🙉 can see them – 🙈 is blind. Numbers, color cards, actions, 🍌 banana throws and slaps (🙈 still feels a banana or a slap).</p>
   <p><b>Pointing:</b> 🙉 taps anything on the bomb to point at it; 🙈 sees the highlight. 🙈 can switch on 👉 point mode to ask "what is THIS?".</p>
+  <p><b>Modules:</b> wires, button, symbol keypad, Simon, invisible maze, 🧭 Direction (only 🙈 can read its Braille number by touching it) and the ⏲️ Pressure gauge (chaos: never solved, keep pushing the needle back). 🙉 sees a ✋ on the module 🙈 is touching.</p>
   <p><b>Hazards:</b> 🌑 power outage (screens go dark), 🚨 alarm (nobody can read chat), 💨 smoke (a module is covered).</p>
   <p>Use the in-game voice (it follows the monkeys' rules), not a Discord call — that's the whole joke. Room host keeps the game going; don't close the host tab.</p>
   <p class="muted">Unofficial fan replica inspired by BOMBANANA by Lefto Studio. Original code and art, no assets from the real game.</p></div>`;
@@ -185,7 +191,7 @@ function renderLobby(){
         <label>Strikes until 💥 <input type="number" id="cStrikes" min="1" max="9" value="${c.strikes}"></label>
         <label>Simon length <input type="number" id="cSimon" min="2" max="6" value="${c.simonLen}"></label>
         <div class="checks">${ALL_TYPES.map(t=>`<label><input type="checkbox" class="cType" value="${t}" ${c.types.includes(t)?'checked':''}> ${TYPE_NAMES[t]}</label>`).join('')}</div>
-        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Alarm</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label></div></div>`;}
+        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Alarm</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label><label><input type="checkbox" id="cChaos" ${c.chaos?'checked':''}> ⏲️ Pressure gauge (chaos)</label></div></div>`;}
     const ready=L.solo||(L.players.length===3&&ROLE_KEYS.every(r=>L.players.some(p=>p.role===r)));
     h+=`<div class="row">${L.solo?'':'<button id="btnRand">🎲 Random roles</button>'}<button id="btnStart" class="big go" ${ready?'':'disabled'}>💣 START</button></div>`;
     if(!ready)h+='<p class="small muted">Need 3 monkeys with 3 different roles to start.</p>';
@@ -201,7 +207,7 @@ function renderLobby(){
   for(const el of document.querySelectorAll('.mode'))el.onclick=()=>Net.send({t:'setMode',mode:el.dataset.mode});
   for(const el of document.querySelectorAll('.lvl'))el.onclick=()=>Net.send({t:'setMode',level:+el.dataset.lvl});
   const cust=$('.custom');if(cust)cust.onchange=()=>{const c={time:+$('#cTime').value,count:+$('#cCount').value,strikes:+$('#cStrikes').value,simonLen:+$('#cSimon').value,
-    types:[...document.querySelectorAll('.cType:checked')].map(x=>x.value),haz:{outage:$('#hOut').checked?1:0,alarm:$('#hAl').checked?1:0,smoke:$('#hSm').checked?1:0},speedup:$('#cSpeed').checked};Net.send({t:'setMode',custom:c});};
+    types:[...document.querySelectorAll('.cType:checked')].map(x=>x.value),haz:{outage:$('#hOut').checked?1:0,alarm:$('#hAl').checked?1:0,smoke:$('#hSm').checked?1:0},speedup:$('#cSpeed').checked,chaos:$('#cChaos').checked?1:0};Net.send({t:'setMode',custom:c});};
   const r=$('#btnRand');if(r)r.onclick=()=>Net.send({t:'randomRoles'});
   const s=$('#btnStart');if(s)s.onclick=()=>{SFX.init();Net.send({t:'start'});};
   $('#btnLeave').onclick=()=>{location.href=location.pathname;};
@@ -236,7 +242,7 @@ function renderGame(){
       });
     }else{const sc=$('#main').scrollTop;$('#main').innerHTML='<div class="bomb">'+bombHTML(S,role)+'</div>';$('#main').scrollTop=sc;C.bombKey=key;}
   }
-  applyPoints();applyHazards(true);
+  applyPoints();applyHand();applyHazards(true);
   // chat input rights
   const canType=role==='blind'||role==='deaf';
   $('#chatform').classList.toggle('hidden',!canType);$('#mutenote').classList.toggle('hidden',canType);
@@ -269,7 +275,7 @@ function renderGest(){
 function onFx(m){
   const role=myRole();C.fxLog.push(m.k);if(C.fxLog.length>200)C.fxLog.shift();
   switch(m.k){
-    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
+    case 'start':C.chat=[];C.gest=[];C.points=[];C.hand=null;C.reveal={};C.page='intro';C.bombKey=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
     case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);{const el=document.querySelector(`.mod[data-mod="${m.mod}"]`);if(el){el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),600);}}break;
     case 'solve':SFX.solve();break;
     case 'won':SFX.win();break;
@@ -291,6 +297,7 @@ function onFx(m){
     case 'felt': // R4b: Blind feels the hit, nothing else
       if(m.e==='banana'){SFX.banana();bananaHit(null);}else{SFX.slap();slapped(null);}
       break;
+    case 'hand':if(!SENSES.seesHand(role))break;C.hand={mod:m.mod,until:Date.now()+4000};applyHand();setTimeout(applyHand,4100);break;
     case 'point':
       C.points.push({mod:m.mod,el:m.el,from:m.from,until:Date.now()+3500});applyPoints();setTimeout(applyPoints,3600);
       if(m.from!==role)SFX.click();break;
@@ -306,6 +313,11 @@ function applyPoints(){
   for(const p of C.points){
     const el=document.querySelector(`[data-mod="${p.mod}"] [data-el="${p.el}"]`);if(el)el.classList.add('pointed',p.from==='blind'?'pb':'pd');
   }
+}
+function applyHand(){
+  const h=C.hand&&C.hand.until>Date.now()?C.hand:null;
+  for(const el of document.querySelectorAll('.mod.hand'))if(!h||+el.dataset.mod!==h.mod)el.classList.remove('hand');
+  if(h&&SENSES.seesHand(myRole())){const el=document.querySelector(`.mod[data-mod="${h.mod}"]`);if(el)el.classList.add('hand');}
 }
 function flash(kind){const f=$('#flash');f.className='flash '+kind;void f.offsetWidth;f.classList.add('go');}
 function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
@@ -363,7 +375,9 @@ function showResult(){
 function solutionText(m,S){
   switch(m.type){case 'wires':return 'cut wire '+(m.sol+1);case 'button':return m.sol;case 'keypad':return m.order.join(' ');
     case 'simon':{const t=S.rules.simon[edgeVowel(S.edge)?'v':'n'][Math.min(S.strikes,2)];return m.seq.map(c=>t[c]).join(', ');}
-    case 'maze':return 'maze '+(m.mz+1);}return '';
+    case 'maze':return 'maze '+(m.mz+1);
+    case 'direction':{const r=m.rounds[m.round]||m.rounds[0];return 'round '+(m.round+1)+': '+r.n+' × '+r.light+' → '+S.rules.direction[r.n-1][DIR_LIGHTS.indexOf(r.light)];}
+    case 'pressure':return 'keep pressing the button (chaos)';}return '';
 }
 function openOverlay(h){const o=$('#overlay');o.innerHTML='<div class="ovin">'+h+'</div>';o.classList.remove('hidden');}
 function closeOverlay(){$('#overlay').classList.add('hidden');}
@@ -373,7 +387,9 @@ window.closeOverlay=closeOverlay;
 function initGameInput(){
   const main=$('#main');
   main.addEventListener('pointerdown',e=>{
-    SFX.init();const t=e.target.closest('[data-el]');if(!t)return;const modEl=t.closest('[data-mod]');if(!modEl)return;
+    SFX.init();
+    {const mm=e.target.closest('.mod');if(mm&&myRole()==='blind')sendHand(+mm.dataset.mod);}
+    const t=e.target.closest('[data-el]');if(!t)return;const modEl=t.closest('[data-mod]');if(!modEl)return;
     const role=myRole();const mod=+modEl.dataset.mod;
     if(role==='deaf'||(role==='blind'&&C.pointMode)){Net.send({t:'point',mod,el:t.dataset.el});e.preventDefault();return;}
     if(role!=='blind'||!C.S||C.S.phase!=='play')return;
@@ -381,7 +397,9 @@ function initGameInput(){
   });
   const up=()=>{if(C.holding!==null){Net.send({t:'act',mod:C.holding,a:'up'});C.holding=null;}};
   window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  main.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||myRole()!=='blind')return;const mm=e.target.closest('.mod');if(mm)sendHand(+mm.dataset.mod);});
   main.addEventListener('click',e=>{
+    const rd=e.target.closest('[data-read]');if(rd&&myRole()==='blind'&&!C.pointMode){const mod=+rd.closest('[data-mod]').dataset.mod;C.reveal[mod]=Date.now()+2500;SFX.click();rerenderMod(mod);setTimeout(()=>rerenderMod(mod),2600);return;}
     const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;return;}
     const t=e.target.closest('[data-a]');if(!t||t.dataset.a==='hold')return;
     const role=myRole();if(role!=='blind'||C.pointMode||!C.S||C.S.phase!=='play')return;
@@ -397,6 +415,9 @@ function initGameInput(){
   $('#btnMenu').onclick=()=>{if(confirm('Leave the game?'))location.href=location.pathname;};
   $('#btnSound').onclick=()=>{SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';};
 }
+let lastHand={mod:-9,t:0};
+function sendHand(mod){const now=Date.now();if(mod===lastHand.mod&&now-lastHand.t<1500)return;lastHand={mod,t:now};Net.send({t:'hand',mod});}
+function rerenderMod(i){const S=C.S;if(!S||!S.mods[i])return;const el=document.querySelector(`.mod[data-mod="${i}"]`);if(!el)return;const tmp=document.createElement('div');tmp.innerHTML=modHTML(S.mods[i],myRole(),i,S);el.replaceWith(tmp.firstElementChild);applyHand();applyPoints();}
 function openWheel(){
   const role=myRole();
   let h='<div class="wheel"><div class="wh">'+(SENSES.canSeeGesture(role)?'Gesture (🙊 and 🙉 see it)':'Gesture – the others see it, you won\'t (you\'re blind)')+'</div>';
@@ -426,6 +447,7 @@ function frame(){
       const lp=m.lastPress&&hostNow()-m.lastPress.t<250?m.lastPress.p:null;
       for(const p of el.querySelectorAll('.pad'))p.classList.toggle('lit',p.dataset.color===lit||p.dataset.el==='s'+lp);
     }
+    for(const n of document.querySelectorAll('.needle')){const md=S.mods[+n.dataset.mod];if(!md)continue;const p=S.phase==='play'?pressureAt(md,hostNow()):md.p0;n.setAttribute('transform',`rotate(${-90+180*p} 60 60)`);}
     applyHazards(false);
     if(Voice.active()){const tk=Voice.talking();for(const a of document.querySelectorAll('.av'))a.classList.toggle('talking',tk.has(a.dataset.role));}
     if(C.points.length&&C.points[0].until<Date.now())applyPoints();

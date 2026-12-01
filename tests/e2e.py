@@ -37,7 +37,7 @@ def view(p, role):
 def S(p, expr):
     return p.evaluate(f"()=>{{const S=BN.C.S;return {expr};}}")
 
-CUSTOM_ALL = {'time': 600, 'count': 5, 'types': ['wires', 'button', 'keypad', 'simon', 'maze'], 'strikes': 3,
+CUSTOM_ALL = {'time': 600, 'count': 6, 'types': ['wires', 'button', 'keypad', 'simon', 'maze', 'direction'], 'strikes': 3,
               'haz': {'outage': 0, 'alarm': 0, 'smoke': 0}, 'simonLen': 3, 'speedup': False}
 
 def solve_module(p, i):
@@ -56,6 +56,10 @@ def solve_module(p, i):
         for st in range(1, len(m['seq']) + 1):
             for j in range(st):
                 p.click(f'{sel} .pad[data-arg="{pos_of[tbl[m["seq"][j]]]}"]', force=True)
+    elif t == 'direction':
+        for k in range(4):
+            want = S(p, f"(()=>{{const m=S.mods[{i}],r=m.rounds[m.round];return S.rules.direction[r.n-1][DIR_LIGHTS.indexOf(r.light)]}})()")
+            p.click(f'{sel} .darrow[data-arg="{want}"]'); p.wait_for_timeout(120)
     elif t == 'maze':
         cells = S(p, f"S.rules.maze.mazes[S.mods[{i}].mz].cells")
         D = {'up': (0, -1, 1), 'right': (1, 0, 2), 'down': (0, 1, 4), 'left': (-1, 0, 8)}
@@ -112,13 +116,20 @@ def solo_tests(browser):
     # J3 + J5: all module types, role views, screenshots
     solo_start(p, 'custom', 0, CUSTOM_ALL)
     types = S(p, 'S.mods.map(m=>m.type)')
-    check('J5 custom bomb has all 5 module types', sorted(types) == sorted(CUSTOM_ALL['types']), types)
+    check('J5 custom bomb has all 6 module types', sorted(types) == sorted(CUSTOM_ALL['types']), types)
     html_blind = p.inner_html('#main')
     check('J3 Blind sees no wire colors', all(c not in html_blind for c in ['#e53935', '#1e63d6', '#fdd835', '#2e9e44']))
     serial = S(p, 'S.edge.serial')
     check('J3 Blind cannot read serial/timer', serial not in p.inner_text('#main') and not any(ch.isdigit() for ch in p.inner_text('#timer')))
+    di = S(p, "S.mods.findIndex(m=>m.type==='direction')")
+    n0 = S(p, f"S.mods[{di}].rounds[0].n")
+    dsel = f'.mod[data-mod="{di}"]'
+    check('M7 Blind sees a Braille cell, no digit, grey light', '⠁⠃⠉⠙⠑⠋'[n0-1] in p.inner_text(f'{dsel} .dmid') and not any(ch.isdigit() for ch in p.inner_text(f'{dsel} .dmid')) and '#8e8e8e' in p.get_attribute(f'{dsel} .dlight', 'style'))
+    p.click(f'{dsel} .dmid'); p.wait_for_timeout(100)
+    check('M7 Blind touching the Braille reads the number (as dots)', p.inner_text(f'{dsel} .dmid').count('●') == n0)
     p.screenshot(path=f'{SHOTS}/blind.png')
     view(p, 'deaf')
+    check('M7 Deaf sees the light color but not the number', p.locator(f'{dsel} .dmid .plate').count() == 1 and '⠁' not in p.inner_text(f'{dsel} .dmid') and not any(ch.isdigit() for ch in p.inner_text(f'{dsel} .dmid')) and '#8e8e8e' not in p.get_attribute(f'{dsel} .dlight', 'style'))
     check('J3 Deaf sees serial and colors', serial in p.inner_text('#main') and ('#e53935' in p.inner_html('#main') or '#1e63d6' in p.inner_html('#main') or '#f4f4f4' in p.inner_html('#main')))
     w = S(p, "S.mods.findIndex(m=>m.type==='wires')")
     before = S(p, f'S.mods[{w}].w.filter(x=>x.cut).length')
@@ -130,6 +141,11 @@ def solo_tests(browser):
     check('J3 Mute sees manual, no bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('.mod').count() == 0 and not p.is_visible('#chatin'))
     p.click('.mtab[data-page="wires"]')
     check('J3 Manual wires page shows rules', 'Otherwise' in p.inner_text('.mpage'))
+    p.click('.mtab[data-page="direction"]')
+    check('M7 Manual has the Direction table (6 numbers x 4 lights)', p.locator('.mpage table.stbl tr').count() == 7)
+    p.click('#btnEmote'); p.click('.we[data-e="n10"]'); p.click('#btnEmote'); p.click('.we[data-e="no"]'); p.wait_for_timeout(150)
+    check('Number wheel has 10; "no" shows 👎 (not a number)', '>10<' in p.inner_html('#gest') and '👎' in p.inner_text('#gest'))
+    p.click('.mtab[data-page="wires"]')
     p.screenshot(path=f'{SHOTS}/mute.png')
     # emote wheel
     p.click('#btnEmote'); p.click('.we[data-e="n3"]'); p.wait_for_timeout(200)
@@ -173,6 +189,23 @@ def solo_tests(browser):
         else:
             check('G3 outage darkens', 'outage' in p.get_attribute('#game', 'class'))
             p.screenshot(path=f'{SHOTS}/outage.png')
+    # J9 pressure chaos module
+    solo_start(p, 'custom', 0, dict(CUSTOM_ALL, count=1, types=['wires'], chaos=1))
+    pi = S(p, "S.mods.findIndex(m=>m.type==='pressure')")
+    check('J9 chaos on -> pressure gauge on the bomb', pi >= 0 and p.locator(f'.mod[data-mod="{pi}"] .gauge').count() == 1)
+    a0 = p.evaluate(f"()=>pressureAt(BN.Host.S.mods[{pi}],Date.now())"); p.wait_for_timeout(1500)
+    a1 = p.evaluate(f"()=>pressureAt(BN.Host.S.mods[{pi}],Date.now())")
+    check('J9 needle rises over time', a1 > a0, (a0, a1))
+    tr0 = p.get_attribute(f'.mod[data-mod="{pi}"] .needle', 'transform')
+    p.click(f'.mod[data-mod="{pi}"] .presbtn'); p.wait_for_timeout(200)
+    a2 = p.evaluate(f"()=>pressureAt(BN.Host.S.mods[{pi}],Date.now())")
+    check('J9 Blind press pushes the needle down', a2 < a1, (a1, a2))
+    check('J9 needle drawn from host time', tr0 and 'rotate' in tr0)
+    p.evaluate(f"()=>{{const m=BN.Host.S.mods[{pi}];pressureReset(m,0.999,Date.now())}}"); p.wait_for_timeout(500)
+    check('J9 full gauge = strike', S(p, 'S.strikes') == 1)
+    sol = S(p, 'S.mods[0].sol'); p.click(f'.mod[data-mod="0"] .wire[data-arg="{sol}"]')
+    p.wait_for_selector('#overlay:not(.hidden)')
+    check('J9 chaos module does not block the win', 'BOMB DEFUSED' in p.inner_text('#overlay'))
     # endless
     solo_start(p, 'endless')
     check('G4 endless wave 1 has 2 modules', S(p, 'S.wave') == 1 and S(p, 'S.mods.length') == 2)
@@ -220,6 +253,9 @@ def online_tests(browser):
     w = B.evaluate("()=>BN.C.S.mods.findIndex(m=>m.type==='wires')")
     D.click(f'.mod[data-mod="{w}"] .wire[data-arg="1"]')
     B.wait_for_timeout(800)
+    B.dispatch_event(f'.mod[data-mod="{w}"] .mhead', 'pointerdown'); D.wait_for_timeout(800)
+    check('R8 Blind touching a module -> Deaf sees the hand on it', D.locator(f'.mod[data-mod="{w}"].hand').count() == 1)
+    check('R8 Mute gets no hand info', M.evaluate("()=>BN.C.fxLog.includes('hand')") is False)
     check('J4 Deaf points -> Blind sees highlight', B.locator(f'.mod[data-mod="{w}"] .pointed').count() == 1)
     B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
@@ -292,7 +328,12 @@ def voice_tests(h, B, M, D):
     vb2, vd2 = vdbg(B), vdbg(D)
     check('J7 R7a forged call from Mute rejected by Blind and Deaf', vb2['inLive'] == 1 and vd2['inLive'] == 0 and vd2['audioEls'] == 0, (vb2, vd2))
     # speaking indicator on Mute's screen while others talk
-    check('J7 talking glow shown on Mute for a speaking monkey', M.evaluate("()=>document.querySelectorAll('.av.talking').length") >= 1)
+    glow = False
+    for _ in range(30):
+        if M.evaluate("()=>document.querySelectorAll('.av.talking').length") >= 1:
+            glow = True; break
+        M.wait_for_timeout(100)
+    check('J7 talking glow shown on Mute for a speaking monkey', glow)
     # alarm silences incoming voice
     h.evaluate("()=>{const S=BN.Host.S;S.hazards=[{type:'alarm',until:Date.now()+3000}];BN.Host.state()}"); M.wait_for_timeout(500)
     check('J7 R7c alarm mutes incoming voice', vdbg(M)['mutedEls'] == 2)
