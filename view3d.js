@@ -2,14 +2,20 @@
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
 import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v6';
-import {buildBriefcase} from './briefcase.js?v=v6';
+import {buildVan} from './van.js?v=v8';
+import {buildBriefcase} from './briefcase.js?v=v8';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
 const SEATS=[[-3.75,-0.55,-0.6],[3.75,-0.55,-0.6]];
+/* SPEC B14: every role sits at its own side of the table. Angles round the case, 0 = in front of the tray (Blind), measured toward +x:
+   Deaf at one side (+60 deg), Mute at the other (-60 deg), so Deaf and Mute face each other across the tray and nobody is hidden behind
+   the lid or Mute's present. Each viewer's camera stays on the same stool; the case and the other two
+   monkeys are turned round the table by the viewer's own angle, so everybody sees one consistent table. */
+const SEAT_ANG={blind:0,deaf:60*Math.PI/180,mute:-60*Math.PI/180},SEAT_R=[3.7,3.55];
+const seatXZ=(viewer,other)=>{const f=(SEAT_ANG[other]||0)-(SEAT_ANG[viewer]||0);return [Math.sin(f)*SEAT_R[0],Math.cos(f)*SEAT_R[1]+0.1];};
 const TILT=-0.85,BOMB_Y=-0.12;   // SPEC CAM1: the case leans back on the felt, you look at it from your stool
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const _d=new THREE.Vector3();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const _d=new THREE.Vector3(),_Y=new THREE.Vector3(0,1,0);
 const lerp=(a,b,k)=>a+(b-a)*k;
 
 const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[],role:null,
@@ -42,7 +48,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     // SPEC V7: van interior (research parts) instead of the round table in the jungle
     this.van=buildVan(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),tableY:-BH/2-0.62,seats:SEATS});sc.add(this.van.group);
     this.floor=new THREE.Object3D();
-    const bomb=new THREE.Group();this.bomb=bomb;sc.add(bomb);bomb.position.y=BOMB_Y;
+    const bomb=new THREE.Group();this.bomb=bomb;const bseat=new THREE.Group();this.bombSeat=bseat;sc.add(bseat);bseat.add(bomb);bomb.position.y=BOMB_Y;   // bombSeat turns the case round the table (B14)
     const body=new THREE.Mesh(new THREE.BoxGeometry(BW,BH,BD),this.mat(0x2e3033,{metalness:.2}));bomb.add(body);this.outline(body);
     if(0)for(const s of [-1,1])for(const t of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(0.16,BH+0.12,0.16),this.mat(0x2c333b));rail.position.set(s*(BW/2),0,t*(BD/2));bomb.add(rail);this.outline(rail);}
     if(0)for(const s of [-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(0.32,0.07,5,10,Math.PI),this.mat(0x2c333b));h.position.set(s*(BW/2+0.02),0.2,0);h.rotation.y=Math.PI/2;h.rotation.z=s>0?-Math.PI/2:Math.PI/2;bomb.add(h);this.outline(h);}
@@ -116,18 +122,22 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     this.scene.background=new THREE.Color(B?0x000000:0x101820);this.scene.fog=null;
     for(const o of this.outl){o.e.visible=B;o.mesh.material=B?this.blackMat:o.mat;}
     this.floor.visible=!B;
-    let k=0;for(const r of ['blind','mute','deaf']){const m=this.monkeys[r];m.visible=r!==role;m.userData.tag.visible=!B;if(r!==role){const s=SEATS[k++];m.position.set(s[0],s[1],s[2]);m.lookAt(0,s[1],0.5);this.seatOf[r]=m;}}
+    this.seatYaw=-(SEAT_ANG[role]||0);this.bombSeat.rotation.y=this.seatYaw;this.bombSeat.updateMatrixWorld(true);
+    let k=0;for(const r of ['blind','mute','deaf']){const m=this.monkeys[r];m.visible=r!==role;m.userData.tag.visible=!B;if(r!==role){const [x,z]=seatXZ(role,r);m.position.set(x,SEATS[0][1],z);m.lookAt(0,SEATS[0][1],1.2);this.seatOf[r]=m;
+      const st=this.van&&this.van.stools&&this.van.stools[++k];if(st)st.position.set(x,0,z);}}
     if(this.egg)this.egg.paint(B);
+    if(this.focus<0&&this.camera)this.overview();   /* the seat distance depends on the side you sit at (B14) */
   },
   /* ---------- camera ---------- */
   size(){const w=this.el.clientWidth||300,h=this.el.clientHeight||300;return [w,h];},
   fitDist(w,h,margin){const v=this.camera.fov*Math.PI/360;const asp=this.camera.aspect;return Math.max(h/2/Math.tan(v),w/2/(Math.tan(v)*asp))+margin;},
   /* SPEC CAM1: first-person seat. The camera sits on your stool and looks at the open case on the table (lid + LCD in view). */
   overview(){this.focus=-1;if(Math.abs(this.tpitch-TILT)>1.45)this.tpitch=TILT;const ly=BOMB_Y+0.95;this.tlook.set(0,ly,-0.4);
-    const d=Math.max(5.6,this.fitDist(BW+2.2,BH+3.7,0))*this.tzoom;this.tcam.set(0,ly+d*0.36,-0.4+d*0.933);if(this.onFocus)this.onFocus(-1);},
+    const d=Math.max(5.6,this.fitDist(BW+2.2,BH+3.7,0))*this.tzoom*(this.seatYaw?1.16:1);/* from the side the lid reaches further up/right (B14) */this.tcam.set(0,ly+d*0.36,-0.4+d*0.933);if(this.onFocus)this.onFocus(-1);},
+  seatXZ(viewer,other){return seatXZ(viewer,other);},
   home(){this.yaw=this.tyaw=0;this.pitch=this.tpitch=TILT;this.lookYaw=this.tlookYaw=0;this.lookPitch=this.tlookPitch=0;this.overview();this.cam.copy(this.tcam);this.look.copy(this.tlook);},
   recenter(){this.tlookYaw=0;this.tlookPitch=0;this.lastR=0;},
-  slotWorld(i,pitch,yaw){const p=this.slotPos(i);const e=new THREE.Euler(pitch,yaw,0);const c=new THREE.Vector3(p.x,p.y,p.z).applyEuler(e);c.y+=BOMB_Y;return {c,n:new THREE.Vector3(0,0,p.face?-1:1).applyEuler(e)};},
+  slotWorld(i,pitch,yaw){const p=this.slotPos(i);const e=new THREE.Euler(pitch,yaw,0);const c=new THREE.Vector3(p.x,p.y,p.z).applyEuler(e);c.y+=BOMB_Y;const n=new THREE.Vector3(0,0,p.face?-1:1).applyEuler(e);if(this.seatYaw){c.applyAxisAngle(_Y,this.seatYaw);n.applyAxisAngle(_Y,this.seatYaw);}return {c,n};},
   focusOn(i,instant){const p=this.slotPos(i);this.focus=i;this.tyaw=p.face?Math.PI:0;this.tpitch=TILT;this.tlookYaw=0;this.tlookPitch=0;   // lean in over the module (the case stays on the table)
     const w=this.slotWorld(i,this.tpitch,this.tyaw);this.tlook.copy(w.c);const d=this.fitDist(SLOT+0.25,SLOT+0.25,0);this.tcam.copy(w.c).addScaledVector(w.n,d);
     if(instant){this.yaw=this.tyaw;this.pitch=this.tpitch;this.lookYaw=0;this.lookPitch=0;this.cam.copy(this.tcam);this.look.copy(this.tlook);this.apply();}if(this.onFocus)this.onFocus(i);},
@@ -140,7 +150,9 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     this.camera.updateMatrixWorld();this.bomb.updateMatrixWorld(true);},
   onBomb(cx,cy){if(!this.bomb.visible)return false;const r=this.renderer.domElement.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1),this.camera);
     const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};return this.ray.intersectObject(this.bomb,true).some(x=>vis(x.object));},
-  resize(){const [w,h]=this.size();this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
+  resize(){const [w,h]=this.size();
+    if(this.soft&&!/[?&]hq=1/.test(location.search))this.renderer.setPixelRatio(Math.min(1,Math.sqrt(480000/Math.max(1,w*h))));   // GFX1a: software renderers draw at most ~0.48 MP (the full-window view would crawl)
+    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
   /* ---------- picking ---------- */
   ray:new THREE.Raycaster(),
   pick(cx,cy,withProps){const r=this.renderer.domElement.getBoundingClientRect();const v=new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);

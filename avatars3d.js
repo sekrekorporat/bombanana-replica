@@ -54,6 +54,12 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       const held=V.bananaMesh();held.scale.setScalar(0.55);held.position.set(0,-0.28,0.1);held.visible=false;wr.add(held);
       arms[side]={sh,el,wr,fingers,held,up,cur:{sx:-0.35,sz:0.18,el:0.9,wy:0,wz:0,f:[0.55,0.6,0.6,0.6,0.6]},stretch:1};
     }
+    if(role==='mute'){ /* SPEC B11a: Mute's open ring-binder manual lies on the felt in front of its monkey (others see who has the book) */
+      const bk=new THREE.Group();bk.position.set(0,-0.93,1.0);bk.rotation.x=-0.12;g.add(bk);g.userData.book=bk;
+      add(bk,new THREE.BoxGeometry(1.24,0.05,0.8),red,0,0,0,null,20);
+      for(const s of [-1,1]){const pg=add(bk,new THREE.BoxGeometry(0.56,0.05,0.72),white,s*0.3,0.045,0,null,20);pg.rotation.z=-s*0.07;
+        for(let i=0;i<4;i++)add(pg,new THREE.BoxGeometry(0.4,0.004,0.035),dark,0,0.028,-0.24+i*0.14);}
+      const cols=[0xf7d038,0x2e9e44,0x1e63d6];for(let i=0;i<3;i++){const rg=add(bk,new THREE.TorusGeometry(0.075,0.018,5,10),sm(cols[i],{roughness:.4}),0,0.06,-0.24+i*0.24);rg.rotation.y=Math.PI/2;}}
     const tag=V.sprite(({blind:'🙈',mute:'🙊',deaf:'🙉'})[role],0.5);tag.position.set(0,1.25,0);g.add(tag);g.userData.tag=tag;
     const lab=V.sprite(' ',0.01,'rgba(255,255,255,.92)');lab.position.set(0,2.0,0);lab.visible=false;g.add(lab);
     g.userData.rig={role,head,muzzle,arms,body,lab,labTxt:''};g.visible=false;V.scene.add(g);return g;
@@ -78,7 +84,8 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const role=V.role;if(!role)return;const me=this.rigs[role];if(!me)return;
     const mute=role==='mute';V.bomb.visible=!mute;this.cloth.visible=mute;
     me.position.set(FRONT[0],FRONT[1],FRONT[2]);me.lookAt(0,FRONT[1],0);me.userData.y0=FRONT[1];
-    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:2.4);V.seatOf[r]=g;}
+    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],xz=V.seatXZ(role,r),y=SIDE[0][1];k++;g.position.set(xz[0],y,xz[1]);g.userData.y0=y;g.lookAt(0,y,1.2);V.seatOf[r]=g;   // SPEC B14: own side of the table per role
+      const st=V.van&&V.van.stools&&V.van.stools[k];if(st)st.position.set(xz[0],0,xz[1]);}
     me.visible=this.camMode==='orbit';   // first person by default for everyone (Mute too, like the real game); 🎥 shows your own monkey
     for(const r of ROLES3)this.rigs[r].userData.tag.visible=role!=='blind';
   },

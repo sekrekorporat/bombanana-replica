@@ -47,7 +47,7 @@ def solo(browser):
     check('J20 CAM1 the case lies back on the table (tilt ~ -0.85 rad)', -1.0 < d['rx'] < -0.7, d['rx'])
     check('J20 CAM1 camera sits at the seat: above the table, in front of the case', d['cam'][1] > d['table'] + 2 and d['cam'][2] > 4.5 and abs(d['cam'][0]) < 0.2, d['cam'])
     check('J20 CAM1 both other monkeys are on screen from the seat', all(abs(v[0]) < 1 and abs(v[1]) < 1 and v[2] for v in d['on'].values()), d['on'])
-    check('J20 CAM1 the whole case fits: modules are small until you lean in', 40 < d['px'] < 300, d['px'])
+    check('J20 CAM1 the whole case fits: modules are small until you lean in (Deaf sees them from the side, B14)', 30 < d['px'] < 300, d['px'])
     p.screenshot(path=f'{SHOTS}/v4_seat_deaf.png')
     # lean in: camera faces the module squarely
     p.evaluate("()=>Bomb3D.focusOn(4,false)"); settle(p)
@@ -74,7 +74,9 @@ def solo(browser):
     check('J21 dragging the case turns the bomb, not your head', abs(st['yaw'] - yaw0) > 0.5 and abs(st['ly']) < 0.01, st)
     p.evaluate("()=>Bomb3D.home()"); settle(p)
     # ---------- C7a own hands in first person
-    p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]'); p.wait_for_timeout(1100)
+    p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]')
+    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=2000, polling=50)   # wait for the hand, not for a number of frames
+    except Exception: pass
     hnd = p.evaluate("()=>{const g=Avatars3D.rigs.deaf,rg=g.userData.rig;const w=rg.arms[-1].wr.getWorldPosition(Bomb3D.cam.clone());w.project(Bomb3D.camera);return {vis:g.visible,head:rg.head.visible,body:rg.body.visible,x:+w.x.toFixed(2),y:+w.y.toFixed(2),anim:Avatars3D.anim.deaf&&Avatars3D.anim.deaf.e};}")
     check('C7a first person: your own gloved hand comes into view while you gesture (no head/body)', hnd['vis'] and not hnd['head'] and not hnd['body'] and abs(hnd['x']) < 1 and -1.05 < hnd['y'] < 0.6 and hnd['anim'] == 'yes', hnd)
     p.screenshot(path=f'{SHOTS}/v4_own_hand.png')
@@ -231,19 +233,81 @@ def online(browser):
     except Exception:
         check('X4a second room created', False); return
     code2 = h2.inner_text('#lobby .cl-code b').strip()
+    q0 = (h2.locator('.cl-card.cl-empty svg.cl-q').count(), h2.locator('.cl-card.me svg.cl-q').count(), h2.locator('.cl-card.me svg').count())
+    check('J28 A15 roles nobody took show a "?" silhouette, mine shows my monkey', q0 == (2, 0, 1), q0)
     h2.click('[data-eye]'); hid = h2.inner_text('#lobby .cl-code b').strip(); h2.click('[data-eye]'); back = h2.inner_text('#lobby .cl-code b').strip()
     check('X4a 👁 hides the lobby code and shows it again', len(code2) == 4 and hid == '••••' and back == code2, (code2, hid, back))
     c2.goto(BASE + '?room=' + code2); c2.fill('#name', 'Ape2'); c2.click('#btnJoin')
     try: h2.wait_for_selector('#lobby .cl-vol', timeout=25000); got = True
     except Exception: got = False
+    check('J28 A15 a second player leaves one "?" silhouette', got and h2.locator('.cl-card.cl-empty svg.cl-q').count() == 1, h2.locator('.cl-card.cl-empty svg.cl-q').count())
     v = h2.evaluate("()=>{const s=document.querySelector('#lobby .cl-vol');if(!s)return null;s.value=30;s.oninput();return {pvol:Voice.pvol,id:s.dataset.vol};}") if got else None
     check('A9 per-player voice volume slider in the lobby sets that player\'s gain', got and v and abs(list(v['pvol'].values())[0] - 0.3) < 0.01 and v['id'] in v['pvol'], v)
     h2.context.close(); c2.context.close()
+
+def v7(browser):
+    """SPEC v7: J27 seats on three sides, J29 colour-blind letters (solo)."""
+    p = new_page(browser, 1100, 820); solo_start(p)
+    lay = {}
+    for r in ('blind', 'deaf', 'mute'):
+        p.click(f'#solobar button[data-role="{r}"]'); p.wait_for_function("(r)=>Bomb3D.role===r", arg=r, timeout=8000); p.wait_for_timeout(300)
+        lay[r] = p.evaluate("""()=>{const o={yaw:+Bomb3D.bombSeat.rotation.y.toFixed(3),st:Bomb3D.van.stools.slice(1).map(s=>[+s.position.x.toFixed(2),+s.position.z.toFixed(2)])};
+          for(const r of ['blind','mute','deaf']){const g=Avatars3D.rigs[r];o[r]=[+g.position.x.toFixed(2),+g.position.z.toFixed(2),g.visible];}return o;}""")
+    Bv, Dv, Mv = lay['blind'], lay['deaf'], lay['mute']
+    check('J27 B14 Blind sits in front of the tray: Deaf front-right, Mute front-left', Bv['yaw'] == 0 and Bv['deaf'][0] > 2 and Bv['deaf'][1] > 0.5 and Bv['mute'][0] < -2 and Bv['mute'][1] > 0.5, Bv)
+    check('J27 B14 Deaf sees the case from its side: case turned 60 deg, Blind front-left, Mute across the tray', abs(Dv['yaw'] + 1.047) < 0.01 and Dv['blind'][0] < -2 and Dv['blind'][1] > 0.5 and Dv['mute'][0] < -2 and Dv['mute'][1] < -1.5, Dv)
+    check('J27 B14 Mute: Blind front-right, Deaf across (back-right)', Mv['blind'][0] > 2 and Mv['blind'][1] > 0.5 and Mv['deaf'][0] > 2 and Mv['deaf'][1] < -1.5, Mv)
+    check('J27 B14 stools stand under the two other monkeys', all(sorted(v['st']) == sorted([v[r][:2] for r in ('blind', 'mute', 'deaf') if r != me]) for me, v in lay.items()), {k: v['st'] for k, v in lay.items()})
+    p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'"); p.evaluate("()=>Bomb3D.focusOn(1,true)"); settle(p)
+    q = p.evaluate("""()=>{const m=Bomb3D.slots[1].mesh,c=Bomb3D.renderer.domElement,w=c.clientWidth,h=c.clientHeight,g=m.geometry.parameters,P=(x,y)=>{const v=m.localToWorld(new m.position.constructor(x,y,0)).project(Bomb3D.camera);return [(v.x+1)/2*w,(1-v.y)/2*h];};
+      const a=g.width/2,b=g.height/2;return {tl:P(-a,b),tr:P(a,b),bl:P(-a,-b),br:P(a,-b),w,h};}""")
+    sq = abs(q['tl'][1] - q['tr'][1]) < 6 and abs(q['tl'][0] - q['bl'][0]) < 6 and q['tr'][0] - q['tl'][0] > q['h'] * 0.5 and q['bl'][1] - q['tl'][1] > q['h'] * 0.5
+    check('J27 B14 leaning in from the side still shows the module upright, square and large', sq and q['tl'][0] > -2 and q['br'][0] < q['w'] + 2, q)
+    p.evaluate("()=>Bomb3D.overview()"); settle(p)
+    # J29 colour-blind letters (counted at the canvas API: module faces animate, so pixels can't be compared)
+    p.evaluate("""()=>{window.__cbN=0;const o=CanvasRenderingContext2D.prototype.strokeText;CanvasRenderingContext2D.prototype.strokeText=function(t,...a){if(/^[RBYGWKPO]$/.test(String(t)))window.__cbN++;return o.call(this,t,...a);};}""")
+    def letters(role, on):
+        p.click(f'#solobar button[data-role="{role}"]'); p.wait_for_function("(r)=>Bomb3D.role===r", arg=role, timeout=8000)
+        p.evaluate("(on)=>{globalThis.BN_CB=on;BN.Board.keys=[];window.__cbN=0;}", on)
+        p.wait_for_function("()=>BN.Board.keys.length>=BN.C.S.mods.length&&BN.Board.keys.every(k=>k&&(!!globalThis.BN_CB)===k.endsWith('|cb'))", timeout=8000); p.wait_for_timeout(250)
+        return p.evaluate("()=>window.__cbN")
+    n = (letters('deaf', False), letters('deaf', True), letters('blind', True), letters('mute', True) if False else 0)
+    p.evaluate("()=>{globalThis.BN_CB=false;BN.Board.keys=[];}")
+    check('J29 X2a colour-blind letters are drawn on the coloured parts for Deaf, never for Blind, not when off', n[0] == 0 and n[1] >= 8 and n[2] == 0, n)
+    ok = p.evaluate("()=>{Parts.openSettings(document.body,{});const c=document.querySelector('[data-cb]');const r=!!c;if(c){c.checked=true;c.onchange({target:c});}const s=Parts.loadSettings();document.querySelector('.st-dim').remove();s2=Object.assign({},s);s2.cb=false;localStorage.setItem('bnr_settings',JSON.stringify(s2));return r&&s.cb===true;}")
+    check('J29 X2a the setting is in the Settings screen and is saved', ok)
+    p.context.close()
+
+def v8(browser):
+    """SPEC v8: J30 bare-screen HUD on desktop + Mute's binder."""
+    p = new_page(browser, 1280, 800); solo_start(p)
+    p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'&&document.getElementById('game').classList.contains('o3d')", timeout=8000); settle(p)
+    m = p.evaluate("""()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];};
+      const pe=s=>getComputedStyle(document.querySelector(s)).pointerEvents;const c=Bomb3D.renderer.domElement.getBoundingClientRect();
+      return {canvas:[Math.round(c.width),Math.round(c.height)],vw:innerWidth,vh:innerHeight,top:q('#top'),chat:q('#chatform'),ctl:q('#controls'),log:q('#chatlog'),gest:q('#gest'),pe:[pe('#chatlog'),pe('#gest')],hints:q('#keyhints'),book:!!Avatars3D.rigs.mute.userData.book,docH:document.documentElement.scrollHeight};}""")
+    cover = m['canvas'][0] * m['canvas'][1] / (m['vw'] * m['vh'])
+    check('J30 B6a desktop 3D: the van covers at least 80% of the window', cover >= 0.8 and m['canvas'][0] >= m['vw'] - 2, (round(cover, 2), m['canvas']))
+    check('J30 B6a players + timer float at the top centre, chat input and controls share the bottom bar', m['top'] and abs(m['top'][0] + m['top'][2] / 2 - m['vw'] / 2) < 4 and m['top'][1] < 20 and abs(m['chat'][1] - m['ctl'][1]) < 14 and m['chat'][1] > m['vh'] - 130 and m['docH'] <= m['vh'], m)
+    check('J30 B6a floating chat log / gesture strip never take clicks', m['pe'] == ['none', 'none'], m['pe'])
+    check('J30 B6a key hints sit bottom-left', m['hints'] and m['hints'][0] < 40 and m['hints'][1] > m['vh'] * 0.6, m['hints'])
+    check('J30 B11a the Mute monkey has its binder on the table', m['book'])
+    # a tap that lands under the floating chat log still reaches the 3D view
+    p.click('#solobar button[data-role="blind"]'); p.wait_for_function("()=>Bomb3D.role==='blind'"); settle(p)
+    lg = p.evaluate("()=>{const r=document.getElementById('chatlog').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r.width,r.height];}")
+    p.evaluate("()=>{window.__dn=0;Bomb3D.renderer.domElement.addEventListener('pointerdown',()=>window.__dn++,{once:true});}")
+    if lg[2] > 5 and lg[3] > 5: p.mouse.click(lg[0], lg[1])
+    check('J30 B6a a click under the floating chat log reaches the 3D view', lg[2] <= 5 or p.evaluate("()=>window.__dn") == 1, lg)
+    p.click('#solobar button[data-role="mute"]'); p.wait_for_function("()=>Bomb3D.role==='mute'"); p.wait_for_timeout(500)
+    mm = p.evaluate("()=>({o3d:document.getElementById('game').classList.contains('o3d'),disp:getComputedStyle(document.getElementById('game')).display,man:!!document.querySelector('#main .mute3d')})")
+    check('J30 B6a Mute keeps the stacked layout with the manual', mm['o3d'] is False and mm['disp'] == 'flex' and mm['man'], mm)
+    p.context.close()
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
     solo(b)
+    v7(b)
+    v8(b)
     if ONLINE: online(b)
     b.close()
 fails = [r for r in results if not r[1]]

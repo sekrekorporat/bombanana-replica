@@ -31,7 +31,7 @@ const CSS = `
 .cl-rdy{display:inline-block;margin-top:4px;font:900 13px/1 system-ui;padding:5px 10px;border-radius:8px;border:3px solid #1b2a6b;background:#e23b3b;color:#fff}
 .cl-rdy.on{background:#38c24f}
 .cl-vol{width:80%;accent-color:#2b55c4}
-.cl-empty{opacity:.55;filter:grayscale(.5)}
+.cl-empty{opacity:.9}.cl-empty .cl-tag .n{color:#8a7fb0}
 .cl-dial{position:absolute;left:50%;bottom:-150px;transform:translateX(-50%);width:min(560px,92vw);height:300px;border-radius:50%;background:#ffd34d;border:6px solid #1b2a6b;box-shadow:inset 0 0 0 10px #f2a516;z-index:2;text-align:center}
 .cl-dial .lv{margin-top:16px;font:900 54px/1 "Arial Black",system-ui;color:#e4382b;-webkit-text-stroke:2px #1b2a6b}
 .cl-dial .nb{position:absolute;top:30px;font:900 26px/1 system-ui;color:#f2a516}.cl-dial .nb.l{left:28%}.cl-dial .nb.r{right:28%}
@@ -63,7 +63,10 @@ const CSS = `
  .cl-why{bottom:70px}
 }
 `;
-function monkey(role) {   // original flat comic monkey
+function monkey(role, empty) {   // original flat comic monkey
+  if (empty) return `<svg viewBox="0 0 200 220" class="cl-q"><g stroke="#fff" stroke-width="8" paint-order="stroke" fill="#2a1a66">
+  <ellipse cx="100" cy="190" rx="70" ry="40"/><circle cx="36" cy="92" r="22"/><circle cx="164" cy="92" r="22"/><circle cx="100" cy="90" r="62"/></g>
+  <text x="100" y="128" text-anchor="middle" font-family="Arial Black,Impact,system-ui" font-weight="900" font-size="104" fill="#ffd34d" stroke="#1b2a6b" stroke-width="5" paint-order="stroke">?</text></svg>`;   // SPEC A15: nobody picked this role yet
   const acc = role === 'blind' ? `<path d="M38 74 Q100 58 162 74 L160 96 Q100 82 40 96Z" fill="#e23b3b" stroke="#7a1010" stroke-width="3"/><path d="M160 80 l18 -6 l-4 16z" fill="#e23b3b"/>`
     : role === 'mute' ? `<g stroke="#7a1010" stroke-width="3"><path d="M72 118 L128 140" stroke="#e23b3b" stroke-width="14" stroke-linecap="round"/><path d="M72 140 L128 118" stroke="#e23b3b" stroke-width="14" stroke-linecap="round"/></g><rect x="136" y="150" width="34" height="48" rx="6" fill="#2b55c4" stroke="#1b2a6b" stroke-width="4"/>`
     : `<path d="M30 92 Q30 20 100 20 Q170 20 170 92" fill="none" stroke="#c8c8d8" stroke-width="10"/><ellipse cx="30" cy="96" rx="20" ry="28" fill="#e23b3b" stroke="#7a1010" stroke-width="4"/><ellipse cx="170" cy="96" rx="20" ry="28" fill="#e23b3b" stroke="#7a1010" stroke-width="4"/>`;
@@ -101,7 +104,7 @@ export function renderComicLobby(el, m, h) {
     cards += `<div class="cl-card rolecard ${mine ? 'me' : ''} ${p ? '' : 'cl-empty'}" data-role="${r}">
       ${mine ? '<button class="cl-sw l" data-sw="-1" title="previous role">⇦</button><button class="cl-sw r" data-sw="1" title="next role">⇨</button>' : ''}
       <div class="cl-tag"><div class="r">${R}</div><div class="n">${p ? esc(p.name) + ` <span class="mic ${p.talking ? 'talk' : ''}">🎙</span>` : 'tap to take'}</div></div>
-      ${monkey(r)}
+      ${monkey(r, !p)}
       ${p ? `<div class="cl-rdy ${p.ready ? 'on' : ''}">${p.ready ? 'READY' : 'UNREADY'}</div>` : ''}
       ${p && p.id !== m.me && h.volume ? `<div><input class="cl-vol" type="range" min="0" max="100" value="${p.vol ?? 100}" data-vol="${esc(p.id)}" title="${esc(p.name)} volume"></div>` : ''}
     </div>`;
