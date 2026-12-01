@@ -155,25 +155,60 @@ t('R4a/R4b host emote delivery per recipient role',()=>{
   assert.strictEqual(C.emoteFor('blind',{t:'fx',k:'emote',from:'mute',e:'wave',target:'blind',now:4}),null,'only banana/slap are felt');
   assert.strictEqual(C.emoteFor(null,fx),null,'no role, no gestures');
 });
-t('R7 voice: Blind talks+hears, Mute hears only, Deaf talks only',()=>{
+t('R7/A3 voice: Blind talks+hears, Mute hears only, Deaf talks and hears only muffled',()=>{
   const V=C.SENSES;
   assert.deepStrictEqual(['blind','mute','deaf'].map(V.canSpeak),[true,false,true]);
-  assert.deepStrictEqual(['blind','mute','deaf'].map(V.canHear),[true,true,false]);
+  assert.deepStrictEqual(['blind','mute','deaf'].map(V.canHear),[true,true,true]);
+  assert.deepStrictEqual(['blind','mute','deaf'].map(V.hearsClearly),[true,true,false]);
 });
-t('R7a voice links: exactly Blind->Mute, Deaf->Blind, Deaf->Mute',()=>{
+t('R7a/A3 voice links: Blind->Mute, Blind->Deaf, Deaf->Blind, Deaf->Mute; Mute never sends',()=>{
   const L=C.voiceLinks([{id:'a',role:'mute'},{id:'b',role:'blind'},{id:'c',role:'deaf'}]);
   const k=L.map(x=>x.from+'>'+x.to).sort();
-  assert.deepStrictEqual(k,['b>a','c>a','c>b']);
-  assert(!L.some(x=>x.from==='a'),'mute never sends');assert(!L.some(x=>x.to==='c'),'deaf never receives');
+  assert.deepStrictEqual(k,['b>a','b>c','c>a','c>b']);
+  assert(!L.some(x=>x.from==='a'),'mute never sends');
   assert.deepStrictEqual(C.voiceLinks([{id:'a',role:'mute'},{id:'b',role:null}]),[],'unassigned roles get nothing');
   assert.deepStrictEqual(C.voiceLinks([]),[]);
 });
-t('R7a callAllowed: listener accepts only listed links while it can hear',()=>{
-  const L=[{from:'b',to:'a'},{from:'c',to:'a'},{from:'c',to:'b'}];
+t('R7a callAllowed: listener accepts only listed links',()=>{
+  const L=[{from:'b',to:'a'},{from:'b',to:'c'},{from:'c',to:'a'},{from:'c',to:'b'}];
   assert.strictEqual(C.callAllowed(L,'c','b','blind'),true);
+  assert.strictEqual(C.callAllowed(L,'b','c','deaf'),true,'deaf accepts Blind (muffled on its side)');
   assert.strictEqual(C.callAllowed(L,'a','b','blind'),false,'mute forging a call');
-  assert.strictEqual(C.callAllowed(L,'b','c','deaf'),false,'deaf never accepts');
-  assert.strictEqual(C.callAllowed(L,'c','b','deaf'),false,'role changed to deaf -> reject');
+  assert.strictEqual(C.callAllowed(L,'a','c','deaf'),false,'mute forging a call to deaf');
   assert.strictEqual(C.callAllowed(null,'c','b','blind'),false,'no game, no voice');
+});
+const G=require('../gestures.js');
+t('G3D1 every wheel gesture has a body pose (right arm moves away from rest) and ends after DUR',()=>{
+  for(const e of ['yes','no','you','wait','again','what','rude','wave','up','down','left','right','banana','slap','n1','n10']){
+    const p=G.gesturePose(e,0.8);assert(p,e);
+    const moved=['sx','sz','el'].some(k=>Math.abs(p.R[k]-G.REST[k])>0.2||Math.abs(p.L[k]-G.REST[k])>0.2);assert(moved,e+' moves an arm');
+    assert.strictEqual(G.gesturePose(e,G.DUR+0.01),null,e+' finishes');
+  }
+  assert.strictEqual(G.gesturePose('nonsense',0.5),null);
+});
+t('G3D2 hand shapes: 👍/👎 thumb only, 🫵/arrows index only, 🖕 middle only, 👋 open',()=>{
+  const f=e=>G.gesturePose(e,0.8);
+  assert.deepStrictEqual(f('yes').R.f,[0,1,1,1,1]);assert.deepStrictEqual(f('no').R.f,[0,1,1,1,1]);
+  for(const e of ['you','up','down','right','wait'])assert.deepStrictEqual(f(e).R.f,[1,0,1,1,1],e);
+  assert.deepStrictEqual(f('left').L.f,[1,0,1,1,1]);
+  assert.deepStrictEqual(f('rude').R.f,[1,1,0,1,1]);assert.strictEqual(G.extended(f('wave').R.f),5);
+  assert(G.armDir(f('yes').R.sx,f('yes').R.sz)[2]>0.5,'👍 arm raised forward');
+  assert(G.armDir(f('up').R.sx,f('up').R.sz)[1]>0.8,'⬆️ arm points up');assert(G.armDir(f('down').R.sx,f('down').R.sz)[1]<-0.8,'⬇️ arm points down');
+  assert(G.armDir(f('right').R.sx,f('right').R.sz)[0]>0.9,'➡️ arm sideways (side applied by the rig)');
+});
+t('G3D3 numbers 1–10 are finger counts (two hands for 6–10)',()=>{
+  for(let n=1;n<=10;n++){const p=G.gesturePose('n'+n,0.5);const c=G.extended(p.R.f)+(n>5?G.extended(p.L.f):0);assert.strictEqual(c,n,'n'+n);assert.strictEqual(p.count,n);}
+});
+t('G3D4 aimArm inverts armDir (arm reaches where it is told)',()=>{
+  for(const d of [[0,0,1],[0.5,0.2,0.8],[-0.7,-0.3,0.6],[0.1,0.9,0.3]]){const a=G.aimArm(d);const v=G.armDir(a.sx,a.sz);const l=Math.hypot(...d);
+    d.forEach((x,i)=>assert(Math.abs(v[i]-x/l)<1e-6,JSON.stringify([d,v])));}
+});
+t('P1–P3 pose packets: clamped, rounded, never forwarded to Blind or back to the sender',()=>{
+  const p=C.posePacket('mute',{y:5,p:-0.123456,l:1,r:[0.11111,9,-9],evil:'x'});
+  assert.deepStrictEqual(p,{t:'pose',from:'mute',y:1.2,p:-0.12,l:1,r:[0.11,6,-6]});
+  assert.strictEqual(C.posePacket('deaf',{r:'nope'}).r,null);assert.strictEqual(C.posePacket(null,{}),null);
+  assert.strictEqual(C.poseFor('blind',p),null,'Blind never gets body language');
+  assert.strictEqual(C.poseFor('mute',p),null,'not echoed to the sender');assert.deepStrictEqual(C.poseFor('deaf',p),p);
+  assert(JSON.stringify(p).length<90,'small message');
 });
 console.log(n+' tests passed');

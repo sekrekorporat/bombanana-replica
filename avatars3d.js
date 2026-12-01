@@ -1,0 +1,206 @@
+/* BOMBANANA fan replica – player-controlled 3D monkey avatars (SPEC G3D/P/CAM). Plugs into view3d.js (window.Bomb3D):
+   - replaces the static monkeys with rigs: head pivot, two arms (shoulder, elbow, wrist, 5 fingers), body lean;
+   - gestures are played as body animation by the SENDER's monkey (gestures.js), never shown to Blind (R4a);
+   - each player drives their own monkey: head follows pointer / 👀 pad, Blind's hand reaches the part it feels,
+     Deaf points at the bomb and leans in when zoomed; poses go to the host at ≤10 Hz (posePacket/poseFor in core.js);
+   - camera: 🎥 seat view (first person) or orbit (third person, your own monkey visible); Mute gets a "van cam" over the manual. */
+import * as THREE from './vendor/three.module.min.js';
+
+const V=window.Bomb3D;
+const ROLES3=['blind','mute','deaf'];
+const UPPER=0.52,FORE=0.48,FINGER=0.15;
+const FRONT=[0,-0.55,4.6];
+const SIDE=[[-2.95,-0.75,0.95],[2.95,-0.75,0.95]]; // beside the bomb, turned half toward the viewer so gestures read
+const lerp=(a,b,k)=>a+(b-a)*k;
+const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},camMode:'seat',sent:'',sentT:0,lastR:{},
+  _hover:null,_hoverT:0,_t:performance.now(),log:[],
+
+  /* ---------- rig ---------- */
+  build(role){
+    const g=new THREE.Group();const fur=V.mat(0x8b5a2b),skin=V.mat(0xf1c27d),dark=V.mat(0x111111);
+    const add=(parent,geo,m,x,y,z,s)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,30);return o;};
+    const body=add(g,new THREE.CylinderGeometry(0.45,0.7,1.3,7),fur,0,-0.9,0);         // children[0]
+    const head=new THREE.Group();head.position.set(0,0.25,0);g.add(head);                // children[1] (view3d wobbles rotation.z)
+    const mouthDummy=new THREE.Object3D();g.add(mouthDummy);                             // children[2] (view3d scales it when talking)
+    add(head,new THREE.IcosahedronGeometry(0.62,1),fur,0,0,0);
+    const muzzle=add(head,new THREE.IcosahedronGeometry(0.42,1),skin,0,-0.13,0.4,[1,0.8,0.6]);
+    for(const s of [-1,1]){add(head,new THREE.IcosahedronGeometry(0.2,0),fur,s*0.66,0.07,0);add(head,new THREE.IcosahedronGeometry(0.11,0),skin,s*0.7,0.07,0.06);
+      if(role!=='blind')add(head,new THREE.IcosahedronGeometry(0.075,0),dark,s*0.2,0.13,0.52);}
+    if(role==='blind')add(head,new THREE.BoxGeometry(1.36,0.2,0.2),V.mat(0x2b2b38),0,0.13,0.42);
+    if(role==='mute'){const a=add(head,new THREE.BoxGeometry(0.5,0.1,0.05),V.mat(0xeeeeee),0,-0.23,0.66);a.rotation.z=0.35;const b=add(head,new THREE.BoxGeometry(0.5,0.1,0.05),V.mat(0xeeeeee),0,-0.23,0.66);b.rotation.z=-0.35;}
+    if(role==='deaf'){for(const s of [-1,1])add(head,new THREE.SphereGeometry(0.24,8,6),V.mat(0xd33a3a),s*0.68,0.07,0.02);
+      add(head,new THREE.TorusGeometry(0.7,0.05,5,12,Math.PI),V.mat(0xd33a3a),0,0.07,0.02);}
+    const arms={};
+    for(const side of [-1,1]){ // -1 = right arm (-x), +1 = left arm
+      const sh=new THREE.Group();sh.position.set(side*0.52,-0.42,0.05);g.add(sh);
+      const up=add(sh,new THREE.CylinderGeometry(0.11,0.13,UPPER,6),fur,0,-UPPER/2,0);
+      const el=new THREE.Group();el.position.y=-UPPER;sh.add(el);
+      add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);
+      const wr=new THREE.Group();wr.position.y=-FORE;wr.scale.setScalar(1.45);el.add(wr);
+      add(wr,new THREE.BoxGeometry(0.26,0.22,0.12),skin,0,-0.1,0);
+      const fingers=[];
+      for(let i=0;i<5;i++){
+        const p=new THREE.Group();
+        if(i===0){p.position.set(-side*0.15,-0.05,0.03);}else p.position.set(-0.1+(i-1)*0.066,-0.21,0);
+        add(p,new THREE.BoxGeometry(i===0?0.07:0.055,i===0?0.13:(i===2?FINGER*1.15:FINGER),i===0?0.07:0.055),skin,0,-(i===0?0.065:FINGER/2),0);
+        wr.add(p);fingers.push(p);}
+      const held=V.bananaMesh();held.scale.setScalar(0.55);held.position.set(0,-0.28,0.1);held.visible=false;wr.add(held);
+      arms[side]={sh,el,wr,fingers,held,up,cur:{sx:-0.35,sz:0.18,el:0.9,wy:0,wz:0,f:[0.55,0.6,0.6,0.6,0.6]},stretch:1};
+    }
+    const tag=V.sprite(({blind:'🙈',mute:'🙊',deaf:'🙉'})[role],0.5);tag.position.set(0,1.25,0);g.add(tag);g.userData.tag=tag;
+    const lab=V.sprite(' ',0.01,'rgba(255,255,255,.92)');lab.position.set(0,2.0,0);lab.visible=false;g.add(lab);
+    g.userData.rig={role,head,muzzle,arms,body,lab,labTxt:''};g.visible=false;V.scene.add(g);return g;
+  },
+  install(){
+    if(this.installed||!V.ok)return;this.installed=true;
+    for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
+    // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
+    const cloth=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.1,1.8),V.mat(0x6d5a8a,{roughness:1}));cloth.position.y=-0.98;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
+    const ap=V.apply.bind(V);V.apply=()=>{ap();this.camAdjust();};
+    const fr=V.frame.bind(V);V.frame=(d)=>{this.tickLocal();this.update();return fr(d||this.busy());};
+    const fo=V.focusOn.bind(V);V.focusOn=(i,inst)=>{const ui=V.el&&V.el.querySelector&&V.el.querySelector('.avui');if(ui)ui.classList.add('hidden');return fo(i,inst);};
+    const sr=V.setRole.bind(V);V.setRole=(role)=>{sr(role);this.placeSelf();if(role!=='mute')setTimeout(()=>this.ui(V.el),0);};
+    this.bindInput();
+  },
+  placeSelf(){
+    const role=V.role;if(!role)return;const me=this.rigs[role];if(!me)return;
+    const mute=role==='mute';V.bomb.visible=!mute;this.cloth.visible=mute;
+    me.position.set(FRONT[0],FRONT[1],FRONT[2]);me.lookAt(0,FRONT[1],0);me.userData.y0=FRONT[1];
+    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:3.2);V.seatOf[r]=g;}
+    me.visible=this.camMode==='orbit'||mute;
+    for(const r of ROLES3)this.rigs[r].userData.tag.visible=role!=='blind';
+  },
+
+  /* ---------- gestures (R4a: never for Blind) ---------- */
+  gesture(from,e,target,viewer){
+    if(!V.ok||viewer==='blind'||V.role==='blind')return false;
+    this.anim[from]={e,t0:performance.now(),target:target||null};this.log.push({from,e,t:Date.now()});if(this.log.length>50)this.log.shift();
+    if(e==='banana'&&target){setTimeout(()=>{if(V.role!=='blind')V.throwBanana(from===V.role?'me':from,target===V.role?'me':target);},480);}
+    return true;
+  },
+  busy(){const now=performance.now();for(const r in this.anim)if(now-this.anim[r].t0<Gest.DUR*1000+400)return true;
+    for(const r in this.remote)if(now-this.remote[r].t<1500)return true;return now-(this._lookT||0)<800;},
+
+  /* ---------- per-frame pose solve ---------- */
+  update(){
+    if(!this.installed)return;const now=performance.now();const dt=Math.min(0.1,(now-this._t)/1000);this._t=now;const k=1-Math.pow(0.002,dt);
+    const blindView=V.role==='blind';
+    const ui=V.el&&V.el.querySelector&&V.el.querySelector('.avui');if(ui)ui.classList.toggle('hidden',V.focus>=0&&V.role!=='mute'); /* zoomed in: nothing over the module */const talk=(window.Voice&&Voice.active&&Voice.active())?Voice.talking():null;
+    for(const r of ROLES3){
+      const g=this.rigs[r];if(!g||!g.visible)continue;const rig=g.userData.rig;
+      let R={...Gest.REST},L={...Gest.REST},head={yaw:0,pitch:0,roll:0},lean=0,label=null,hold=null;
+      const isMe=r===V.role;
+      const src=isMe?{y:this.local.y,p:this.local.p,l:this.local.l,r:this.local.r}:this.remote[r]; // live pose
+      if(!blindView&&src){head.yaw=src.y||0;head.pitch=src.p||0;lean=src.l?0.28:0;
+        if(src.r){const aim=this.reachAngles(g,rig.arms[-1],src.r);if(aim){Object.assign(R,aim,{el:0.08,f:r==='blind'?[0.2,0.1,0.15,0.2,0.25]:[1,0,1,1,1]});}}}
+      const a=this.anim[r];
+      if(!blindView&&a){const gp=Gest.gesturePose(a.e,(now-a.t0)/1000);
+        if(!gp)delete this.anim[r];
+        else{R=Object.assign({},R,gp.R);L=Object.assign({},L,gp.L);head={yaw:head.yaw+gp.head.yaw,pitch:head.pitch+gp.head.pitch,roll:gp.head.roll||0};lean=Math.max(lean,gp.lean||0);label=gp.label;hold=gp.R.hold;
+          if(gp.R.aim==='target'){const tp=this.targetPoint(a.target,r);if(tp){const aim=this.aimAt(g,rig.arms[-1],tp);if(aim)Object.assign(R,aim);}}
+          if(gp.R.thumbDown)R.wy=Math.PI;}}
+      this.pose(rig,-1,R,k,hold);this.pose(rig,1,L,k,null);
+      rig.head.rotation.y=lerp(rig.head.rotation.y,head.yaw,k);rig.head.rotation.x=lerp(rig.head.rotation.x,-head.pitch,k);
+      rig.body.rotation.x=lerp(rig.body.rotation.x,lean,k);rig.head.position.z=lerp(rig.head.position.z,lean*0.8,k);
+      rig.muzzle.scale.y=talk&&talk.has(r)?0.8+0.3*Math.abs(Math.sin(now/1000*16)):0.8;
+      this.label(rig,blindView?null:label);
+    }
+  },
+  pose(rig,side,P,k,hold){
+    const a=rig.arms[side],c=a.cur;
+    c.sx=lerp(c.sx,P.sx,k);c.sz=lerp(c.sz,P.sz,k);c.el=lerp(c.el,P.el,k);c.wy=lerp(c.wy,P.wy||0,k);c.wz=lerp(c.wz||0,P.wz||0,k);
+    a.sh.rotation.set(c.sx,0,c.sz*side);a.el.rotation.x=-c.el;a.wr.rotation.set(0,c.wy,c.wz);
+    for(let i=0;i<5;i++){c.f[i]=lerp(c.f[i],P.f[i],k);if(i===0)a.fingers[0].rotation.set(0,0,side*(0.65-1.3*c.f[0]));else a.fingers[i].rotation.set(-1.6*c.f[i],0,0);}
+    const st=P.stretch||1;a.stretch=lerp(a.stretch,st,k);a.sh.scale.set(1,a.stretch,1);
+    a.held.visible=hold==='banana';
+  },
+  label(rig,txt){const t=txt||'';if(t===rig.labTxt)return;rig.labTxt=t;const old=rig.lab;
+    if(!t){old.visible=false;return;}
+    const s=V.sprite(t,0.7,'rgba(255,255,255,.95)');s.position.copy(old.position);old.parent.add(s);old.parent.remove(old);rig.lab=s;},
+  // shoulder angles (+ cartoon stretch) for a world point, in the rig's frame
+  aimAt(g,arm,world){const sh=arm.sh.getWorldPosition(new THREE.Vector3());const d=world.clone().sub(sh);const len=d.length();
+    const q=g.getWorldQuaternion(new THREE.Quaternion()).invert();d.applyQuaternion(q).normalize();const a=Gest.aimArm([d.x,d.y,d.z]);
+    a.sz=-a.sz;// right arm: the rig applies sz*side with side=-1
+    return Object.assign(a,{stretch:Math.max(1,Math.min(4,len/(UPPER+FORE+0.3)))});},
+  reachAngles(g,arm,r){const p=new THREE.Vector3(r[0],r[1],r[2]);V.bomb.localToWorld(p);return this.aimAt(g,arm,p);},
+  targetPoint(target,from){if(!target)return V.camera.position.clone();const t=target===V.role?null:this.rigs[target];
+    return t&&t.visible?t.position.clone().add(new THREE.Vector3(0,0.3,0)):V.camera.position.clone();},
+
+  /* ---------- the local player drives their own monkey ---------- */
+  bindInput(){
+    const el=V.renderer.domElement;
+    el.addEventListener('pointermove',e=>this.pointer(e));
+    el.addEventListener('pointerdown',e=>this.pointer(e,true));
+  },
+  pointer(e,down){
+    const rect=V.renderer.domElement.getBoundingClientRect();if(!rect.width)return;
+    const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+    this.local.y=Math.max(-1.2,Math.min(1.2,-(x-0.5)*1.3+this.look.y));this.local.p=Math.max(-0.7,Math.min(0.7,-(y-0.5)*0.9+this.look.p));
+    if(V.role==='deaf'&&(e.pointerType==='mouse'||down)){ // Deaf points where it looks
+      const v=new THREE.Vector2(x*2-1,-(y*2-1));V.ray.setFromCamera(v,V.camera);const h=V.ray.intersectObject(V.bomb,true)[0];
+      this.local.r=h?this.toBomb(h.point):null;this._hoverT=performance.now();}
+  },
+  toBomb(world){const p=V.bomb.worldToLocal(world.clone());return [p.x,p.y,p.z];},
+  // Blind's hand: the element it is feeling (Board.feel) as a bomb-local point
+  blindReach(){
+    const B=window.BN&&BN.Board;if(!B||!B.feel||Date.now()-B.feel.t>1500)return null;const s=V.slots[B.feel.mod];const regs=B.regions&&B.regions[B.feel.mod];
+    if(!s||s.blank||!regs)return null;const r=regs.find(x=>x.id===B.feel.el);if(!r||!window.regionCenter)return null;const [cx,cy]=regionCenter(r);
+    const p=new THREE.Vector3((cx/512-0.5)*1.2,(0.5-cy/512)*1.2,0.05);s.mesh.localToWorld(p);return this.toBomb(p);},
+  tickLocal(){
+    const role=V.role;if(!role||!window.BN||!BN.C.S||BN.C.S.phase!=='play')return;
+    if(role==='blind')this.local.r=this.blindReach();
+    if(role==='deaf'){if(performance.now()-this._hoverT>2500)this.local.r=null;this.local.l=V.focus>=0?1:0;}
+    if(role==='mute')this.local.r=null;
+    const pkt={y:+this.local.y.toFixed(2),p:+this.local.p.toFixed(2),l:this.local.l,r:this.local.r?this.local.r.map(v=>+v.toFixed(2)):null};
+    const key=JSON.stringify(pkt);const now=Date.now();
+    if(typeof Net!=='undefined'&&Net.mode&&Net.mode!=='solo'&&key!==this.sent&&now-this.sentT>=100){this.sent=key;this.sentT=now;Net.send(Object.assign({t:'pose'},pkt));}
+  },
+  remotePose(m){if(!m||!m.from||m.from===V.role)return;this.remote[m.from]={y:m.y,p:m.p,l:m.l,r:m.r,t:performance.now()};this.rx=(this.rx||0)+1;},
+
+  /* ---------- camera: seat (first person) / orbit (third person) + 👀 look pad ---------- */
+  setCam(mode){this.camMode=mode;this.placeSelf();if(V.ok){V.apply();V.frame(true);}const b=document.getElementById('b3cam');if(b)b.textContent=mode==='orbit'?'🎥 orbit':'🎥 seat';},
+  camAdjust(){
+    const c=V.camera;const ly=this.look.y,lp=this.look.p;
+    if(V.role==='mute'){ // van cam: in front of Mute, looking back at Mute and the covered bomb
+      const a=ly*1.3,R=8.2;c.position.set(Math.sin(a)*R,3.3+lp*3,-Math.cos(a)*R+0.8);c.lookAt(0,-0.5,2.6);c.updateMatrixWorld();return;}
+    if(this.camMode==='orbit'&&V.focus<0){const a=ly*2.2+0.55,R=11.5*(V.tzoom||1); // a tapped module still zooms in, so play works in orbit too
+      c.position.set(Math.sin(a)*R,3.6+lp*4,Math.cos(a)*R);c.lookAt(0,-0.2,0);c.updateMatrixWorld();return;}
+    if(ly||lp){const t=V.look.clone().add(new THREE.Vector3(-ly*3,lp*2.5,0));c.lookAt(t);c.updateMatrixWorld();}
+  },
+  ui(root){
+    if(!root||root.querySelector('.avui'))return;
+    const box=document.createElement('div');box.className='avui';root.appendChild(box);
+    if(V.role!=='mute'){const cam=document.createElement('button');cam.id='b3cam';cam.title='Seat view / orbit view (see your own monkey)';cam.textContent=this.camMode==='orbit'?'🎥 orbit':'🎥 seat';
+      cam.onclick=e=>{e.stopPropagation();this.setCam(this.camMode==='orbit'?'seat':'orbit');};box.appendChild(cam);}
+    const pad=document.createElement('div');pad.className='lookpad';pad.title='Look around (drag)';pad.innerHTML='<i></i><span>👀</span>';box.appendChild(pad);
+    const knob=pad.querySelector('i');let on=null;
+    const mv=e=>{const r=pad.getBoundingClientRect();const dx=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2))),dy=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)));
+      knob.style.transform=`translate(${dx*20}px,${dy*20}px)`;this.look.y=-dx*0.9;this.look.p=-dy*0.5;this.local.y=this.look.y;this.local.p=this.look.p;this._lookT=performance.now();V.apply();V.frame(true);};
+    pad.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();try{pad.setPointerCapture(e.pointerId);}catch(x){}on=e.pointerId;mv(e);});
+    pad.addEventListener('pointermove',e=>{if(on===e.pointerId){e.stopPropagation();mv(e);}});
+    const end=e=>{if(on!==e.pointerId)return;on=null;knob.style.transform='';this.look.y=0;this.look.p=0;this._lookT=performance.now();V.apply();V.frame(true);};
+    pad.addEventListener('pointerup',end);pad.addEventListener('pointercancel',end);
+  },
+  // Mute: small van cam above the manual (Mute sees the monkeys and their gestures, never the bomb)
+  mountMute(main){
+    if(!V.ok&&!(window.BN&&BN.Board.can3d()))return false;this.install();
+    let box=document.getElementById('mute3d');
+    if(!box){box=document.createElement('div');box.id='mute3d';box.className='mute3d';box.innerHTML='<span class="vchint">🐒 van cam · your gestures show here</span>';main.prepend(box);}
+    if(V.renderer.domElement.parentNode!==box)box.prepend(V.renderer.domElement);
+    V.el=box;V.setRole('mute');this.placeSelf();this.ui(box);V.resize();V.apply();return true;
+  },
+  muteFrame(){if(!V.ok||V.role!=='mute'||!document.getElementById('mute3d'))return;const now=performance.now(); // idle van cam ~2.5 fps, full rate only while something moves
+    if(this.busy()||now-(this._mt||0)>400){this._mt=now;V.frame(true);}},
+  // tests
+  debug(){const out={};for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const rig=g.userData.rig;const a=rig.arms[-1].cur,l=rig.arms[1].cur;
+      const hand=new THREE.Vector3();rig.arms[-1].wr.getWorldPosition(hand);
+      out[r]={visible:g.visible,anim:this.anim[r]?this.anim[r].e:null,R:{sx:+a.sx.toFixed(2),sz:+a.sz.toFixed(2),el:+a.el.toFixed(2),f:a.f.map(x=>+x.toFixed(2))},
+        L:{sx:+l.sx.toFixed(2),f:l.f.map(x=>+x.toFixed(2))},head:[+rig.head.rotation.y.toFixed(2),+rig.head.rotation.x.toFixed(2)],
+        hand:[+hand.x.toFixed(2),+hand.y.toFixed(2),+hand.z.toFixed(2)],label:rig.labTxt,stretch:+rig.arms[-1].stretch.toFixed(2)};}
+    return {installed:this.installed,role:V.role,camMode:this.camMode,rigs:out,remote:Object.keys(this.remote),rx:this.rx||0,local:this.local,sent:this.sent,
+      bombVisible:V.bomb.visible,cloth:this.cloth?this.cloth.visible:null,log:this.log.slice(-10)};}
+};
+// install as soon as the 3D view exists
+const init=V.init.bind(V);V.init=(el)=>{const ok=init(el);if(ok)A.install();return ok;};
+if(V.ok)A.install();
+window.Avatars3D=A;

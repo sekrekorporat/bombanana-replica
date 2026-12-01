@@ -1,6 +1,6 @@
 'use strict';
 /* Voice chat (SPEC R7): one-way PeerJS media calls along host-computed links S.voice=[{from,to}].
-   Blind talks+hears, Mute hears only (mic never captured), Deaf talks only (never accepts audio). */
+   Blind talks+hears, Mute hears only (mic never captured), Deaf talks and hears everything only through the muffle filter (A2/A3). */
 const Voice={
   mic:null,micOn:false,listen:true,alarm:false,gum:0,
   out:{},      // peerId -> MediaConnection we started (our mic -> them)
@@ -35,12 +35,14 @@ const Voice={
   },
   attach(id,rec){
     if(!SENSES.canHear(this.role())){this.dropIn(id);return;}
+    // A3: the <audio> element only keeps the remote stream flowing (Chrome needs it); it is ALWAYS muted.
+    // What you hear goes stream -> WebAudio -> ABus (Deaf: muffle chain) -> speakers, so nothing bypasses the role filter.
     const a=document.createElement('audio');a.autoplay=true;a.setAttribute('playsinline','');a.className='rvoice';a.dataset.peer=id;
-    a.srcObject=rec.stream;a.muted=this.alarm||!this.listen;document.body.appendChild(a);rec.audio=a;
+    a.srcObject=rec.stream;a.muted=true;document.body.appendChild(a);rec.audio=a;
     const p=a.play();if(p&&p.catch)p.catch(()=>this.needTap(true));
-    try{const ac=this.ctx();const src=ac.createMediaStreamSource(rec.stream);const an=ac.createAnalyser();an.fftSize=512;src.connect(an);rec.an=an;}catch(e){}
+    try{const v=ABus.voiceIn(rec.stream);rec.an=v.an;rec.g=v.gain;rec.src=v.src;rec.g.gain.value=(this.alarm||!this.listen)?0:1;}catch(e){console.warn('voice bus',e);}
   },
-  dropIn(id){const r=this.inc[id];if(!r)return;delete this.inc[id];try{r.call.close();}catch(e){}if(r.audio){r.audio.srcObject=null;r.audio.remove();}},
+  dropIn(id){const r=this.inc[id];if(!r)return;delete this.inc[id];try{r.call.close();}catch(e){}try{if(r.src)r.src.disconnect();if(r.g)r.g.disconnect();}catch(e){}if(r.audio){r.audio.srcObject=null;r.audio.remove();}},
   dropOut(id){const c=this.out[id];if(!c)return;delete this.out[id];try{c.close();}catch(e){}},
   ctx(){if(!this.ac){const A=window.AudioContext||window.webkitAudioContext;this.ac=new A();}if(this.ac.state==='suspended')this.ac.resume().catch(()=>{});return this.ac;},
   needTap(on){const b=document.getElementById('btnHear');if(b)b.classList.toggle('hidden',!on);},
@@ -65,7 +67,7 @@ const Voice={
     this.mic.getAudioTracks().forEach(t=>t.enabled=true);this.micOn=true;this.resume();this.ui();this.sync();
   },
   stopMic(){if(this.mic)this.mic.getTracks().forEach(t=>t.stop());this.mic=null;this.micOn=false;this.localAn=null;for(const id in this.out)this.dropOut(id);},
-  applyMute(){for(const id in this.inc){const a=this.inc[id].audio;if(a)a.muted=this.alarm||!this.listen;}},
+  applyMute(){for(const id in this.inc){const r=this.inc[id];if(r.g)r.g.gain.value=(this.alarm||!this.listen)?0:1;}},
   setAlarm(on){if(this.alarm===on)return;this.alarm=on;this.applyMute();},
   ui(){
     const b=document.getElementById('btnMic');if(!b)return;const role=this.role();
@@ -73,7 +75,7 @@ const Voice={
     if(!SENSES.canSpeak(role)){b.textContent=this.listen?'🔈':'🔇';b.title='Voice: you can only listen';b.classList.toggle('on',this.listen);}
     else{b.textContent=this.micOn?'🎙️':'🎙️✖';b.title=this.micOn?'Mic on – tap to mute':'Mic off – tap to talk';b.classList.toggle('on',this.micOn);}
     const n=document.getElementById('voicenote');
-    if(n){n.classList.toggle('hidden',!(show&&role==='deaf'));}
+    if(n){n.classList.toggle('hidden',!(show&&role==='deaf'));n.textContent='🙉 You talk to 🙈 and 🙊. You hear everything muffled – no words.';}
   },
   // reconcile calls with S.voice + my role (called on every state/lobby msg and every 3 s)
   sync(){
@@ -117,7 +119,8 @@ const Voice={
     return {micOn:this.micOn,micLive:!!(this.mic&&this.micOn&&this.mic.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled)),gum:this.gum,
       outCalls:Object.keys(this.out).length,outRoles:Object.keys(this.out).map(roleOf).sort(),outBytes,
       inLive,inRoles:Object.keys(this.inc).filter(id=>this.inc[id].stream).map(roleOf).sort(),inBytes,
-      audioEls:els.length,playing:els.filter(a=>!a.paused&&!a.muted).length,mutedEls:els.filter(a=>a.muted).length};
+      audioEls:els.length,playing:els.filter(a=>!a.paused).length,mutedEls:Object.values(this.inc).filter(r=>r.g&&r.g.gain.value===0).length,elsMuted:els.filter(a=>a.muted).length,
+      viaBus:Object.keys(this.inc).filter(id=>this.inc[id].g).length,bus:window.ABus?ABus.debug():null};
   }
 };
 window.Voice=Voice;
