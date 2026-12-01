@@ -286,3 +286,24 @@ details{text-align:left;margin:8px 0}
 .rp-grade.gS,.rp-grade.gA{border-color:#1f8a3a;color:#1f8a3a}
 /* Blind's cursor is a white glove (B9), like the real game */
 #game.role-blind .c3d{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='48' viewBox='0 0 44 48'%3E%3Cpath d='M14 3c3 0 5 2 5 5v12l11 2c5 1 8 5 8 10v6c0 5-4 9-9 9H19c-4 0-7-2-9-5L4 31c-2-3 1-7 5-5l1 1V8c0-3 1-5 4-5z' fill='white' stroke='%23222' stroke-width='2'/%3E%3C/svg%3E") 14 3,pointer}
+
+/* SPEC B6a (v8): desktop "cinema" HUD in 3D for Blind and Deaf, like the real game's bare screen: the van fills the window; players + timer
+   float at the top, gesture strip and chat log float top-left (they never take clicks), key hints sit bottom-left, one slim bar at the bottom. */
+@media (min-width:900px) and (min-height:540px){
+ #game.o3d{max-width:none;width:100%;box-sizing:border-box;padding:0;gap:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto auto;--barh:54px}
+ #game.o3d.solo{--barh:84px}
+ #game.o3d #main{grid-area:1/1/2/3;border-radius:0;min-height:0}
+ #game.o3d #top{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:min(540px,46vw);z-index:6;gap:4px}
+ #game.o3d .av{flex-direction:row;justify-content:center;gap:6px;padding:2px 8px;background:#000b}
+ #game.o3d .av svg{width:26px;height:26px}
+ #game.o3d #hud{width:auto;flex-direction:row;gap:8px;padding:2px 10px;background:#000c}#game.o3d #timer{font-size:20px}#game.o3d #lvlname{display:none}
+ #game.o3d #gest{position:absolute;left:10px;top:8px;max-width:22vw;z-index:6;pointer-events:none;background:#0009}
+ #game.o3d #chatlog{position:absolute;left:10px;top:44px;width:min(290px,22vw);max-height:112px;min-height:0;overflow:hidden;pointer-events:none;background:#0008;border-radius:10px;padding:4px 8px;z-index:6;box-sizing:border-box}
+ #game.o3d #chat{grid-area:2/1;background:#0b1030;border-radius:0;padding:6px 6px 6px 10px;min-width:0}
+ #game.o3d #chat>.small{display:none}
+ #game.o3d #chatform{margin:0}
+ #game.o3d #controls{grid-area:2/2;background:#0b1030;padding:6px 10px 6px 0;align-items:stretch}
+ #game.o3d #controls #btnEmote{flex:none;min-width:200px}
+ #game.o3d #solobar{grid-area:3/1/4/3;background:#0b1030;padding:0 0 4px}
+ #game.o3d .keyhints{top:auto;bottom:calc(var(--barh) + 52px);left:14px}
+}

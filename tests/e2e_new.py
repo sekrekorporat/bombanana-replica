@@ -275,11 +275,36 @@ def v7(browser):
     check('J29 X2a the setting is in the Settings screen and is saved', ok)
     p.context.close()
 
+def v8(browser):
+    """SPEC v8: J30 bare-screen HUD on desktop + Mute's binder."""
+    p = new_page(browser, 1280, 800); solo_start(p)
+    p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'&&document.getElementById('game').classList.contains('o3d')", timeout=8000); settle(p)
+    m = p.evaluate("""()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];};
+      const pe=s=>getComputedStyle(document.querySelector(s)).pointerEvents;const c=Bomb3D.renderer.domElement.getBoundingClientRect();
+      return {canvas:[Math.round(c.width),Math.round(c.height)],vw:innerWidth,vh:innerHeight,top:q('#top'),chat:q('#chatform'),ctl:q('#controls'),log:q('#chatlog'),gest:q('#gest'),pe:[pe('#chatlog'),pe('#gest')],hints:q('#keyhints'),book:!!Avatars3D.rigs.mute.userData.book,docH:document.documentElement.scrollHeight};}""")
+    cover = m['canvas'][0] * m['canvas'][1] / (m['vw'] * m['vh'])
+    check('J30 B6a desktop 3D: the van covers at least 80% of the window', cover >= 0.8 and m['canvas'][0] >= m['vw'] - 2, (round(cover, 2), m['canvas']))
+    check('J30 B6a players + timer float at the top centre, chat input and controls share the bottom bar', m['top'] and abs(m['top'][0] + m['top'][2] / 2 - m['vw'] / 2) < 4 and m['top'][1] < 20 and abs(m['chat'][1] - m['ctl'][1]) < 14 and m['chat'][1] > m['vh'] - 130 and m['docH'] <= m['vh'], m)
+    check('J30 B6a floating chat log / gesture strip never take clicks', m['pe'] == ['none', 'none'], m['pe'])
+    check('J30 B6a key hints sit bottom-left', m['hints'] and m['hints'][0] < 40 and m['hints'][1] > m['vh'] * 0.6, m['hints'])
+    check('J30 B11a the Mute monkey has its binder on the table', m['book'])
+    # a tap that lands under the floating chat log still reaches the 3D view
+    p.click('#solobar button[data-role="blind"]'); p.wait_for_function("()=>Bomb3D.role==='blind'"); settle(p)
+    lg = p.evaluate("()=>{const r=document.getElementById('chatlog').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r.width,r.height];}")
+    p.evaluate("()=>{window.__dn=0;Bomb3D.renderer.domElement.addEventListener('pointerdown',()=>window.__dn++,{once:true});}")
+    if lg[2] > 5 and lg[3] > 5: p.mouse.click(lg[0], lg[1])
+    check('J30 B6a a click under the floating chat log reaches the 3D view', lg[2] <= 5 or p.evaluate("()=>window.__dn") == 1, lg)
+    p.click('#solobar button[data-role="mute"]'); p.wait_for_function("()=>Bomb3D.role==='mute'"); p.wait_for_timeout(500)
+    mm = p.evaluate("()=>({o3d:document.getElementById('game').classList.contains('o3d'),disp:getComputedStyle(document.getElementById('game')).display,man:!!document.querySelector('#main .mute3d')})")
+    check('J30 B6a Mute keeps the stacked layout with the manual', mm['o3d'] is False and mm['disp'] == 'flex' and mm['man'], mm)
+    p.context.close()
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
     solo(b)
     v7(b)
+    v8(b)
     if ONLINE: online(b)
     b.close()
 fails = [r for r in results if not r[1]]
