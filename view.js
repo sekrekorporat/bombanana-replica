@@ -45,9 +45,9 @@ const EMOTES=[ // the real game's gesture wheel + number wheel (no colour cards:
   {g:'Point',items:[['up','⬆️'],['down','⬇️'],['left','⬅️'],['right','➡️']]},
   {g:'Numbers (10 = 0)',items:[1,2,3,4,5,6,7,8,9,10].map(n=>['n'+n,String(n)])},
 ];
-function emoteText(e){if(e.startsWith('n'))return e.slice(1);for(const g of EMOTES)for(const it of g.items)if(it[0]===e)return it[1];if(e==='banana')return '🍌';if(e==='slap')return '🖐️';return '❔';}
+function emoteText(e){if(/^n\d+$/.test(e))return e.slice(1);for(const g of EMOTES)for(const it of g.items)if(it[0]===e)return it[1];if(e==='banana')return '🍌';if(e==='slap')return '🖐️';return '❔';}
 function emoteFace(e,role){
-  if(e.startsWith('n'))return role==='blind'?dots(+e.slice(1)):`<b class="num">${e.slice(1)}</b>`;
+  if(/^n\d+$/.test(e))return role==='blind'?dots(+e.slice(1)):`<b class="num">${e.slice(1)}</b>`;
   if(e.startsWith('c_')){const c=e.slice(2);return `<i class="card" style="--c:${colorFor(role,c)}"></i>`;}
   for(const g of EMOTES)for(const it of g.items)if(it[0]===e)return it[1];
   if(e==='banana')return '🍌';if(e==='slap')return '🖐️💥';

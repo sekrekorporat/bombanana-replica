@@ -167,27 +167,34 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   addEggs(){
     if(this.eggsAdded)return;this.eggsAdded=true;
     const st=new THREE.Mesh(new THREE.PlaneGeometry(0.75,0.94),new THREE.MeshBasicMaterial({map:this.eggTex('assets/egg_j.jpg','JUUN · 上海',false)}));
-    st.rotation.set(Math.PI,0,0.12);st.position.set(0.9,0,0);this.under.add(st);this.stickerMesh=st;
+    st.rotation.set(0,0,0.12);st.position.set(0.9,0,0);this.under.add(st);this.stickerMesh=st;
     const frame=new THREE.Group();const ph=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.375),new THREE.MeshBasicMaterial({map:this.eggTex('assets/egg_i.jpg','IAN · SEMARANG',false)}));
     const back=new THREE.Mesh(new THREE.BoxGeometry(1.22,1.5,0.06),this.mat(0x6b3f1f));back.position.z=-0.04;frame.add(back);frame.add(ph);
-    frame.position.set(-2.95,-BH/2+0.62,1.0);frame.rotation.set(-0.12,0.5,0);frame.visible=false;this.scene.add(frame);
+    frame.position.set(-2.15,-BH/2+0.7,1.45);frame.rotation.set(-0.15,0.45,0);frame.visible=false;this.scene.add(frame);
     this.egg={obj:frame,paint:(B)=>{st.material.map=this.eggTex('assets/egg_j.jpg','JUUN · 上海',B);ph.material.map=this.eggTex('assets/egg_i.jpg','IAN · SEMARANG',B);}};
   },
   showEgg(){if(!this.egg)return;const f=this.egg.obj;f.visible=true;f.scale.setScalar(0.01);this.fx.push({t:0,dur:0.6,step:k=>f.scale.setScalar(Math.max(0.01,Math.sin(k*Math.PI/2)*(1+0.2*Math.sin(k*Math.PI))))});
     if(window.SFX)[523,659,784,1046,1318].forEach((fq,i)=>SFX.tone(fq,0.16,'triangle',0.1,0,i*0.09));clearTimeout(this.eggT);this.eggT=setTimeout(()=>this.hideEgg(),9000);},
   hideEgg(){if(this.egg)this.egg.obj.visible=false;},
   /* ---------- per frame ---------- */
-  timer(txt,strikes,max,blind){const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;
+  timer(txt,strikes,max,blind){const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;this.lastR=0;
     x.fillStyle='#000';x.fillRect(0,0,256,96);if(blind){x.strokeStyle='#e9e9e9';x.lineWidth=4;x.strokeRect(6,6,244,84);}
     else{x.fillStyle='#ff3b30';x.font='bold 64px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,96,52);}
     for(let i=0;i<max;i++){x.beginPath();x.arc(206+((i%2)*26),28+Math.floor(i/2)*30,10,0,7);x.fillStyle=i<strikes?(blind?'#fff':'#ff3b30'):'#333';x.fill();}
     this.timerTex.needsUpdate=true;},
-  frame(){
-    if(!this.ok)return;const now=performance.now();const dt=Math.min(0.1,(now-(this.last||now))/1000);this.last=now;
+  pose(kind){this.mood=kind||null;this.moodT=performance.now();for(const r in this.monkeys){const m=this.monkeys[r];m.rotation.z=0;m.userData.y0=m.userData.y0===undefined?m.position.y:m.userData.y0;m.position.y=m.userData.y0;}},
+  frame(dirty){
+    if(!this.ok)return;const now=performance.now();if(!dirty&&this.settled()&&!this.fx.length&&!(this.mood&&now-this.moodT<3000)&&now-(this.lastR||0)<100)return;if(now-(this.lastR||0)<30)return;this.lastR=now;
+    const dt=Math.min(0.1,(now-(this.last||now))/1000);this.last=now;
     const k=1-Math.pow(0.0025,dt);
     this.yaw=lerp(this.yaw,this.tyaw,k);this.pitch=lerp(this.pitch,this.tpitch,k);this.cam.lerp(this.tcam,k);this.look.lerp(this.tlook,k);
     this.fx=this.fx.filter(f=>{f.t+=dt;const kk=Math.min(1,f.t/f.dur);f.step(kk);if(kk>=1){if(f.end)f.end();return false;}return true;});
-    const tt=(now-this.t0)/1000;for(const r in this.monkeys){const m=this.monkeys[r];if(m.visible)m.children[1].rotation.z=Math.sin(tt*1.3+r.length)*0.06;}
+    const tt=(now-this.t0)/1000;const tk=(window.Voice&&Voice.active&&Voice.active())?Voice.talking():null;const mt=(now-(this.moodT||0))/1000;
+    for(const r in this.monkeys){const m=this.monkeys[r];if(!m.visible)continue;m.children[1].rotation.z=Math.sin(tt*1.3+r.length)*0.06;
+      m.children[2].scale.y=tk&&tk.has(r)?0.8+0.3*Math.abs(Math.sin(tt*16)):0.8;
+      const y0=m.userData.y0===undefined?m.position.y:m.userData.y0;m.userData.y0=y0;
+      if(this.mood==='won')m.position.y=y0+Math.abs(Math.sin(mt*7+r.length))*0.5;
+      else if(this.mood==='boom'){m.rotation.z=Math.min(1.35,mt*4)*(m.position.x<0?1:-1);}}
     this.apply();this.renderer.render(this.scene,this.camera);
   },
   settled(){return Math.abs(this.yaw-this.tyaw)<0.002&&Math.abs(this.pitch-this.tpitch)<0.002&&this.cam.distanceTo(this.tcam)<0.003&&this.look.distanceTo(this.tlook)<0.003;}

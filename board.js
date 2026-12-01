@@ -19,7 +19,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
     const root=document.createElement('div');this.root=root;
     if(mode==='3d'){
       root.className='b3d';root.appendChild(Bomb3D.renderer.domElement);main.appendChild(root);
-      Bomb3D.el=root;Bomb3D.setBomb(S.mods.length);Bomb3D.role=null;Bomb3D.setRole(role);Bomb3D.addEggs();
+      Bomb3D.el=root;Bomb3D.setBomb(S.mods.length);Bomb3D.role=null;Bomb3D.setRole(role);Bomb3D.addEggs();Bomb3D.pose(null);
       Bomb3D.onTap=(h,e)=>this.tap(h.slot,h.x,h.y,e);
       Bomb3D.onHover=h=>{if(h&&h.slot!==undefined)this.hover(h.slot,h.x,h.y);else this.hover(null);};
       Bomb3D.onFocus=i=>{const z=$('#b3back');if(z)z.classList.toggle('hidden',i<0);};
@@ -78,10 +78,10 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       if(hand){const r=regs.find(x=>x.id===hand.el);if(r){const [x,y]=regionCenter(r);ctx.save();ctx.fillStyle='rgba(255,213,79,.35)';ctx.beginPath();ctx.arc(x,y,52,0,7);ctx.fill();
         ctx.font='64px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🖐',x+8,y+10);ctx.restore();}}
       if(sm){ctx.save();ctx.fillStyle='rgba(200,200,200,.93)';ctx.fillRect(0,0,512,512);ctx.font='120px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💨',256,256);ctx.restore();}
-      if(slot)Bomb3D.touched(i);
+      if(slot){Bomb3D.touched(i);this.dirty=true;}
     }
     if(B&&S.phase==='play')this.sounds(S,now);
-    if(this.is3d()){Bomb3D.timer(fmtTime(timeLeft()),S.strikes,S.maxStrikes,B);Bomb3D.frame();}
+    if(this.is3d()){Bomb3D.timer(fmtTime(timeLeft()),S.strikes,S.maxStrikes,B);Bomb3D.frame(this.dirty);this.dirty=false;}
   },
   /* Blind hears the modules (SPEC R1): Morse beeps, the sounding symbol, the sounding soundboard button */
   sounds(S,now){

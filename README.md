@@ -1,22 +1,25 @@
-# BOMBANANA – fan replica 🍌💣
+# BOMBANANA – fan replica 🍌💣 (3D)
 
-Unofficial browser fan replica of a chaotic 3-player co-op bomb-defusal game, inspired by
-[BOMBANANA](https://store.steampowered.com/app/4656000/BOMBANANA/) by Lefto Studio.
-All code and art here are original (SVG/CSS monkeys, synthesized sounds). Not affiliated.
+Unofficial browser fan replica of [BOMBANANA!](https://store.steampowered.com/app/4656000/BOMBANANA/) by Lefto Studio,
+a 3-player co-op bomb-defusal game. All code and art here are original (Three.js low-poly scene, canvas-drawn modules,
+synthesized sounds). Not affiliated. Mechanics researched from the fan wiki [bombanana.cc](https://bombanana.cc/en/guide/modules/).
 
 **Play:** https://sekrekorporat.github.io/bombanana-replica/
 
-- 🙈 **Blind** – only one who can touch the bomb; no colors, no text, can't see gestures. Talks + hears.
-- 🙊 **Mute** – only one with the manual (rules change every bomb); hears voice + chat, answers with gestures only.
-- 🙉 **Deaf** – sees the bomb and the gestures, can point; talks (voice + chat) but hears nobody.
+- 🙈 **Blind** – the only one who touches the bomb. Sees white outlines only, reads Braille, hears the modules. Talks + hears. No gestures.
+- 🙊 **Mute** – the only one with the manual, never sees the bomb. Hears voice + chat, answers with the gesture/number wheel.
+- 🙉 **Deaf** – sees the bomb in colour and where Blind's hand is. Can't read Braille, hears nothing. Talks.
 
-In-game voice (🎙️, WebRTC) follows the roles: Blind → Mute, Deaf → Blind + Mute. No TURN server, so voice/join can fail on strict mobile/carrier NAT.
+The bomb is 3D: drag to rotate, ⟲ to flip, tap a module to zoom in, tap again to press (raycast onto the module face).
+🟦 2D switches to a light flat view (same faces, same hit areas) for weak phones; no WebGL → 2D automatically.
 
-Host creates a room → share the 4-letter code/link → 2 friends join → pick roles → START.
-Peer-to-peer over WebRTC (PeerJS public broker), host is authoritative. Solo test mode lets one
-person switch between the three views.
+Modules (the real game's): Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch,
+plus the chaos modules Pressure, Slider, Alarm and Balance. Manual tables are random per bomb. Not replicated: the 4 MAYDAY
+(v1.1.0) modules, whose manual tables aren't public. Modes: 30-level campaign, endless waves, custom. Power outages (+ fan extras siren/smoke).
 
-Modules: wires, button (tap/hold + strip), symbol keypad, Simon says, invisible maze.
-Modes: 10-level campaign, endless waves, custom. Hazards: power outage, alarm, smoke.
+In-game voice (🎙️, WebRTC) follows the roles: Blind → Mute, Deaf → Blind + Mute. No TURN server, so voice/join can fail on strict mobile NAT.
+Host creates a room → share the 4-letter code/link → 2 friends join → pick roles → START. Solo test lets one person switch views.
 
-Dev: static files, no build. `node tests/core.test.js` (unit), `python3 tests/e2e.py http://127.0.0.1:8765/ --online` (Playwright journeys). Spec: SPEC.md.
+Dev: static files, no build (Three.js r170 vendored in `vendor/`). `node tests/core.test.js` (unit, incl. a manual-only solver
+for every module), `python3 tests/e2e.py http://127.0.0.1:8777/ --online` and `python3 tests/touch.py http://127.0.0.1:8777/`
+(Playwright + SwiftShader WebGL, real clicks on the 3D bomb). Spec: SPEC.md.

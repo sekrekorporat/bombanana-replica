@@ -257,11 +257,11 @@ function renderGest(){
 function onFx(m){
   const role=myRole();C.fxLog.push(m.k);if(C.fxLog.length>200)C.fxLog.shift();
   switch(m.k){
-    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
+    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;if(Board.is3d())Bomb3D.pose(null);closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
     case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);Board.strikeFx(m.mod);break;
     case 'solve':SFX.solve();break;
-    case 'won':SFX.win();break;
-    case 'boom':SFX.boom();flash('boom');vibrate([500]);break;
+    case 'won':SFX.win();if(Board.is3d())Bomb3D.pose('won');break;
+    case 'boom':SFX.boom();flash('boom');vibrate([500]);if(Board.is3d())Bomb3D.pose('boom');break;
     case 'hazard':break;
     case 'sys':C.chat.push({sys:1,text:m.text});renderChat();break;
     case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();

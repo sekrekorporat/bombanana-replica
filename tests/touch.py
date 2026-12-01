@@ -1,45 +1,60 @@
-"""Phone journey: touch-only Blind holds the button (real touch events via CDP) and taps wires."""
+"""J10 phone journey (390x844, touch only): tap a module = zoom in (no action), drag = rotate (no action),
+✋ Feel mode = touch without pressing, tap = act; gesture wheel by touch; 2D fallback by touch."""
 import os, sys
 from playwright.sync_api import sync_playwright
-BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/'
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8777/'
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHOTS = os.path.join(HERE, '..', 'shots')
 ok_all = True
 def check(n, c, i=''):
     global ok_all; ok_all &= bool(c); print(('PASS ' if c else 'FAIL ') + n + (' :: ' + str(i) if i else ''), flush=True)
+GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox', '--disable-dev-shm-usage'])
+    br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox', '--disable-dev-shm-usage'] + GL)
     ctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
-    p = ctx.new_page(); p.on('pageerror', lambda e: print('PAGEERROR', e))
+    p = ctx.new_page(); p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
     cdp = ctx.new_cdp_session(p)
     p.goto(BASE); p.tap('#btnSolo'); p.wait_for_selector('#btnStart')
-    cust = {'time': 600, 'count': 1, 'types': ['button'], 'strikes': 3, 'haz': {}, 'simonLen': 3, 'speedup': False}
-    p.evaluate("c=>Net.send({t:'setMode',mode:'custom',custom:c})", cust)
-    p.tap('#btnStart'); p.wait_for_selector('.bigbtn')
-    for _ in range(40):
-        if p.evaluate("()=>BN.C.S.mods[0].sol") == 'hold': break
-        p.evaluate("()=>Net.send({t:'start'})"); p.wait_for_timeout(50)
-    check('found a hold-button bomb', p.evaluate("()=>BN.C.S.mods[0].sol") == 'hold')
-    box = p.locator('.bigbtn').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    p.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:0})")
+    p.tap('#btnStart')
+    p.wait_for_function("()=>BN.C.S&&BN.Board.mode==='3d'&&BN.Board.regions[0]&&BN.Board.regions[0].length")
+    p.wait_for_timeout(600)
+    p.screenshot(path=f'{SHOTS}/phone_blind_overview.png')
+    sol = p.evaluate("()=>{const m=BN.C.S.mods[0];const c=BN.C.S.rules.cable[m.cables.length][m.light];return m.cables.indexOf(c)}")
+    # 1) tap in overview only zooms in
+    pt = p.evaluate("()=>{const c=regionCenter(BN.Board.regions[0][0]);const q=Bomb3D.project(0,c[0],c[1]);return {x:q[0],y:q[1],px:Bomb3D.slotPx(0)}}")
+    check('phone overview: module is small on screen (needs zoom)', pt['px'] < 300, pt['px'])
+    p.touchscreen.tap(pt['x'], pt['y']); p.wait_for_timeout(700)
+    check('tap on a module zooms in (focus) and does not cut', p.evaluate("()=>Bomb3D.focus") == 0 and p.evaluate("()=>BN.C.S.mods[0].cut.every(x=>!x)"))
+    p.screenshot(path=f'{SHOTS}/phone_blind_focus.png')
+    # 2) drag rotates, no action
+    yaw0 = p.evaluate("()=>Bomb3D.tyaw"); box = p.locator('.b3d canvas').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
-    p.wait_for_timeout(1000)
-    check('touch hold registers on host (button held, strip lit)', p.evaluate("()=>BN.C.S.mods[0].held") and p.locator('.strip.lit').count() == 1)
-    d = p.evaluate("()=>{const S=BN.C.S,R=S.rules.button.strip,s=S.mods[0].strip;return R[s]!==undefined?R[s]:R.other}")
-    for _ in range(150):
-        if str(d) in p.evaluate("()=>fmtTime(BN.C.S.timeLeft)"): break
-        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + 1, 'y': y}]})
-        p.wait_for_timeout(100)
-    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-    p.wait_for_timeout(400)
-    check('touch release on the right digit solves the button', p.evaluate("()=>BN.C.S.mods[0].solved"), p.evaluate("()=>BN.C.S.strikes"))
-    # wires by tap
-    cust.update(types=['wires'])
-    p.evaluate("()=>Net.send({t:'toLobby'})"); p.wait_for_selector('#btnStart')
-    p.evaluate("c=>Net.send({t:'setMode',mode:'custom',custom:c})", cust); p.tap('#btnStart'); p.wait_for_selector('.wire')
-    sol = p.evaluate("()=>BN.C.S.mods[0].sol"); p.tap(f'.wire[data-arg="{sol}"]'); p.wait_for_timeout(400)
-    check('tap on correct wire wins on a phone', 'BOMB DEFUSED' in p.inner_text('#overlay'))
-    p.tap('#rLobby'); p.wait_for_selector('#btnStart')
-    p.tap('#btnStart'); p.wait_for_selector('.wire'); p.tap('#solobar button[data-role="mute"]'); p.wait_for_timeout(150); p.tap('#btnEmote'); p.tap('.we[data-e="slap"][data-target="deaf"]'); p.wait_for_timeout(300)
+    for k in range(1, 8):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + k * 15, 'y': y}]}); p.wait_for_timeout(30)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); p.wait_for_timeout(400)
+    check('touch drag rotates the bomb without acting', abs(p.evaluate("()=>Bomb3D.tyaw") - yaw0) > 0.3 and p.evaluate("()=>BN.C.S.mods[0].cut.every(x=>!x)") and p.evaluate("()=>BN.C.S.strikes") == 0)
+    # 3) feel mode: touching doesn't press
+    p.tap('#btnPoint'); p.wait_for_timeout(100)
+    q = p.evaluate(f"()=>BN.Board.where(0,'c{(sol+1)%2}')"); p.wait_for_timeout(100); p.touchscreen.tap(q['x'], q['y']); p.wait_for_timeout(300)
+    check('✋ Feel mode: tap touches (hand sent) but does not cut', p.evaluate("()=>BN.C.S.mods[0].cut.every(x=>!x)") and p.evaluate("()=>!!BN.Board.feel"))
+    p.tap('#btnPoint'); p.wait_for_timeout(100)
+    # 4) tap the right cable
+    q = p.evaluate(f"()=>BN.Board.where(0,'c{sol}')"); p.wait_for_timeout(100); p.touchscreen.tap(q['x'], q['y']); p.wait_for_timeout(500)
+    check('tap on the right cable (zoomed in) wins on a phone', 'BOMB DEFUSED' in p.inner_text('#overlay'))
+    p.screenshot(path=f'{SHOTS}/phone_win.png')
+    # 5) gestures by touch + R4a
+    p.tap('#rLobby'); p.wait_for_selector('#btnStart'); p.tap('#btnStart')
+    p.wait_for_function("()=>BN.C.S&&BN.C.S.phase==='play'"); p.tap('#solobar button[data-role="mute"]'); p.wait_for_timeout(200)
+    p.tap('#btnEmote'); p.tap('.we[data-e="slap"][data-target="deaf"]'); p.wait_for_timeout(300)
     check('gesture wheel works by touch', p.locator('#gest .gi').count() == 1)
-    p.tap('#solobar button[data-role="blind"]'); p.wait_for_timeout(150)
+    p.tap('#solobar button[data-role="blind"]'); p.wait_for_timeout(200)
     check('R4a phone view-as-Blind hides the gesture', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0)
+    # 6) 2D fallback by touch
+    p.tap('#btnView'); p.wait_for_function("()=>BN.Board.mode==='2d'&&BN.Board.regions[0]&&BN.Board.regions[0].length")
+    sol = p.evaluate("()=>{const m=BN.C.S.mods[0];const c=BN.C.S.rules.cable[m.cables.length][m.light];return m.cables.indexOf(c)}")
+    q = p.evaluate(f"()=>BN.Board.where(0,'c{sol}')"); p.touchscreen.tap(q['x'], q['y']); p.wait_for_timeout(400)
+    check('2D fallback: tap on the right cable wins', 'BOMB DEFUSED' in p.inner_text('#overlay'))
+    p.evaluate("()=>BN.Board.setPref('3d')")
     br.close()
 print('ALL OK' if ok_all else 'SOME FAILED'); sys.exit(0 if ok_all else 1)
