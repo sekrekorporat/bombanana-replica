@@ -126,13 +126,14 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     let k=0;for(const r of ['blind','mute','deaf']){const m=this.monkeys[r];m.visible=r!==role;m.userData.tag.visible=!B;if(r!==role){const [x,z]=seatXZ(role,r);m.position.set(x,SEATS[0][1],z);m.lookAt(0,SEATS[0][1],1.2);this.seatOf[r]=m;
       const st=this.van&&this.van.stools&&this.van.stools[++k];if(st)st.position.set(x,0,z);}}
     if(this.egg)this.egg.paint(B);
+    if(this.focus<0&&this.camera)this.overview();   /* the seat distance depends on the side you sit at (B14) */
   },
   /* ---------- camera ---------- */
   size(){const w=this.el.clientWidth||300,h=this.el.clientHeight||300;return [w,h];},
   fitDist(w,h,margin){const v=this.camera.fov*Math.PI/360;const asp=this.camera.aspect;return Math.max(h/2/Math.tan(v),w/2/(Math.tan(v)*asp))+margin;},
   /* SPEC CAM1: first-person seat. The camera sits on your stool and looks at the open case on the table (lid + LCD in view). */
   overview(){this.focus=-1;if(Math.abs(this.tpitch-TILT)>1.45)this.tpitch=TILT;const ly=BOMB_Y+0.95;this.tlook.set(0,ly,-0.4);
-    const d=Math.max(5.6,this.fitDist(BW+2.2,BH+3.7,0))*this.tzoom;this.tcam.set(0,ly+d*0.36,-0.4+d*0.933);if(this.onFocus)this.onFocus(-1);},
+    const d=Math.max(5.6,this.fitDist(BW+2.2,BH+3.7,0))*this.tzoom*(this.seatYaw?1.16:1);/* from the side the lid reaches further up/right (B14) */this.tcam.set(0,ly+d*0.36,-0.4+d*0.933);if(this.onFocus)this.onFocus(-1);},
   seatXZ(viewer,other){return seatXZ(viewer,other);},
   home(){this.yaw=this.tyaw=0;this.pitch=this.tpitch=TILT;this.lookYaw=this.tlookYaw=0;this.lookPitch=this.tlookPitch=0;this.overview();this.cam.copy(this.tcam);this.look.copy(this.tlook);},
   recenter(){this.tlookYaw=0;this.tlookPitch=0;this.lastR=0;},
