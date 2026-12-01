@@ -41,6 +41,13 @@ Static site (no build step), WebRTC P2P via PeerJS public broker, host-authorita
 - N2 Max 3 players; role pick (swap) or random; start only with 3 distinct roles.
 - N3 Solo test: one device, switch between the 3 views mid-game.
 
+## 3D view (V) – scene3d.js, three.js r170 vendored in vendor/
+- V1 A 3D stage (low-poly monkeys in a minivan workshop around the bomb on a table) above the bomb panels and on the menu. Pure view: all gameplay stays in the 2D panels. 🧊 toggles it (saved); no WebGL → hidden, game unchanged.
+- V2 Senses apply in 3D: Blind's stage is white outlines on black (no colors), never shows gesture sprites or flying bananas (only its own monkey jolts when hit); timer on the 3D bomb is scribbled for Blind.
+- V3 Mute/Deaf see gestures as sprites above the sender's head + arm wave; banana throws fly between monkeys; slaps jolt the target.
+- V4 Talking monkeys move their mouth (same audibility as the voice glow, R7b); strike shakes/flashes the bomb, boom knocks everyone over, win makes them hop; Blind's arms reach for the bomb when it acts.
+- V5 Camera sits behind your own monkey (yellow ring under it); menu orbits the trio. ≤30 fps, pixel ratio ≤1.5.
+
 ## User journeys validated by e2e (tests/e2e.py)
 - J1 Solo: campaign L1 → cut correct wire as Blind → "BOMB DEFUSED".
 - J2 Solo: custom 1 strike → wrong action → "KABOOM".
@@ -50,4 +57,5 @@ Static site (no build step), WebRTC P2P via PeerJS public broker, host-authorita
 - J7 Online voice (fake mic): Blind and Deaf have a live outgoing mic track with bytes flowing; Mute captured no mic and sends nothing; Mute receives 2 streams, Blind 1 (from Deaf), Deaf 0 and plays no remote audio; a forged call from Mute is rejected; mic-denied shows a notice and chat still works.
 - J8 Solo: view-as-Blind shows no gestures (strip hidden, no content), switching back to Mute shows them again.
 - J5 Solve every module type through the UI (wires, button tap/hold, keypad, simon, maze, direction).
+- J10 3D: stage renders frames in menu and game; solo Mute gesture → sprite, view-as-Blind → outline mode + 0 sprites; online Mute gesture → Deaf has a sprite, Blind none; 🧊 toggles it off.
 - J9 Solo: chaos pressure gauge rises, Blind press lowers it, full = strike, win still possible.

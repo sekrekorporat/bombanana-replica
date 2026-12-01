@@ -1,7 +1,15 @@
 'use strict';
 /* BOMBANANA fan replica - app: screens, host logic, client view, input, emotes, chat, hazards. */
 const $=s=>document.querySelector(s);
-const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id);};
+const show=id=>{for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id);mount3d();};
+function mount3d(){const S3=window.Scene3D;if(!S3||!S3.ok)return;
+  if(!$('#game').classList.contains('hidden'))S3.mount($('#stage3d'),'game');else if(!$('#menu').classList.contains('hidden'))S3.mount($('#menu3d'),'menu');
+  const b=$('#btn3d');if(b)b.classList.toggle('on',S3.debug().on);
+  $('#menuMonkeys').classList.toggle('hidden',S3.debug().on);}
+window.addEventListener('scene3d-ready',()=>mount3d());
+function S3do(fn,...a){const S3=window.Scene3D;if(S3&&S3.ok)try{S3[fn](...a);}catch(e){console.warn('3d',e);}}
+function emote3d(e){if(isNumEmote(e))return [e.slice(1),null];if(e.startsWith('c_'))return ['',COLORS[e.slice(2)]||'#999'];
+  for(const g of EMOTES)for(const it of g.items)if(it[0]===e)return [it[1],null];return ['❔',null];}
 
 /* ===================== HOST ===================== */
 const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:false,waveTimer:null,
@@ -275,11 +283,11 @@ function renderGest(){
 function onFx(m){
   const role=myRole();C.fxLog.push(m.k);if(C.fxLog.length>200)C.fxLog.shift();
   switch(m.k){
-    case 'start':C.chat=[];C.gest=[];C.points=[];C.hand=null;C.reveal={};C.page='intro';C.bombKey=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
-    case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);{const el=document.querySelector(`.mod[data-mod="${m.mod}"]`);if(el){el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),600);}}break;
+    case 'start':S3do('reset');C.chat=[];C.gest=[];C.points=[];C.hand=null;C.reveal={};C.page='intro';C.bombKey=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
+    case 'strike':S3do('strike');SFX.strike();flash('strike');vibrate([200,80,200]);{const el=document.querySelector(`.mod[data-mod="${m.mod}"]`);if(el){el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),600);}}break;
     case 'solve':SFX.solve();break;
-    case 'won':SFX.win();break;
-    case 'boom':SFX.boom();flash('boom');vibrate([500]);break;
+    case 'won':S3do('won');SFX.win();break;
+    case 'boom':S3do('boom');SFX.boom();flash('boom');vibrate([500]);break;
     case 'hazard':break;
     case 'sys':C.chat.push({sys:1,text:m.text});renderChat();break;
     case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();
@@ -291,13 +299,15 @@ function onFx(m){
         if(m.target===role&&(m.e==='banana'||m.e==='slap'))onFx({k:'felt',e:m.e});
         break;}
       C.gest.push(m);renderGest();bubble(m.from,emoteFace(m.e,role)+(m.target?' → '+ROLES[m.target].emo:''),true);SFX.pop();
+      if(m.e==='banana'&&m.target)S3do('banana',m.from,m.target);else if(m.e==='slap'&&m.target)S3do('slap',m.from,m.target);else S3do('gesture',m.from,...emote3d(m.e));
       if(m.e==='banana'&&m.target===role){SFX.banana();bananaHit(m.from);}
       if(m.e==='slap'&&m.target===role){SFX.slap();slapped(m.from);}
       break;}
     case 'felt': // R4b: Blind feels the hit, nothing else
+      S3do('slap',null,role);
       if(m.e==='banana'){SFX.banana();bananaHit(null);}else{SFX.slap();slapped(null);}
       break;
-    case 'hand':if(!SENSES.seesHand(role))break;C.hand={mod:m.mod,until:Date.now()+4000};applyHand();setTimeout(applyHand,4100);break;
+    case 'hand':if(!SENSES.seesHand(role))break;S3do('reach');C.hand={mod:m.mod,until:Date.now()+4000};applyHand();setTimeout(applyHand,4100);break;
     case 'point':
       C.points.push({mod:m.mod,el:m.el,from:m.from,until:Date.now()+3500});applyPoints();setTimeout(applyPoints,3600);
       if(m.from!==role)SFX.click();break;
@@ -403,7 +413,7 @@ function initGameInput(){
     const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;return;}
     const t=e.target.closest('[data-a]');if(!t||t.dataset.a==='hold')return;
     const role=myRole();if(role!=='blind'||C.pointMode||!C.S||C.S.phase!=='play')return;
-    const modEl=t.closest('[data-mod]');SFX.click();Net.send({t:'act',mod:+modEl.dataset.mod,a:t.dataset.a,arg:t.dataset.arg});
+    const modEl=t.closest('[data-mod]');SFX.click();Net.send({t:'act',mod:+modEl.dataset.mod,a:t.dataset.a,arg:t.dataset.arg});S3do('reach');
   });
   main.addEventListener('contextmenu',e=>e.preventDefault());
   $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatin');if(C.haz.has('alarm')){toast('🚨 Too loud!');return;}if(i.value.trim())Net.send({t:'chat',text:i.value});i.value='';};
@@ -413,6 +423,7 @@ function initGameInput(){
   $('#btnHear').onclick=()=>Voice.resume();
   for(const b of document.querySelectorAll('#solobar button'))b.onclick=()=>{C.role=b.dataset.role;C.pointMode=false;C.bombKey=null;Net.send({t:'pickRole',role:C.role});renderGame();};
   $('#btnMenu').onclick=()=>{if(confirm('Leave the game?'))location.href=location.pathname;};
+  $('#btn3d').onclick=()=>{const S3=window.Scene3D;if(!S3||!S3.ok){toast('3D needs WebGL – not available here');return;}const on=S3.toggle();$('#btn3d').classList.toggle('on',on);toast(on?'🧊 3D view on':'🧊 3D view off');};
   $('#btnSound').onclick=()=>{SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';};
 }
 let lastHand={mod:-9,t:0};
@@ -449,12 +460,12 @@ function frame(){
     }
     for(const n of document.querySelectorAll('.needle')){const md=S.mods[+n.dataset.mod];if(!md)continue;const p=S.phase==='play'?pressureAt(md,hostNow()):md.p0;n.setAttribute('transform',`rotate(${-90+180*p} 60 60)`);}
     applyHazards(false);
-    if(Voice.active()){const tk=Voice.talking();for(const a of document.querySelectorAll('.av'))a.classList.toggle('talking',tk.has(a.dataset.role));}
+    if(Voice.active()){const tk=Voice.talking();for(const a of document.querySelectorAll('.av'))a.classList.toggle('talking',tk.has(a.dataset.role));S3do('setTalking',tk);}
     if(C.points.length&&C.points[0].until<Date.now())applyPoints();
   }
   requestAnimationFrame(frame);
 }
 
-window.addEventListener('load',()=>{initMenu();initGameInput();requestAnimationFrame(frame);
+window.addEventListener('load',()=>{initMenu();initGameInput();requestAnimationFrame(frame);mount3d();
   window.addEventListener('beforeunload',e=>{if(Net.mode==='host'&&Host.S&&Host.S.phase==='play'){e.preventDefault();e.returnValue='';}});
 });

@@ -16,7 +16,8 @@ Host creates a room → share the 4-letter code/link → 2 friends join → pick
 Peer-to-peer over WebRTC (PeerJS public broker), host is authoritative. Solo test mode lets one
 person switch between the three views.
 
-Modules: wires, button (tap/hold + strip), symbol keypad, Simon says, invisible maze.
+Modules: wires, button (tap/hold + strip), symbol keypad, Simon says, invisible maze, Direction (Braille only the Blind can read), Pressure gauge (chaos).
+3D stage (three.js, vendored): the three monkeys in a van around the bomb; Blind sees it as white outlines. 🧊 toggles it.
 Modes: 10-level campaign, endless waves, custom. Hazards: power outage, alarm, smoke.
 
 Dev: static files, no build. `node tests/core.test.js` (unit), `python3 tests/e2e.py http://127.0.0.1:8765/ --online` (Playwright journeys). Spec: SPEC.md.

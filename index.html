@@ -13,6 +13,7 @@
 <section id="menu" class="screen">
   <h1 class="logo">BOMB<span class="bn">🍌</span>NANA</h1>
   <div class="sub">fan replica · 3 monkeys · 1 bomb · 0 brain cells</div>
+  <div id="menu3d" class="stage3d menu3d"></div>
   <div class="monkeys" id="menuMonkeys"></div>
   <label class="namel">Your name <input id="name" maxlength="14" placeholder="Monyet"></label>
   <button id="btnCreate" class="big go">🏠 Create room</button>
@@ -30,6 +31,7 @@
     <div id="avatars"></div>
     <div id="hud"><div id="timer">5:00</div><div id="strikes"></div><div id="lvlname" class="small"></div></div>
   </div>
+  <div id="stage3d" class="stage3d"></div>
   <div id="main"></div>
   <div id="gest"></div>
   <div id="chat">
@@ -43,6 +45,7 @@
     <button id="btnPoint" class="hidden">👉 Point</button>
     <button id="btnMic" class="hidden" title="Voice">🎙️✖</button>
     <button id="btnHear" class="hidden">🔈 tap to hear</button>
+    <button id="btn3d" title="3D view on/off">🧊</button>
     <button id="btnSound">🔊</button>
     <button id="btnMenu">✖</button>
   </div>
@@ -60,5 +63,6 @@
 <script src="voice.js"></script>
 <script src="view.js"></script>
 <script src="app.js"></script>
+<script type="module" src="scene3d.js"></script>
 </body>
 </html>

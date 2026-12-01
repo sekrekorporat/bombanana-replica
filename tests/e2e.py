@@ -40,7 +40,7 @@ def S(p, expr):
 CUSTOM_ALL = {'time': 600, 'count': 6, 'types': ['wires', 'button', 'keypad', 'simon', 'maze', 'direction'], 'strikes': 3,
               'haz': {'outage': 0, 'alarm': 0, 'smoke': 0}, 'simonLen': 3, 'speedup': False}
 
-def solve_module(p, i):
+def solve_module(p, i, hp=None):
     m = S(p, f"S.mods[{i}]")
     sel = f'.mod[data-mod="{i}"]'
     t = m['type']
@@ -77,7 +77,7 @@ def solve_module(p, i):
         for d in path:
             p.click(f'{sel} .marrow[data-arg="{d}"]')
     elif t == 'button':
-        b = p.locator(f'{sel} .bigbtn'); box = b.bounding_box()
+        b = p.locator(f'{sel} .bigbtn'); b.scroll_into_view_if_needed(); p.wait_for_timeout(100); box = b.bounding_box()
         p.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
         p.mouse.down()
         if m['sol'] == 'tap':
@@ -85,16 +85,26 @@ def solve_module(p, i):
         else:
             p.wait_for_timeout(900)
             digit = S(p, f"(()=>{{const R=S.rules.button.strip;const s=S.mods[{i}].strip;return R[s]!==undefined?R[s]:R.other}})()")
-            for _ in range(200):
-                if str(digit) in S(p, 'fmtTime(S.timeLeft)'):
+            # release while the HOST clock shows the digit with margin (the client clock only syncs every 1 s)
+            js = "d=>{const H=BN.Host&&BN.Host.S;const t=H?H.timeLeft:BN.C.S.timeLeft;const r=H?H.rate:1;return fmtTime(t).includes(d)&&fmtTime(t-0.4*r).includes(d)}"
+            for _ in range(400):
+                if (hp or p).evaluate(js, str(digit)):
                     break
-                p.wait_for_timeout(100)
+                p.wait_for_timeout(50)
         p.mouse.up()
     p.wait_for_timeout(200)
     return S(p, f"S.mods[{i}].solved")
 
+def d3(p):
+    return p.evaluate("()=>window.Scene3D?Scene3D.debug():null")
+
 def solo_tests(browser):
     p = new_page(browser)
+    # J10 3D menu
+    p.goto(BASE); p.wait_for_function("()=>window.Scene3D&&Scene3D.debug().frames>3", timeout=15000)
+    dm = d3(p)
+    check('J10 V1 3D menu stage renders (WebGL)', dm['ok'] and dm['mode'] == 'menu' and dm['frames'] > 3, dm)
+    p.screenshot(path=f'{SHOTS}/menu3d.png')
     # J1 campaign level 1 win
     solo_start(p)
     check('J1 game screen shown, Blind view by default', p.is_visible('#game') and 'role-blind' in p.get_attribute('#game', 'class'))
@@ -160,6 +170,22 @@ def solo_tests(browser):
     p.screenshot(path=f'{SHOTS}/solo_mute_gest.png')
     view(p, 'blind')
     check('J8 solo has no voice button', not p.is_visible('#btnMic'))
+    # J10 3D in solo
+    f0 = d3(p)['frames']; p.wait_for_timeout(600); dg = d3(p)
+    check('J10 V1 3D game stage renders', dg['mode'] == 'game' and dg['frames'] > f0 and p.is_visible('#stage3d canvas'), dg)
+    check('J10 V2 Blind 3D = outlines, no gesture sprites', dg['outline'] and dg['edges'] > 50 and dg['sprites'] == 0, dg)
+    view(p, 'mute'); p.wait_for_timeout(200)
+    p.click('#btnEmote'); p.click('.we[data-e="yes"]'); p.wait_for_timeout(300)
+    dmu = d3(p)
+    check('J10 V3 Mute 3D shows the gesture sprite, colors on', dmu['sprites'] >= 1 and not dmu['outline'], dmu)
+    p.screenshot(path=f'{SHOTS}/solo3d_mute.png')
+    view(p, 'blind'); p.wait_for_timeout(200)
+    check('J10 V2 switching to Blind removes gesture sprites', d3(p)['sprites'] == 0 and d3(p)['outline'])
+    p.screenshot(path=f'{SHOTS}/solo3d_blind.png')
+    p.click('#btn3d'); p.wait_for_timeout(300); f1 = d3(p)['frames']; p.wait_for_timeout(500)
+    check('J10 V1 🧊 turns 3D off (hidden, no rendering)', not p.is_visible('#stage3d') and d3(p)['frames'] == f1)
+    p.click('#btn3d'); p.wait_for_timeout(300)
+    check('J10 V1 🧊 turns 3D back on', p.is_visible('#stage3d canvas'))
     p.fill('#chatin', 'what color is wire one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
     view(p, 'deaf')
     check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'wire one' not in p.inner_text('#chatlog'))
@@ -169,7 +195,7 @@ def solo_tests(browser):
     order = sorted(range(len(types)), key=lambda i: types[i] == 'button')  # button last (waits on timer)
     for i in order:
         ok = solve_module(p, i)
-        check(f'J5 solve {types[i]} via UI', ok)
+        check(f'J5 solve {types[i]} via UI', ok, 'strikes=%s' % S(p, 'S.strikes'))
     p.wait_for_selector('#overlay:not(.hidden)', timeout=15000)
     check('J5 all modules solved -> win', 'BOMB DEFUSED' in p.inner_text('#overlay') and S(p, 'S.strikes') == 0, S(p, 'S.strikes'))
     # hazards
@@ -266,6 +292,8 @@ def online_tests(browser):
     check('J6 Blind page has no gesture strip/content', not B.is_visible('#gest') and B.locator('#gest .gi').count() == 0)
     check('J6 host never forwarded the emote to Blind', B.evaluate("()=>BN.C.gest.length") == 0 and B.evaluate("()=>BN.C.fxLog.filter(k=>k==='emote').length") == 0)
     B.click('#btnEmote'); B.click('.we[data-e="yes"]'); M.wait_for_timeout(800)
+    D.wait_for_timeout(200)
+    check('J10 V2/V3 online: Deaf 3D has the gesture sprite, Blind 3D none', d3(D)['sprites'] >= 1 and d3(B)['sprites'] == 0 and d3(B)['outline'], (d3(D), d3(B)))
     check('J6 Blind can send a gesture -> Mute sees it', M.evaluate("()=>BN.C.gest.some(g=>g.from==='blind'&&g.e==='yes')"))
     M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
     check('J6 R4b banana at Blind is felt only (no sender, no strip)', B.evaluate("()=>BN.C.fxLog.includes('felt')") and B.locator('#gest .gi').count() == 0 and 'something' in B.inner_text('#toasts').lower(), B.inner_text('#toasts'))
@@ -280,7 +308,7 @@ def online_tests(browser):
     types = B.evaluate("()=>BN.C.S.mods.map(m=>m.type)")
     order = sorted(range(len(types)), key=lambda i: types[i] == 'button')
     for i in order:
-        ok = solve_module(B, i)
+        ok = solve_module(B, i, h)
         B.wait_for_timeout(300)
         check(f'J4 Blind solves {types[i]} over network', B.evaluate(f"()=>BN.C.S.mods[{i}].solved"))
     for pg, nm in [(B, 'blind'), (M, 'mute'), (D, 'deaf')]:
@@ -343,7 +371,7 @@ def voice_tests(h, B, M, D):
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
-                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     if '--solo-skip' not in sys.argv:
         solo_tests(br)
     if ONLINE:

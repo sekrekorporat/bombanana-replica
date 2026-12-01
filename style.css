@@ -203,7 +203,7 @@ details{text-align:left;margin:8px 0}
 .da-up{grid-row:1}.da-down{grid-row:3}.da-left{grid-column:1;grid-row:2}.da-right{grid-column:3;grid-row:2}
 .dmid{grid-column:2;grid-row:2;width:62px;height:62px;border-radius:10px;background:#e8e2cf;border:3px solid #555;display:flex;align-items:center;justify-content:center;font-size:40px;color:#222;cursor:pointer}
 .dmid .plate{width:40px;height:40px;border-radius:6px;background:repeating-linear-gradient(45deg,#d7d0bb,#d7d0bb 4px,#cfc7b0 4px,#cfc7b0 8px)}
-.dlight{position:absolute;right:-26px;top:-2px;width:16px;height:16px;border-radius:50%;background:var(--lc);box-shadow:0 0 10px var(--lc);border:2px solid #222}
+.dlight{position:absolute;right:4px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--lc);box-shadow:0 0 10px var(--lc);border:2px solid #222}
 .role-blind .darrow{background:transparent;border:2px solid #eee;color:#eee}
 .role-blind .dmid{background:transparent;border-color:#eee;color:#eee}
 .braille{font-size:44px;line-height:1}
@@ -218,3 +218,10 @@ td.arr{font-size:18px;text-align:center}
 /* Blind's hand (R8) */
 .mod.hand{outline:3px dashed #ffd54f;outline-offset:2px}
 .mod.hand::after{content:'✋';position:absolute;right:4px;bottom:2px;font-size:22px}
+/* 3D stage (V1-V5) */
+.stage3d{position:relative;height:16vh;min-height:100px;max-height:160px;border-radius:12px;overflow:hidden;background:#1d3b1f;flex:none}
+.stage3d canvas{width:100%;height:100%;display:block}
+.stage3d.off{display:none}
+.menu3d{height:30vh;max-height:240px}
+body.no3d .stage3d,body.no3d #btn3d{display:none}
+#btn3d.on{background:#4fc3f7}
