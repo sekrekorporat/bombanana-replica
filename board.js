@@ -5,6 +5,10 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
   pref(){try{return localStorage.getItem('bnr_view')||'3d';}catch(e){return '3d';}},
   setPref(v){try{localStorage.setItem('bnr_view',v);}catch(e){}},
   is3d(){return this.mode==='3d';},
+  /* v10 UI1: the 2D board scales so every module row fits (no clipped bottom row); falls back to scrolling when the cells would drop under 150 px */
+  fit2d(){const root=this.root,main=$('#main');if(!root||!main||this.is3d()||!root.classList)return;const n=this.n||root.children.length;if(!n)return;
+    const W=main.clientWidth-8,H=main.clientHeight-8,g=8;let best=0,bc=1;for(let c=1;c<=n;c++){const r=Math.ceil(n/c);const s=Math.min((W-(c-1)*g)/c,(H-(r-1)*g)/r);if(s>best){best=s;bc=c;}}
+    const ok=best>=150;root.classList.toggle('fit',ok);if(ok){root.style.setProperty('--cols',bc);root.style.setProperty('--cell',Math.floor(best)+'px');}},
   can3d(){if(!window.Bomb3D)return false;if(Bomb3D.ok)return true;if(Bomb3D.failed)return false;if(!Bomb3D.init(document.createElement('div')))Bomb3D.failed=true;return Bomb3D.ok;},
   show(S,role){
     const mode=this.pref()!=='2d'&&this.can3d()?'3d':'2d';
@@ -24,7 +28,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       Bomb3D.onHover=h=>{if(h&&h.slot!==undefined)this.hover(h.slot,h.x,h.y);else this.hover(null);};
       Bomb3D.onFocus=i=>{const z=$('#b3back');if(z)z.classList.toggle('hidden',i<0);};
       const ui=document.createElement('div');ui.className='b3ui';
-      ui.innerHTML='<button id="b3flip" title="Turn the bomb around">⟲ flip</button><button id="b3back" class="hidden" title="Back to the whole bomb">🔍 all</button><span class="b3hint">drag van = look · drag case = turn · tap module = lean in</span>';
+      ui.innerHTML='<button id="b3flip" title="Turn the bomb around">⟲ flip</button><button id="b3back" class="hidden" title="Back to the whole bomb">🔍 all</button><span class="b3keys"><span><kbd class="m">🖱</kbd>INTERACT</span><span><kbd class="m">⇕</kbd>ZOOM</span><span><kbd>E</kbd>EMOTE</span></span><span class="b3hint">drag van = look · drag case = turn · tap module = lean in</span>';
       root.appendChild(ui);$('#b3flip').onclick=()=>Bomb3D.flip();$('#b3back').onclick=()=>Bomb3D.overview();
       Bomb3D.resize();Bomb3D.home();
       if(this.ro)this.ro.disconnect();if(window.ResizeObserver){this.ro=new ResizeObserver(()=>{if(this.is3d())Bomb3D.resize();});this.ro.observe(box);}
@@ -36,7 +40,8 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
         c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){const [x,y]=xy(e);this.hover(i,x,y);}});
         c.addEventListener('pointerleave',()=>this.hover(null));
         c.addEventListener('contextmenu',e=>e.preventDefault());c.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false});});
-      main.appendChild(root);
+      main.appendChild(root);this.fit2d();
+      if(this.ro)this.ro.disconnect();if(window.ResizeObserver){this.ro=new ResizeObserver(()=>{if(!this.is3d())this.fit2d();});this.ro.observe(main);}
     }
   },
   tap(mod,x,y){
@@ -75,8 +80,8 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       if(key===this.keys[i])continue;this.keys[i]=key;
       const slot=this.is3d()?Bomb3D.canvasOf(i):null;const ctx=slot?slot.ctx:(this.cvs[i]&&this.cvs[i].getContext('2d'));if(!ctx)continue;
       const regs=drawModule(ctx,m,role,S,now,{feel});this.regions[i]=regs;
-      if(hand){const r=regs.find(x=>x.id===hand.el);if(r){const [x,y]=regionCenter(r);ctx.save();ctx.fillStyle='rgba(255,213,79,.35)';ctx.beginPath();ctx.arc(x,y,52,0,7);ctx.fill();
-        ctx.font='64px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🖐',x+8,y+10);ctx.restore();}}
+      if(hand){const r=regs.find(x=>x.id===hand.el);if(r){const [x,y]=regionCenter(r);ctx.save();ctx.strokeStyle='rgba(255,213,79,.95)';ctx.lineWidth=7;ctx.setLineDash([14,9]);ctx.beginPath();ctx.arc(x,y,50,0,7);ctx.stroke();ctx.setLineDash([]);
+        ctx.font='40px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🖐',x+46,y+44);ctx.restore();}}
       if(sm){ctx.save();ctx.fillStyle='rgba(200,200,200,.93)';ctx.fillRect(0,0,512,512);ctx.font='120px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('💨',256,256);ctx.restore();}
       if(slot){Bomb3D.touched(i);this.dirty=true;}
     }

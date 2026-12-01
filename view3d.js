@@ -2,8 +2,8 @@
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
 import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v9';
-import {buildBriefcase} from './briefcase.js?v=v9';
+import {buildVan} from './van.js?v=v10';
+import {buildBriefcase} from './briefcase.js?v=v10';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
@@ -152,7 +152,8 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};return this.ray.intersectObject(this.bomb,true).some(x=>vis(x.object));},
   resize(){const [w,h]=this.size();
     if(this.soft&&!/[?&]hq=1/.test(location.search))this.renderer.setPixelRatio(Math.min(1,Math.sqrt(480000/Math.max(1,w*h))));   // GFX1a: software renderers draw at most ~0.48 MP (the full-window view would crawl)
-    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
+    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;{const a=w/Math.max(1,h);this.camera.fov=(this.role==='mute'&&a<1.8)?Math.min(80,2*Math.atan(Math.tan(23*Math.PI/180)*1.8/a)*180/Math.PI):46;}   /* UI1h: Mute's narrower side-by-side van cam keeps the wide view, so both monkeys stay on screen */
+    this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
   /* ---------- picking ---------- */
   ray:new THREE.Raycaster(),
   pick(cx,cy,withProps){const r=this.renderer.domElement.getBoundingClientRect();const v=new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);

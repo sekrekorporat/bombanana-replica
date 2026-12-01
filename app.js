@@ -18,6 +18,20 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
   saveLevel(){try{localStorage.setItem('bnr_level',this.L.level);}catch(e){}},
   /* SPEC NET2: a player whose connection dropped mid-bomb keeps the seat for 45 s and gets it back on rejoin */
   purge(now){let ch=false;for(const k in this.players){const p=this.players[k];if(p.gone&&(!this.S||this.S.phase!=='play'||now-p.gone>45000)){delete this.players[k];ch=true;if(this.S)this.fx({k:'sys',text:p.name+' left the jungle'});}}if(ch){this.lobby();if(this.S)this.revoice();}},
+  /* SPEC NET5: every 2 s the clients get a snapshot of the room (lobby, bomb, players, successor order) so one of them can take over */
+  migBeat(now){if(this.solo||Net.mode!=='host'||now-(this._mig||0)<2000)return;this._mig=now;const ids=Object.keys(Net.conns);if(!ids.length)return;
+    const order=Object.keys(this.players).filter(k=>k!==Net.myId&&!this.players[k].gone&&Net.conns[k]);
+    const msg={t:'mig',snap:{L:this.L,S:this.S,players:this.players,hostId:Net.myId,order}};for(const k of ids)Net.sendTo(k,msg);},
+  /* SPEC NET5: we were first in line and now own the room code: rebuild the host from the last snapshot */
+  promote(snap){const code=Net.code;this.init(code,false);Object.assign(this.L,snap.L||{},{code,solo:false});this.players={};
+    for(const [id,p] of Object.entries(snap.players||{})){if(id===snap.hostId){this.players[id]=Object.assign({},p,{gone:Date.now(),ready:false});continue;}
+      this.players[id===Net.oldId?Net.myId:id]=Object.assign({},p);}
+    this.S=snap.S||null;if(this.S&&this.S.phase==='play'){this.last=Date.now();this.lastBeat=0;this.nextHaz=Date.now()+20000;this.S.voice=this.voiceLinks();}
+    this.lobby();if(this.S)this.state();
+    setTimeout(()=>{let ch=false;for(const k in this.players){if(k!==Net.myId&&!Net.conns[k]&&!this.players[k].gone){this.players[k].gone=Date.now();ch=true;}}if(ch)this.lobby();},20000);},   /* who never came back counts as dropped (NET2) */
+  /* SPEC MM1 the card a listed room shows in Public rooms */
+  pubCard(){const ps=Object.values(this.players).filter(p=>!p.gone);const h=this.players[Net.myId];const n=ps.length;
+    return {code:this.L&&this.L.code,host:h?h.name:'?',n,level:this.L?this.L.level:1,open:n<3&&!(this.S&&this.S.phase==='play')};},
   unready(){for(const k in this.players)this.players[k].ready=false;},
   lobby(){Net.broadcast({t:'lobby',L:this.pub()});},
   state(){Net.broadcast({t:'state',S:this.S,now:Date.now()});},
@@ -109,7 +123,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     this.state();this.fx({k:kind});this.lobby();
   },
   tick(){
-    const now=Date.now();const dt=(now-this.last)/1000;this.last=now;this.purge(now);const S=this.S;if(!S||S.phase!=='play')return;
+    const now=Date.now();const dt=(now-this.last)/1000;this.last=now;this.purge(now);this.migBeat(now);const S=this.S;if(!S||S.phase!=='play')return;
     S.timeLeft-=dt*S.rate;
     if(S.timeLeft<=0){S.timeLeft=0;this.end('boom');return;}
     const before=S.hazards.length;S.hazards=S.hazards.filter(h=>h.until>now);let changed=before!==S.hazards.length;
@@ -147,13 +161,17 @@ Net.onMsg=m=>{
     case 'time':C.offset=m.now-Date.now();if(C.S){C.S.timeLeft=m.tl;C.S.rate=m.rate;C.base={tl:m.tl,rate:m.rate,now:m.now};}break;
     case 'fx':onFx(m);break;
     case 'pose':if(window.Avatars3D&&myRole()!=='blind')Avatars3D.remotePose(m);break;
+    case 'mig':C.mig=m.snap;break;   /* SPEC NET5 */
   }
 };
 /* SPEC NET1: lost link -> keep retrying; the host kept our seat (NET2) */
 function myRid(){let r='';try{r=sessionStorage.getItem('bnr_rid')||'';if(!r){r=Math.random().toString(36).slice(2,12)+Date.now().toString(36);sessionStorage.setItem('bnr_rid',r);}}catch(e){r=window._rid=window._rid||Math.random().toString(36).slice(2,12);}return r;}
 function helloMsg(name){return {t:'hello',name:name||localStorage.getItem('bnr_name')||'Monkey',rid:myRid()};}
 function reconBanner(t){let b=$('#recon');if(!t){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='recon';b.className='recon';document.body.appendChild(b);}b.textContent=t;}
-Net.onDrop=(why,n)=>{C.net=why;if(why==='dead'){reconBanner(null);toast('📡 Lost connection to the host. The room is gone.',8000);}else reconBanner('📡 Connection lost – reconnecting…'+(n?' (try '+n+'/8)':''));};
+Net.onDrop=(why,n)=>{C.net=why;if(why==='dead'){reconBanner(null);toast('📡 Lost connection to the host. The room is gone.',8000);}else reconBanner(C.mig&&!C.mig.solo?'👑 Host moved, reconnecting…'+(n?' ('+n+'/8)':''):'📡 Connection lost – reconnecting…'+(n?' (try '+n+'/8)':''));};
+/* SPEC NET5 host migration: first in the successor order takes over the room code */
+Net.onSucceed=()=>!!(C.mig&&C.mig.order&&C.mig.order[0]===Net.myId);
+Net.onPromoted=()=>{const snap=C.mig;C.mig=null;Host.promote(snap);C.id=Net.myId;C.net='ok';reconBanner(null);toast('👑 The host left – you are the new host.',6000);if(window.Voice&&Voice.sync)Voice.sync();};
 Net.onRejoin=()=>{C.net='ok';reconBanner(null);Net.send(helloMsg(C.name));toast('📡 Reconnected!');};
 
 function hostNow(){return Date.now()+C.offset;}
@@ -167,12 +185,23 @@ function initMenu(){
   const nm=()=>{const n=($('#name').value.trim()||'Monkey'+Math.floor(Math.random()*90+10));localStorage.setItem('bnr_name',$('#name').value.trim());return n;};
   const busy=t=>{$('#menuMsg').textContent=t;};
   $('#btnCreate').onclick=async()=>{SFX.init();busy('Opening a room…');
-    try{const code=await Net.host();Host.init(code,false);C.id=Net.myId;Net.send(helloMsg(C.name=nm()));show('lobby');busy('');}
+    try{const code=await Net.host();Host.init(code,false);C.id=Net.myId;Net.send(helloMsg(C.name=nm()));show('lobby');busy('');if($('#pubList').checked)Net.list(()=>Host.pubCard());}
     catch(e){busy('Could not reach the PeerJS server ('+(e.type||e.message)+'). Try again or use Solo test.');}};
   $('#btnJoin').onclick=async()=>{SFX.init();const code=$('#joinCode').value.trim().toUpperCase();if(code.length<4){busy('Type the 4-letter room code.');return;}
     busy('Joining '+code+'…');
     try{await Net.join(code);C.id=Net.myId;Net.send(helloMsg(C.name=nm()));show('lobby');busy('');}
     catch(e){busy(e.type==='peer-unavailable'?'No room with code '+code+'.':'Could not connect ('+(e.type||e.message)+'). Different network/NAT? Try Wi-Fi.');}};
+  /* SPEC MM1 matchmaking: optional public listing + browse + quick join (no server of our own, PeerJS slots) */
+  try{$('#pubList').checked=localStorage.getItem('bnr_publist')==='1';$('#pubList').onchange=()=>localStorage.setItem('bnr_publist',$('#pubList').checked?'1':'0');}catch(e){}
+  const joinCode=code=>{$('#joinCode').value=code;$('#btnJoin').click();};
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const browse=async quick=>{SFX.init();const box=$('#pubRooms');box.classList.remove('hidden');box.innerHTML='<div class="pm">🔎 Looking for public rooms…</div>';
+    await Net.loadRelay();const rooms=(await Net.browse(4500)).sort((x,y)=>(y.open-x.open)||(y.n-x.n));C.pub=rooms;
+    if(quick){const r=rooms.find(x=>x.open);if(r){box.innerHTML='<div class="pm">⚡ Joining '+esc(r.code)+'…</div>';joinCode(r.code);return;}}
+    box.innerHTML=rooms.length?rooms.map(r=>'<div class="pr'+(r.open?'':' full')+'"><span><b>'+esc(r.code)+'</b> · '+esc(r.host)+' · '+(r.n|0)+'/3 · Lv '+(r.level|0)+'</span>'+(r.open?'<button data-code="'+esc(r.code)+'">🚪 Join</button>':'<span>'+(r.n>=3?'full':'playing')+'</span>')+'</div>').join('')
+      :'<div class="pm">'+(quick?'No open public room right now. Create one and tick "List my room"!':'No public rooms right now.')+'</div>';
+    for(const b of box.querySelectorAll('button[data-code]'))b.onclick=()=>joinCode(b.dataset.code);};
+  $('#btnBrowse').onclick=()=>browse(false);$('#btnQuick').onclick=()=>browse(true);
   $('#btnSolo').onclick=async()=>{SFX.init();const code=await Net.solo();Host.init(code,true);C.id='me';C.role='blind';Net.send(helloMsg(C.name=nm()));show('lobby');};
   $('#btnHelp').onclick=()=>openOverlay(helpHTML()+'<button class="big" onclick="closeOverlay()">Got it 🍌</button>');
 }
@@ -255,11 +284,11 @@ window.addEventListener('parts-ready',()=>{if(C.L&&(!C.S||C.S.phase!=='play'))re
 /* ---------- game view ---------- */
 function renderTop(){
   const S=C.S;if(!S)return;const L=C.L;const me=myRole();
-  const av=ROLE_KEYS.map(r=>{const p=L&&L.players.find(x=>x.role===r);const name=L&&L.solo?(r===me?'you':'(you)'):(p?p.name:'empty');
+  const av=ROLE_KEYS.map(r=>{const p=L&&L.players.find(x=>x.role===r);const name=L&&L.solo?(r===me?ROLES[r].short+' · you':ROLES[r].short):(p?p.name:'empty');
     return `<div class="av ${r===me?'me':''}" data-role="${r}">${monkeySVG(r,42)}<span class="avn">${ROLES[r].emo} ${esc(name)}</span><div class="bubble"></div></div>`;}).join('');
   $('#avatars').innerHTML=av;
 }
-function strikesHTML(S){let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x ${i<S.strikes?'on':''}">✖</i>`;return h;}
+function strikesHTML(S){if(S.maxStrikes>4)return `<i class="x ${S.strikes?'on':''}">✖</i><b class="sn">${S.strikes}/${S.maxStrikes}</b>`;let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x ${i<S.strikes?'on':''}">✖</i>`;return h;}
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
@@ -291,6 +320,8 @@ function renderChat(){
     h+=`<div class="cl">${ROLES[c.from].emo} <b>${esc(c.name)}</b>: ${canRead?esc(c.text):'<span class="mumble">🗯️ *mouth moving* (muffled, no words)</span>'}</div>`;
   }
   const log=$('#chatlog');log.innerHTML=h||'<div class="cl sys">'+(role==='deaf'?'You can type. The others only sound muffled to you – no words.':'Chat is empty.')+'</div>';log.scrollTop=log.scrollHeight;
+  log.classList.toggle('empty',!h);if(h!==C._chatH){C._chatH=h;C._chatT=Date.now();}ovIdle();
+  const ci=$('#chatin');if(ci){const ph=role==='deaf'&&matchMedia('(min-width:900px)').matches?'Say something… (the others sound muffled to you)':'Say something…';if(ci.dataset.ph!==ph){ci.dataset.ph=ph;ci.placeholder=ph;}}
 }
 function renderGest(){
   const role=myRole();
@@ -298,7 +329,11 @@ function renderGest(){
   if(blind){$('#gest').innerHTML='';for(const b of document.querySelectorAll('.bubble.gb')){b.innerHTML='';b.classList.remove('pop','gb');}return;} // R4a
   $('#gest').innerHTML=C.gest.slice(-10).map(g=>`<span class="gi">${ROLES[g.from].emo}${g.target?'→'+ROLES[g.target].emo:''} ${emoteFace(g.e,role)}</span>`).join('')||'<span class="muted small">Gestures show up here</span>';
   $('#gest').scrollLeft=1e6;
+  const gh=C.gest.length?C.gest[C.gest.length-1]:null;$('#gest').classList.toggle('empty',!gh);if(gh!==C._gestL){C._gestL=gh;C._gestT=Date.now();}ovIdle();
 }
+/* v10 UI1: the floating chat log / gesture strip of the desktop 3D HUD fade out 15 s after their last new line (they come back on the next one) */
+function ovIdle(){const n=Date.now(),lg=$('#chatlog'),gs=$('#gest');if(lg)lg.classList.toggle('idle',n-(C._chatT||0)>15000);if(gs)gs.classList.toggle('idle',n-(C._gestT||0)>15000);}
+setInterval(ovIdle,1000);
 
 /* ---------- fx from host ---------- */
 function onFx(m){
@@ -430,10 +465,10 @@ function initGameInput(){
   $('#btnSound').onclick=()=>{SFX.init();SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';if(SFX.on&&C.S&&C.S.phase==='play'){SFX.music.start();SFX.amb(true);}else{SFX.music.stop();SFX.amb(false);}};
 }
 /* SPEC L3: settings apply live (volumes, look speed, key hints) */
-function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);
+function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);
   if(window.Voice){Voice.vol=s.voice==null?1:Math.max(0,Math.min(1,+s.voice));if(Voice.applyMute)Voice.applyMute();}}
 function openSettings(){if(window.Parts)Parts.openSettings(document.body,{onChange:applySettings});}
-window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);}catch(e){}});
+window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);}catch(e){}});
 function openWheel(){   // SPEC C7: radial gesture wheel; '🍌 more' opens the full panel (arrows, wave, banana, slap)
   if(window.Parts){Parts.wheel({onPick:id=>Net.send({t:'emote',e:id,target:null}),onMore:()=>openPanel()}).open('gesture');return;}
   openPanel();

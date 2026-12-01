@@ -19,8 +19,8 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   build(role){
     /* SPEC B7: rounder cartoon monkeys (smooth shading) with white gloves; Blind = red blindfold, Mute = red X tape, Deaf = red headphones. Original shapes. */
     const g=new THREE.Group();const sm=(c,o)=>V.mat(c,Object.assign({flatShading:false,roughness:.85,metalness:0},o||{}));
-    const fur=sm(0x8a4a1f),furD=sm(0x6b3513),skin=sm(0xf0b77a),belly=sm(0xf6cf9a),dark=sm(0x15110f,{roughness:.3}),red=sm(0xe0322e,{roughness:.6}),glove=sm(0xfafafa,{roughness:.7}),white=sm(0xffffff,{roughness:.2});
-    const add=(parent,geo,m,x,y,z,s,thr)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,thr||30);return o;};
+    const fur=sm(0x8a4a1f),furD=sm(0x6b3513),skin=sm(0xf0b77a),belly=sm(0xf6cf9a),dark=sm(0x15110f,{roughness:.3}),red=sm(0xe0322e,{roughness:.6}),glove=sm(0xfafafa,{roughness:.7}),white=sm(0xffffff,{roughness:.2});for(const m of [fur,furD,skin,belly,dark,white])m.userData.fur=true; /* v10 G1: skin3d hides the procedural fur by this tag */
+    const add=(parent,geo,m,x,y,z,s,thr)=>{const o=new THREE.Mesh(geo,m);if(m&&m.userData&&m.userData.fur)o.userData.fur=true;o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,thr||30);return o;};
     const body=add(g,new THREE.CylinderGeometry(0.45,0.7,1.3,12),fur,0,-0.9,0,null,20);         // children[0]
     add(body,new THREE.IcosahedronGeometry(0.5,2),belly,0,-0.05,0.3,[0.8,1.05,0.55],14);
     const head=new THREE.Group();head.position.set(0,0.25,0);g.add(head);                // children[1] (view3d wobbles rotation.z)
@@ -71,6 +71,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   install(){
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
+    /* SPEC G1 (v10) */ import('./skin3d.js?v=v10').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
     // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
     const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
@@ -110,7 +111,10 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const blindView=V.role==='blind';
     // SPEC C7a: first person, you see your own gloved hands while you gesture (like the real game); head/body stay hidden
     const meG=this.rigs[V.role],fp=this.camMode!=='orbit';
-    for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const own=fp&&r===V.role;g.userData.rig.head.visible=!own;g.userData.rig.body.visible=!own;}   // solo view switches change who 'me' is
+    for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const own=fp&&r===V.role;g.userData.rig.head.visible=!own;g.userData.rig.body.visible=!own;}
+    /* SPEC G1 (v10): textured CC0 model over the rig; your own first-person arms stay the classic rig */
+    for(const r of ROLES3){const g=this.rigs[r];const sk=g&&g.userData.skin;if(!sk)continue;const own=fp&&r===V.role;sk.holder.visible=!own;for(const o of sk.hidden)o.visible=own;}
+    if(window.Skin3D)Skin3D.update();   // solo view switches change who 'me' is
     if(meG){
       if(fp){const an=this.anim[V.role];const act=!blindView&&!!an&&(now-an.t0)/1000<Gest.DUR;meG.visible=act;meG.userData.tag.visible=false;
         if(act){const c=V.camera;const f=c.getWorldDirection(new THREE.Vector3());const up=new THREE.Vector3(0,1,0).applyQuaternion(c.quaternion);
