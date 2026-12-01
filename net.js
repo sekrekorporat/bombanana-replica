@@ -1,6 +1,7 @@
 'use strict';
 /* Networking: host-authoritative star over WebRTC (PeerJS public broker), or local loopback for solo. */
 const PEER_PREFIX='bnnfr-';
+// STUN only: PeerJS's old public TURN hosts (eu-0/us-0.turn.peerjs.com) no longer resolve (checked 1 Dec 2026)
 const PEER_OPTS={debug:1,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}};
 const Net={mode:null,peer:null,conns:{},conn:null,myId:null,onMsg:null,onHost:null,onDrop:null,
   genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let s='';for(let i=0;i<4;i++)s+=A[Math.floor(Math.random()*A.length)];return s;},
