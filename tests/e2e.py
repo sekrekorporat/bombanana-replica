@@ -343,7 +343,10 @@ def pose_tests(h, B, M, D):
     check('J15 P1 Blind feels a part -> Deaf gets Blind\'s pose with a reach point', 'blind' in dd['remote'] and dd['rx'] > 0, dd['remote'])
     rb = D.evaluate("()=>{const r=Avatars3D.remote.blind;return r&&r.r}")
     check('J15 R5 Blind\'s 3D arm reaches into the bomb on Deaf\'s screen (stretched toward the module)', rb is not None and dd['rigs']['blind']['stretch'] > 1.2, (rb, dd['rigs']['blind']))
-    M.mouse.move(350, 120); M.mouse.move(120, 140); M.wait_for_timeout(500)
+    M.mouse.move(350, 120); M.mouse.move(120, 140)
+    try: D.wait_for_function("()=>{const r=Avatars3D.remote.mute;return r&&Math.abs(r.y||0)>0.1&&Math.abs(Avatars3D.rigs.mute.userData.rig.head.rotation.y)>0.1}", timeout=6000)   # pose packets are rate-limited and cross the network
+    except Exception: pass
+    M.wait_for_timeout(150)
     dm = adbg(D)
     check('J15 P1 Mute turns its head (pointer) -> Deaf sees the head turn', 'mute' in dm['remote'] and abs(dm['rigs']['mute']['head'][0]) > 0.1, dm['rigs']['mute'])
     gest(M, 'yes'); D.wait_for_timeout(900)
