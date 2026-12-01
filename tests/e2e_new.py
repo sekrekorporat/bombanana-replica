@@ -1,7 +1,7 @@
 """E2E for the v4 features (SPEC J20–J26): first-person seat, look-around, explosion physics, sound + music, saves,
 controller, reconnect. Run: python3 tests/e2e_new.py [base_url] [--no-online]
 Same setup as tests/e2e.py (Chromium + SwiftShader, static server on the repo root)."""
-import os, sys, json
+import os, sys, json, time
 from playwright.sync_api import sync_playwright
 
 BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8777/')
@@ -347,14 +347,64 @@ def v9(browser):
     check('J33 I18N3 the manual is in Chinese (mostly CJK text)', z['cjk'] > 40 and z['lat'] < z['cjk'] / 4, z)
     p.context.close()
 
+def v10(browser):
+    """J34-J36: public rooms, host migration, Metered relay (SPEC v10)."""
+    ns = 't' + str(int(time.time()))[-7:]
+    a = new_page(browser, 900, 760); bq = new_page(browser, 900, 760)
+    a.goto(BASE + '?pubns=' + ns)
+    r = a.evaluate("async()=>{const r=await Net.loadRelay();const t=PEER_OPTS.config.iceServers.filter(x=>/^turns?:/.test(String(x.urls)));if(!t.length)return {r,n:0,cand:[]};"
+                   "const pc=new RTCPeerConnection({iceServers:t,iceTransportPolicy:'relay'});pc.createDataChannel('x');const cand=[];pc.onicecandidate=e=>{if(e.candidate)cand.push(e.candidate.type||e.candidate.candidate.split(' ')[7]);};"
+                   "await pc.setLocalDescription(await pc.createOffer());await new Promise(z=>setTimeout(z,6000));pc.close();return {r,n:t.length,cand};}")
+    check('J36 NET3 Metered relay credentials load (turn: URLs in iceServers)', r['r'] == 'metered' and r['n'] >= 1, r)
+    check('J36 NET3 a relay-only connection gathers a TURN relay candidate', 'relay' in r['cand'], r)
+    a.fill('#name', 'Lister'); a.check('#pubList'); a.click('#btnCreate')
+    try: a.wait_for_selector('#lobby .cl-code b', timeout=25000); code = a.inner_text('#lobby .cl-code b').strip()
+    except Exception:
+        check('J34 listed host created a room', False, a.inner_text('#menuMsg')); return
+    a.wait_for_function("()=>Net.pubPeer&&Net.pubPeer.open", timeout=20000)
+    bq.goto(BASE + '?pubns=' + ns); bq.fill('#name', 'Seeker'); bq.click('#btnBrowse')
+    try: bq.wait_for_function("(c)=>[...document.querySelectorAll('#pubRooms .pr b')].some(b=>b.textContent===c)", arg=code, timeout=20000); ok = True
+    except Exception: ok = False
+    check('J34 MM1 🌐 Public rooms lists the listed room (code, host, 1/3)', ok, bq.inner_text('#pubRooms'))
+    bq.click('#btnQuick')
+    try: a.wait_for_function("()=>BN.C.L&&BN.C.L.players.length===2", timeout=30000); ok = True
+    except Exception: ok = False
+    check('J34 MM1 ⚡ Quick join puts the second player into that lobby', ok, bq.inner_text('#menuMsg'))
+    a.context.close(); bq.context.close()
+    # NET5 host migration
+    h = new_page(browser, 800, 640); c1 = new_page(browser, 800, 640); c2 = new_page(browser, 800, 640)
+    h.goto(BASE); h.fill('#name', 'Boss'); h.click('#btnCreate')
+    try: h.wait_for_selector('#lobby .cl-code b', timeout=25000)
+    except Exception:
+        check('J35 host created a room', False, h.inner_text('#menuMsg')); return
+    code = h.inner_text('#lobby .cl-code b').strip()
+    for c, n in ((c1, 'Heir'), (c2, 'Third')):
+        c.goto(BASE + '?room=' + code); c.fill('#name', n); c.click('#btnJoin')
+        h.wait_for_function("(n)=>BN.C.L&&BN.C.L.players.length===n", arg=2 if n == 'Heir' else 3, timeout=30000)
+    h.evaluate("()=>BN.Host.start(1)")
+    for c in (c1, c2): c.wait_for_function("()=>BN.C.S&&BN.C.S.phase==='play'", timeout=20000)
+    c1.wait_for_function("()=>BN.C.mig&&BN.C.mig.order&&BN.C.mig.order.length===2", timeout=10000)
+    r1, r2 = c1.evaluate("()=>myRole()"), c2.evaluate("()=>myRole()"); id2 = c2.evaluate("()=>Net.myId")
+    h.context.close()
+    try: c1.wait_for_function("()=>Net.mode==='host'&&BN.C.S&&BN.C.S.phase==='play'", timeout=40000); ok = True
+    except Exception: ok = False
+    check('J35 NET5 host tab closed: the first client takes over the room (same code, bomb still running, same role)',
+          ok and c1.evaluate("()=>myRole()") == r1 and c1.evaluate("()=>Net.code") == code, c1.evaluate("()=>({mode:Net.mode,code:Net.code,role:myRole(),ph:BN.C.S&&BN.C.S.phase})"))
+    try: c2.wait_for_function("()=>Net.conn&&Net.conn.open&&!Net.recon", timeout=45000); c1.wait_for_function("(id)=>BN.Host.players[id]&&!BN.Host.players[id].gone", arg=id2, timeout=15000); ok = True
+    except Exception: ok = False
+    check('J35 NET5 the other client reconnects to the new host and keeps its role', ok and c2.evaluate("()=>myRole()") == r2,
+          c2.evaluate("()=>({recon:Net.recon,open:!!(Net.conn&&Net.conn.open),role:myRole()})"))
+    c1.context.close(); c2.context.close()
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
-    solo(b)
-    v7(b)
-    v8(b)
-    v9(b)
-    if ONLINE: online(b)
+    if '--only-v10' not in sys.argv: solo(b)
+    if '--only-v10' not in sys.argv: v7(b)
+    if '--only-v10' not in sys.argv: v8(b)
+    if '--only-v10' not in sys.argv: v9(b)
+    if ONLINE and '--only-v10' not in sys.argv: online(b)
+    if ONLINE and '--no-v10' not in sys.argv: v10(b)
     b.close()
 fails = [r for r in results if not r[1]]
 json.dump(results, open(os.path.join(SHOTS, 'results_new.json'), 'w'))

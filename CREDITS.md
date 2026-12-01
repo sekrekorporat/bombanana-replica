@@ -42,3 +42,12 @@ Thanks to Kenney and MintoDog; credit is not required by CC0 but given anyway.
 
 ## Translations
 Bahasa Indonesia and Simplified Chinese UI/manual texts (i18n.js) are our own fan translations.
+
+## 3D model (v10)
+- assets/monkey/monkey.fbx + textures (resized): "Monkey 3D model. Rigged. FBX." by tomk, CC0 —
+  https://opengameart.org/content/monkey-3d-model-rigged-fbx (file Monkey_animated.zip, checked 2 Dec 2026: licence CC0).
+- vendor/FBXLoader.js, fflate.module.js, NURBSCurve.js, NURBSUtils.js: three.js r170 examples (MIT), fflate (MIT).
+
+## Services (v10)
+- TURN relay: Metered (metered.ca) free tier, project "bombanana-replica"; iceServers are fetched in the browser as Metered documents.
+- Signalling + public room slots: PeerJS public cloud server (0.peerjs.com).

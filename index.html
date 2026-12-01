@@ -7,7 +7,7 @@
 <title>BOMBANANA – fan replica</title>
 <meta name="description" content="Unofficial browser fan replica of a 3-monkey co-op bomb defusal game. Blind, Mute and Deaf monkey.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍌</text></svg>">
-<link rel="stylesheet" href="style.css?v=v9">
+<link rel="stylesheet" href="style.css?v=v10">
 </head>
 <body>
 <section id="menu" class="screen">
@@ -17,6 +17,9 @@
   <label class="namel">Your name <input id="name" maxlength="14" placeholder="Monyet"></label>
   <button id="btnCreate" class="big go">🏠 Create room</button>
   <div class="row"><input id="joinCode" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button id="btnJoin" class="big">🚪 Join</button></div>
+  <div class="row pubrow"><button id="btnBrowse">🌐 Public rooms</button><button id="btnQuick">⚡ Quick join</button></div>
+  <label class="pubopt"><input type="checkbox" id="pubList"> List my room in Public rooms</label>
+  <div id="pubRooms" class="pubrooms hidden"></div>
   <button id="btnSolo">🧪 Solo test (switch between all 3 views)</button>
   <button id="btnHelp">❓ How to play</button>
   <button id="btnSettings" class="small">⚙️ Settings</button>
@@ -56,20 +59,20 @@
 </section>
 <div id="overlay" class="hidden"></div>
 <div id="toasts"></div>
-<script src="audiobus.js?v=v9"></script>
-<script src="peerjs.min.js?v=v9"></script>
-<script src="gestures.js?v=v9"></script>
-<script src="modules.js?v=v9"></script>
-<script src="core.js?v=v9"></script>
-<script src="sfx.js?v=v9"></script>
-<script src="i18n.js?v=v9"></script>
-<script src="net.js?v=v9"></script>
-<script src="voice.js?v=v9"></script>
-<script src="view.js?v=v9"></script>
-<script src="board.js?v=v9"></script>
-<script src="app.js?v=v9"></script>
-<script type="module" src="view3d.js?v=v9"></script>
-<script type="module" src="avatars3d.js?v=v9"></script>
-<script type="module" src="parts.js?v=v9"></script>
+<script src="audiobus.js?v=v10"></script>
+<script src="peerjs.min.js?v=v10"></script>
+<script src="gestures.js?v=v10"></script>
+<script src="modules.js?v=v10"></script>
+<script src="core.js?v=v10"></script>
+<script src="sfx.js?v=v10"></script>
+<script src="i18n.js?v=v10"></script>
+<script src="net.js?v=v10"></script>
+<script src="voice.js?v=v10"></script>
+<script src="view.js?v=v10"></script>
+<script src="board.js?v=v10"></script>
+<script src="app.js?v=v10"></script>
+<script type="module" src="view3d.js?v=v10"></script>
+<script type="module" src="avatars3d.js?v=v10"></script>
+<script type="module" src="parts.js?v=v10"></script>
 </body>
 </html>

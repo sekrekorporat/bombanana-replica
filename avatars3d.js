@@ -71,6 +71,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   install(){
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
+    /* SPEC G1 (v10) */ import('./skin3d.js?v=v10').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
     // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
     const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
@@ -110,7 +111,10 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const blindView=V.role==='blind';
     // SPEC C7a: first person, you see your own gloved hands while you gesture (like the real game); head/body stay hidden
     const meG=this.rigs[V.role],fp=this.camMode!=='orbit';
-    for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const own=fp&&r===V.role;g.userData.rig.head.visible=!own;g.userData.rig.body.visible=!own;}   // solo view switches change who 'me' is
+    for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const own=fp&&r===V.role;g.userData.rig.head.visible=!own;g.userData.rig.body.visible=!own;}
+    /* SPEC G1 (v10): textured CC0 model over the rig; your own first-person arms stay the classic rig */
+    for(const r of ROLES3){const g=this.rigs[r];const sk=g&&g.userData.skin;if(!sk)continue;const own=fp&&r===V.role;sk.holder.visible=!own;for(const o of sk.hidden)o.visible=own;}
+    if(window.Skin3D)Skin3D.update();   // solo view switches change who 'me' is
     if(meG){
       if(fp){const an=this.anim[V.role];const act=!blindView&&!!an&&(now-an.t0)/1000<Gest.DUR;meG.visible=act;meG.userData.tag.visible=false;
         if(act){const c=V.camera;const f=c.getWorldDirection(new THREE.Vector3());const up=new THREE.Vector3(0,1,0).applyQuaternion(c.quaternion);

@@ -13,6 +13,7 @@ const D={
 'Unofficial fan-made replica inspired by':['Replika buatan fans (tidak resmi), terinspirasi dari','非官方粉丝复刻，灵感来自'],
 '(Lefto Studio). Original code & art, not affiliated.':['(Lefto Studio). Kode & gambar asli, tidak terkait.','（Lefto Studio）。原创代码与美术，与其无关。'],
 'fan replica · 3 monkeys · 1 bomb · 0 brain cells':['replika fans · 3 monyet · 1 bom · 0 sel otak','粉丝复刻 · 3只猴子 · 1颗炸弹 · 0个脑细胞'],
+'🌐 Public rooms':['🌐 Room publik','🌐 公开房间'],'⚡ Quick join':['⚡ Gabung cepat','⚡ 快速加入'],'List my room in Public rooms':['Tampilkan room-ku di Room publik','在公开房间中列出我的房间'],'🔎 Looking for public rooms…':['🔎 Mencari room publik…','🔎 正在寻找公开房间…'],'No public rooms right now.':['Belum ada room publik.','现在没有公开房间。'],'No open public room right now. Create one and tick "List my room"!':['Belum ada room publik yang terbuka. Buat room dan centang "Tampilkan room-ku"!','现在没有空位的公开房间。创建一个并勾选“列出我的房间”！'],'full':['penuh','已满'],'playing':['sedang main','游戏中'],'👑 The host left – you are the new host.':['👑 Host keluar – sekarang kamu host-nya.','👑 房主离开了——你现在是新房主。'],
 'Your name':['Namamu','你的名字'],'🏠 Create room':['🏠 Buat room','🏠 创建房间'],'🚪 Join':['🚪 Gabung','🚪 加入'],
 '🧪 Solo test':['🧪 Uji solo','🧪 单人测试'],'🧪 Solo test (switch between all 3 views)':['🧪 Uji solo (ganti antara 3 tampilan)','🧪 单人测试（可切换3个视角）'],
 '❓ How to play':['❓ Cara main','❓ 玩法'],'⚙️ Settings':['⚙️ Pengaturan','⚙️ 设置'],'⬅️ Leave':['⬅️ Keluar','⬅️ 离开'],

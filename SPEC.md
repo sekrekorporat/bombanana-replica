@@ -181,8 +181,8 @@ Research added: bombanana-wiki.de module pages for the MAYDAY modules (drafts fr
 - NET1 Client auto-reconnect: when the link to the host drops the client retries up to 8 times (banner), reusing its Peer when it is alive.
   NET2 The host keeps a dropped player's seat and role for 45 s during a bomb (matched by a per-tab id `rid` in `hello`), so the rejoined
   player gets the running state back; after 45 s (or in the lobby) the seat is freed. Leaving on purpose frees it at once.
-  NET3 TURN: no keyless free TURN could be verified, so it is opt-in: `?turn=turn:host:3478&turnuser=U&turnpass=P` (stored locally, `?turn=off` clears).
-  If the HOST tab dies the room is gone (no host migration).
+  NET3 TURN: see v10 (Metered free tier by default, opt-out with ?turn=off).
+  Host tab dies: see NET5 (v10 host migration).
 - Not done: 2-player mode, extra languages, real MAYDAY tables (still reconstructions), recorded audio, rigged/skinned monkey models.
 
 ## Journeys (v4, tests/e2e_new.py)
@@ -281,3 +281,24 @@ Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
   on the bomb's canvases (ENTER, digits, notes) and the logo. Translations are ours.
 - Journeys J31 (SND7 clips decoded + routed, synth fallback), J32 (B11b pg counter over the net + binder held), J33 (I18N language switch,
   manual in zh) in tests/e2e_new.py.
+
+## v10 (2 Dec 2026): relay, public rooms, host migration (William msg 33531, part B)
+- NET3 (replaces the v4 text) TURN relay by default: before hosting/joining/browsing the page fetches short-lived iceServers from Metered's
+  free tier (project "bombanana-replica", signed up 2 Dec 02:40 with the bot's own e-mail, no card; Metered documents this REST call for
+  front-end use). 3 s timeout, cached 6 h per tab; when it fails the game stays STUN-only as before. `?turn=off` = STUN only (remembered),
+  `?turn=on` = back to default, `?turn=turn:host:3478&turnuser=U&turnpass=P` = own server. Free tier quota is small (trial 500 MB); a
+  data-channel game uses kilobytes, only voice (which is peer-to-peer audio) costs real relay traffic.
+- MM1 Public rooms without a server of our own: ticking "List my room in Public rooms" before 🏠 Create also claims one of 12 well-known
+  PeerJS ids (`bnnfr-pub-0…11`, first free one). 🌐 Public rooms connects to all 12 at once for 4.5 s; each listed room answers with its
+  card (code, host name, players n/3, level, open = lobby and not full) and hangs up. ⚡ Quick join joins the first open room or says
+  there is none. Max 12 listed rooms at once; a listing disappears with the host tab. Translated (I18N).
+- NET5 Host migration: every 2 s the host sends each client a snapshot (lobby, bomb state, players, successor order = clients by join
+  order). When the host's link dies, the first successor claims the room's PeerJS id itself (retries 6× 1.5 s while the old id is freed),
+  rebuilds the host from the snapshot (bomb keeps running from the snapshot time) and shows "👑 you are the new host"; the other clients'
+  NET1 reconnect loop finds the room again under the same code with their old ids, so they keep their roles. Players who don't come back
+  within 20 s count as dropped (NET2). The old host is out of the room (its seat is kept 45 s like any dropped player). Public listing
+  is not carried over.
+- J34 (e2e_new.py) MM1: browser A hosts a listed room, browser B's 🌐 list shows A's code and ⚡ Quick join puts B in A's lobby.
+- J35 (e2e_new.py) NET5: host + 2 clients start a bomb; the host tab closes; client 1 becomes host (same code, phase play, roles kept)
+  and client 2 is reconnected to it with its old role.
+- J36 NET3: the Metered endpoint answers with turn: URLs and a relay-only RTCPeerConnection gathers a relay candidate (skipped offline).
