@@ -30,10 +30,10 @@ function solve(m,S){
     case 'switch':{const T=R.switch.tables.find(t=>t.seq.join()===m.lights.join());
       for(let i=0;i<4;i++){const col=T.cols[i];let want=col.other;for(const row of col.rows)if(switchOk(row.c,m.nums,m.lights,i)){want=row.d;break;}if(m.st[i]!==want)A.push(['flip',i]);}
       A.push(['enter',0]);break;}
-    case 'buttons':for(let i=0;i<3;i++)for(let k=0;k<(R.buttons[m.lamps[i]]-m.vals[i]+10)%10;k++)A.push(['press',i]);break;
-    case 'hotbuttons':A.push(['press',m.cols.indexOf(R.hotbuttons[m.digit][m.cols[m.hot]])]);break;
-    case 'rotation':{const AR=['up','right','down','left'];for(let i=0;i<2;i++){const want=R.rotation[m.nums[i]][m.lamp];for(let k=0;k<(AR.indexOf(want)-AR.indexOf(m.dirs[i])+4)%4;k++)A.push(['turn',i]);}A.push(['enter',0]);break;}
-    case 'lock':for(let i=0;i<4;i++)for(let k=0;k<(R.lock[m.syms[i]][m.lamps[i]]-m.vals[i]+10)%10;k++)A.push(['inc',i]);A.push(['enter',0]);break;
+    case 'buttons':for(let i=0;i<4;i++)for(let k=0;k<(R.buttons[m.lamps[i]]-m.vals[i]+10)%10;k++)A.push(['press',i]);break;
+    case 'hotbuttons':for(let k=m.stage;k<4;k++)A.push(['press',m.cols[k].indexOf(R.hotbuttons[m.digits[k]][m.cols[k][m.hots[k]]])]);break;
+    case 'rotation':{const AR=['up','right','down','left'];const dirs=m.dirs.slice();for(let st=m.stage;st<2;st++){for(let i=0;i<2;i++){const want=R.rotation[m.nums[st][i]][m.lamps[st]];for(let k=0;k<(AR.indexOf(want)-AR.indexOf(dirs[i])+4)%4;k++)A.push(['turn',i]);dirs[i]=want;}A.push(['enter',0]);}break;}
+    case 'lock':for(let i=0;i<4;i++)for(let k=0;k<(R.lock[m.syms[i]][m.lamps[i]]-m.vals[i]+9)%9;k++)A.push(['inc',i]);A.push(['enter',0]);break;
   }
   return A;
 }

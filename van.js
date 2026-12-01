@@ -74,11 +74,12 @@ export function buildVan(THREE, o) {
   // banana box on the table (D3: eat a banana) + a loose banana + bottle
   const box = add(new THREE.BoxGeometry(1.2, 0.35, 0.8), mat(0x7a4a1e), 3.4, tableY + 0.4, 2.6); box.userData.bananaBox = true;
   const banY = mat(0xf7d038);
-  const banana = (x, y, z, r) => { const b = add(new THREE.TorusGeometry(0.32, 0.09, 6, 10, Math.PI * 0.75), banY, x, y, z); b.rotation.set(Math.PI / 2, 0, r); return b; };
+  const loose = [];   // things that fly when the bomb goes off (view3d's light physics)
+  const banana = (x, y, z, r) => { const b = add(new THREE.TorusGeometry(0.32, 0.09, 6, 10, Math.PI * 0.75), banY, x, y, z); b.rotation.set(Math.PI / 2, 0, r); loose.push(b); return b; };
   for (let i = 0; i < 3; i++) banana(3.1 + i * 0.3, tableY + 0.62, 2.6, 0.4 * i);
   banana(-3.2, tableY + 0.3, 3.0, 1.2);
   const bottle = add(new THREE.CylinderGeometry(0.16, 0.2, 0.8, 8), mat(0x1f7a3a, { roughness: .3 }), -3.8, tableY + 0.62, 2.2);
-  add(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 6), mat(0x1f7a3a), -3.8, tableY + 1.15, 2.2);
+  add(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 6), mat(0x1f7a3a), 0, 0.53, 0, bottle); loose.push(bottle, box);
 
   // ---- props (all original simple shapes)
   // fridge with stickers, right-front
@@ -177,7 +178,7 @@ export function buildVan(THREE, o) {
       }
       return null;
     },
-    props: [ball, door, box],
+    props: [ball, door, box], loose,
     update(t) { for (const f of anim) f(t); },
   };
 }

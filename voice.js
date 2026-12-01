@@ -40,7 +40,7 @@ const Voice={
     const a=document.createElement('audio');a.autoplay=true;a.setAttribute('playsinline','');a.className='rvoice';a.dataset.peer=id;
     a.srcObject=rec.stream;a.muted=true;document.body.appendChild(a);rec.audio=a;
     const p=a.play();if(p&&p.catch)p.catch(()=>this.needTap(true));
-    try{const v=ABus.voiceIn(rec.stream);rec.an=v.an;rec.g=v.gain;rec.src=v.src;rec.g.gain.value=(this.alarm||!this.listen)?0:1;}catch(e){console.warn('voice bus',e);}
+    try{const v=ABus.voiceIn(rec.stream);rec.an=v.an;rec.g=v.gain;rec.src=v.src;rec.g.gain.value=(this.alarm||!this.listen)?0:(this.vol==null?1:this.vol);}catch(e){console.warn('voice bus',e);}
   },
   dropIn(id){const r=this.inc[id];if(!r)return;delete this.inc[id];try{r.call.close();}catch(e){}try{if(r.src)r.src.disconnect();if(r.g)r.g.disconnect();}catch(e){}if(r.audio){r.audio.srcObject=null;r.audio.remove();}},
   dropOut(id){const c=this.out[id];if(!c)return;delete this.out[id];try{c.close();}catch(e){}},
@@ -67,7 +67,7 @@ const Voice={
     this.mic.getAudioTracks().forEach(t=>t.enabled=true);this.micOn=true;this.resume();this.ui();this.sync();
   },
   stopMic(){if(this.mic)this.mic.getTracks().forEach(t=>t.stop());this.mic=null;this.micOn=false;this.localAn=null;for(const id in this.out)this.dropOut(id);},
-  applyMute(){for(const id in this.inc){const r=this.inc[id];if(r.g)r.g.gain.value=(this.alarm||!this.listen)?0:1;}},
+  applyMute(){for(const id in this.inc){const r=this.inc[id];if(r.g)r.g.gain.value=(this.alarm||!this.listen)?0:(this.vol==null?1:this.vol);}},
   setAlarm(on){if(this.alarm===on)return;this.alarm=on;this.applyMute();},
   ui(){
     const b=document.getElementById('btnMic');if(!b)return;const role=this.role();

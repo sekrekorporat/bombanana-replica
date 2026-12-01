@@ -10,11 +10,13 @@ synthesized sounds). Not affiliated. Mechanics researched from the fan wiki [bom
 - 🙊 **Mute** – the only one with the manual, never sees the bomb. Hears voice + chat, answers with the gesture/number wheel.
 - 🙉 **Deaf** – sees the bomb in colour and where Blind's hand is. Can't read Braille. Hears everything (voice, ticking, alarms) only muffled, no words. Talks.
 
-The bomb is 3D: drag to rotate, ⟲ to flip, tap a module to zoom in, tap again to press (raycast onto the module face).
+You sit on your stool in the van (first person): the open case lies on the felt with its LCD lid up, the other two monkeys sit left and right.
+Drag the van to look around, drag the case to turn it, ⟲ to flip, tap a module to lean in, tap again to press (raycast onto the module face).
+Controller: right stick looks, left stick moves a cursor, A presses, B goes back, X flips, Y opens the gesture wheel.
 🟦 2D switches to a light flat view (same faces, same hit areas) for weak phones; no WebGL → 2D automatically.
 
 Modules (the real game's): Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch,
-the MAYDAY (v1.1.0) modules Buttons, Hot Buttons, Rotation and Lock (reconstructed from the wiki's goals: their tables aren't public),
+the MAYDAY (v1.1.0) modules Buttons, Hot Buttons, Rotation and Lock (layout and rule shape taken from screenshots of the real manual pages; the values are random per bomb, as in the real game),
 and the chaos modules Pressure, Slider, Alarm and Balance. Manual tables are random per bomb. Modes: 30-level campaign, endless waves, custom. Power outages (+ fan extras siren/smoke).
 
 In-game voice (🎙️, WebRTC) follows the roles: Blind → Mute + Deaf (muffled), Deaf → Blind + Mute. All sound runs through one audio bus; Deaf's goes through a 340 Hz lowpass.
@@ -29,3 +31,11 @@ for every module), `python3 tests/e2e.py http://127.0.0.1:8777/ --online` and `p
 **Research pass (1 Dec):** the look and flow were matched against the real game's trailer, Steam screenshots and let's-play frames:
 van interior, open-briefcase bomb with a green LCD + XXX strikes, comic lobby with READY and a level dial, radial gesture/number
 wheel (E), ring-binder manual with module sketches, cartoon KABOOM, key hints, settings. All drawn from scratch (no game assets).
+
+**v4 (1–2 Dec):** first-person seat + look-around, redesigned monkeys (white gloves, red blindfold / tape / headphones), explosion physics,
+shadows on real GPUs, darker power outage, new synthesised sound set + van ambience + a generative music loop (all through the role bus, so
+Deaf still hears everything only muffled), settings that apply live, saved campaign progress and best times, auto-reconnect with a kept seat,
+controller support, the official **Role Swap** modifier (Custom), and module rules corrected against the real manual pages
+(Steam guide 3798518769 + Steam news). Sound: 100 % WebAudio synthesis written for this project, so there are no third-party audio credits.
+Tests: `python3 tests/e2e_new.py <url>` (seat, look, physics, sound, saves, controller, reconnect, role swap).
+Online: STUN only by default; bring your own TURN with `?turn=turn:host:3478&turnuser=U&turnpass=P` (stored locally). No host migration.

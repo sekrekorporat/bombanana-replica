@@ -35,9 +35,11 @@ t('M2 calculator: 2-digit sum; wrong entry = strike and entry resets; wrong look
   const plan=solve(m,S);run(S,m,plan.slice(0,2));assert.strictEqual(m.stage,2);
   const want=S.rules.calculator[(m.a+m.b)%2?'odd':'even'][m.light];assert.deepStrictEqual(run(S,m,[['key',m.keys.indexOf((want+1)%10)]]),['strike']);
 });
-t('M3 direction: 4 rounds, wrong arrow = strike and round stays',()=>{
+t('M3 direction: 4 rounds, table 1-9; a wrong arrow = strike and the rounds start over (real game)',()=>{
   const S=mkState({mods:['direction']},5);const m=S.mods[0];const right=S.rules.direction[m.nums[0]][m.lights[0]];
   const wrong=['up','right','down','left'].find(d=>d!==right);assert.deepStrictEqual(run(S,m,[['arrow',wrong]]),['strike']);assert.strictEqual(m.round,0);
+  const pl=solve(m,S);run(S,m,pl.slice(0,2));assert.strictEqual(m.round,2);const r2=S.rules.direction[m.nums[2]][m.lights[2]];run(S,m,[['arrow',['up','right','down','left'].find(d=>d!==r2)]]);assert.strictEqual(m.round,0);
+  assert.deepStrictEqual(Object.keys(S.rules.direction).length,9);assert.strictEqual(S.rules.rotation,S.rules.direction);
   assert.deepStrictEqual(run(S,m,solve(m,S)),['ok','ok','ok','solve']);
 });
 t('M4 color slider: wrong way = strike and slider stays in the middle',()=>{
@@ -71,11 +73,12 @@ t('M9 morse: patterns distinct, wrong ENTER = strike; loop visits all 4 boxes',(
   const S=mkState({mods:['morse']},12);const m=S.mods[0];assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);
   const seen=new Set();for(let tt=0;tt<120000;tt+=50)seen.add(Mo.morseAt(m,S,tt).pos);assert.deepStrictEqual([...seen].sort(),[0,1,2,3]);
 });
-t('M10 maze: goal reachable, wall = strike and the dot stays',()=>{
+t('M10 maze: goal reachable, wall = strike and the dot goes back to the start (real game)',()=>{
   for(let s=1;s<300;s++){const S=mkState({mods:['maze']},s);const m=S.mods[0];assert(solve(m,S).length>=5,'seed '+s);}
   const S=mkState({mods:['maze']},13);const m=S.mods[0];const cells=S.rules.maze.mazes[m.mz];
   const D={up:1,right:2,down:4,left:8};const blocked=Object.keys(D).find(d=>!(cells[m.me]&D[d]));const before=m.me;
   assert.deepStrictEqual(run(S,m,[['move',blocked]]),['strike']);assert.strictEqual(m.me,before);
+  const p2=solve(m,S);run(S,m,p2.slice(0,2));const c2=S.rules.maze.mazes[m.mz];const bl=Object.keys(D).find(d=>!(c2[m.me]&D[d]));if(bl){run(S,m,[['move',bl]]);assert.strictEqual(m.me,m.start);}
 });
 t('M11 switch: exactly one manual table matches the lights; wrong ENTER = strike',()=>{
   for(let s=1;s<300;s++){const S=mkState({mods:['switch']},s);const m=S.mods[0];
@@ -86,8 +89,13 @@ t('M11 switch: exactly one manual table matches the lights; wrong ENTER = strike
 });
 t('M17 MAYDAY: Buttons finishes when every screen hits its lamp target; Hot Buttons wrong = strike; Rotation/Lock wrong ENTER = strike',()=>{
   let S=mkState({mods:['buttons']},21),m=S.mods[0];const pl=solve(m,S);assert(pl.length>0);const res=run(S,m,pl);assert.strictEqual(res[res.length-1],'solve');assert(!res.slice(0,-1).includes('solve'));
-  S=mkState({mods:['hotbuttons']},22);m=S.mods[0];const want=S.rules.hotbuttons[m.digit][m.cols[m.hot]];assert.deepStrictEqual(run(S,m,[['press',m.cols.findIndex(c=>c!==want)]]),['strike']);
-  for(const ty of ['rotation','lock'])for(let s=1;s<60;s++){S=mkState({mods:[ty]},s);m=S.mods[0];const p=solve(m,S);if(p.length>1){assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);break;}}
+  S=mkState({mods:['hotbuttons']},22);m=S.mods[0];const want=S.rules.hotbuttons[m.digits[0]][m.cols[0][m.hots[0]]];assert.deepStrictEqual(run(S,m,[['press',m.cols[0].findIndex(c=>c!==want)]]),['strike']);assert.strictEqual(m.stage,0);
+  assert.deepStrictEqual(run(S,m,[['press',m.cols[0].indexOf(want)]]),['ok']);assert.strictEqual(m.stage,1);assert.strictEqual(solve(m,S).length,3);   // four stages, digits 1-9 (real manual page)
+  const w1=S.rules.hotbuttons[m.digits[1]][m.cols[1][m.hots[1]]];run(S,m,[['press',m.cols[1].findIndex(c=>c!==w1)]]);assert.strictEqual(m.stage,0);assert.strictEqual(Object.keys(S.rules.hotbuttons).length,9);   // a mistake resets the stages
+  S=mkState({mods:['lock']},24);m=S.mods[0];assert.deepStrictEqual(m.vals,[1,1,1,1]);for(let i=0;i<9;i++)run(S,m,[['inc',0]]);assert.strictEqual(m.vals[0],1);assert(Object.values(S.rules.lock).every(o=>Object.values(o).every(v=>v>=1&&v<=9)));   // rings 1..9, wrap 9->1
+  S=mkState({mods:['rotation']},25);m=S.mods[0];const rp=solve(m,S);assert.strictEqual(rp.filter(x=>x[0]==='enter').length,2);const rr=run(S,m,rp);assert.strictEqual(rr[rr.length-1],'solve');assert.strictEqual(rr.filter(x=>x==='solve').length,1);   // 2 stages
+  S=mkState({mods:['buttons']},23);m=S.mods[0];assert.strictEqual(m.lamps.length,4);assert.deepStrictEqual(m.vals,[0,0,0,0]);
+  for(const ty of ['rotation','lock'])for(let s=1;s<60;s++){S=mkState({mods:[ty]},s);m=S.mods[0];const p=solve(m,S);if(p[0][0]!=='enter'){assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);break;}}
 });
 t('M12 pressure: rises, press lowers, full = strike and resets',()=>{
   const S=mkState({mods:['cable','pressure']},15);const m=S.mods.find(x=>x.type==='pressure');const P=Mo.MODS.pressure;

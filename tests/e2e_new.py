@@ -1,0 +1,213 @@
+"""E2E for the v4 features (SPEC J20–J26): first-person seat, look-around, explosion physics, sound + music, saves,
+controller, reconnect. Run: python3 tests/e2e_new.py [base_url] [--no-online]
+Same setup as tests/e2e.py (Chromium + SwiftShader, static server on the repo root)."""
+import os, sys, json
+from playwright.sync_api import sync_playwright
+
+BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8777/')
+ONLINE = '--no-online' not in sys.argv
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHOTS = os.path.join(HERE, '..', 'shots'); os.makedirs(SHOTS, exist_ok=True)
+GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+results = []
+
+def check(name, cond, info=''):
+    results.append((name, bool(cond), info))
+    print(('PASS ' if cond else 'FAIL ') + name + (' :: ' + str(info) if info != '' else ''), flush=True)
+
+def new_page(browser, w=1100, h=820):
+    p = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1).new_page()
+    p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+    p.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and print('CONSOLE', m.text, flush=True))
+    return p
+
+CUSTOM = {'time': 600, 'count': 6, 'types': ['cable', 'monkey', 'soundboard', 'morse', 'direction', 'piano'], 'strikes': 3, 'haz': {}, 'speedup': False}
+
+def solo_start(p, mode='custom', level=0, custom=CUSTOM):
+    p.goto(BASE); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
+    p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
+    p.click('#btnStart'); p.wait_for_selector('#game:not(.hidden)')
+    p.wait_for_function("()=>BN.C.S&&BN.Board.regions.length===BN.C.S.mods.length&&BN.Board.regions.every(r=>r&&r.length)", timeout=15000)
+
+def settle(p, ms=1500):
+    try: p.wait_for_function("()=>Bomb3D.settled()", timeout=ms + 4000)
+    except Exception: pass
+    p.wait_for_timeout(150)
+
+def cam_dir(p):
+    return p.evaluate("()=>Bomb3D.camera.getWorldDirection(Bomb3D.cam.clone()).toArray()")
+
+def solo(browser):
+    p = new_page(browser)
+    solo_start(p); p.click('#solobar button[data-role="deaf"]'); p.wait_for_timeout(400); settle(p)
+    # ---------- J20 seat
+    d = p.evaluate("""()=>{const V=Bomb3D,r=V.renderer.domElement.getBoundingClientRect();const on={};
+      for(const k of ['blind','mute']){const m=V.monkeys[k];const q=m.position.clone();q.y+=0.2;q.project(V.camera);on[k]=[+q.x.toFixed(2),+q.y.toFixed(2),m.visible];}
+      const tb=V.van.table.position.y;return {rx:V.bomb.rotation.x,by:V.bomb.position.y,cam:V.camera.position.toArray(),table:tb,on,w:r.width,h:r.height,px:V.slotPx(0)};}""")
+    check('J20 CAM1 the case lies back on the table (tilt ~ -0.85 rad)', -1.0 < d['rx'] < -0.7, d['rx'])
+    check('J20 CAM1 camera sits at the seat: above the table, in front of the case', d['cam'][1] > d['table'] + 2 and d['cam'][2] > 4.5 and abs(d['cam'][0]) < 0.2, d['cam'])
+    check('J20 CAM1 both other monkeys are on screen from the seat', all(abs(v[0]) < 1 and abs(v[1]) < 1 and v[2] for v in d['on'].values()), d['on'])
+    check('J20 CAM1 the whole case fits: modules are small until you lean in', 40 < d['px'] < 300, d['px'])
+    p.screenshot(path=f'{SHOTS}/v4_seat_deaf.png')
+    # lean in: camera faces the module squarely
+    p.evaluate("()=>Bomb3D.focusOn(4,false)"); settle(p)
+    f = p.evaluate("()=>{const V=Bomb3D;const w=V.slotWorld(4,V.pitch,V.yaw);const d=V.camera.getWorldDirection(V.cam.clone());return {dot:-(d.x*w.n.x+d.y*w.n.y+d.z*w.n.z),px:V.slotPx(4),rx:V.bomb.rotation.x};}")
+    check('J20 CAM1 lean-in looks straight at the module, the case stays tilted on the table', f['dot'] > 0.97 and f['px'] > 300 and f['rx'] < -0.7, f)
+    p.evaluate("()=>Bomb3D.overview()"); settle(p)
+    # ---------- J21 look around
+    box = p.locator('.b3d canvas').bounding_box()
+    vx, vy = box['x'] + 40, box['y'] + box['height'] * 0.35
+    cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] * 0.62
+    hit = p.evaluate(f"()=>[Bomb3D.onBomb({vx},{vy}),Bomb3D.onBomb({cx},{cy})]")
+    check('J21 picking knows van from case', hit == [False, True], hit)
+    before = p.evaluate("()=>JSON.stringify(BN.C.S.mods)+BN.C.S.strikes"); d0 = cam_dir(p); yaw0 = p.evaluate("()=>Bomb3D.tyaw")
+    p.mouse.move(vx, vy); p.mouse.down(); p.mouse.move(vx + 90, vy + 10, steps=5); p.mouse.move(vx + 200, vy + 30, steps=5); p.mouse.up(); settle(p)
+    d1 = cam_dir(p); st = p.evaluate("()=>({ly:Bomb3D.tlookYaw,lp:Bomb3D.tlookPitch,yaw:Bomb3D.tyaw,head:Avatars3D.local.y,focus:Bomb3D.focus})")
+    check('J21 CAM2 dragging the van turns your head, not the bomb', abs(st['ly']) > 0.5 and abs(d1[0] - d0[0]) > 0.3 and st['yaw'] == yaw0 and st['focus'] == -1, (st, d0, d1))
+    check('J21 CAM2 your monkey\'s head follows your look', abs(st['head']) > 0.3, st['head'])
+    check('J21 looking around never touches the bomb', p.evaluate("()=>JSON.stringify(BN.C.S.mods)+BN.C.S.strikes") == before)
+    p.screenshot(path=f'{SHOTS}/v4_look.png')
+    p.mouse.dblclick(vx, vy); settle(p)
+    check('J21 CAM2 double-click looks back at the bomb', abs(p.evaluate("()=>Bomb3D.tlookYaw")) < 0.01)
+    p.mouse.move(cx, cy); p.mouse.down(); p.mouse.move(cx + 120, cy, steps=6); p.mouse.up(); p.wait_for_timeout(200)
+    st = p.evaluate("()=>({ly:Bomb3D.tlookYaw,yaw:Bomb3D.tyaw})")
+    check('J21 dragging the case turns the bomb, not your head', abs(st['yaw'] - yaw0) > 0.5 and abs(st['ly']) < 0.01, st)
+    p.evaluate("()=>Bomb3D.home()"); settle(p)
+    # ---------- J25 controller (mocked Gamepad API)
+    p.evaluate("()=>{window._gp={connected:true,axes:[0,0,0.9,0],buttons:Array.from({length:17},()=>({pressed:false}))};navigator.getGamepads=()=>[window._gp];}")
+    p.wait_for_timeout(900)
+    ly = p.evaluate("()=>Bomb3D.tlookYaw")
+    check('J25 PAD1 right stick turns the camera', ly < -0.25, ly)
+    p.evaluate("()=>{_gp.axes=[0,0,0,0];_gp.buttons[1]={pressed:true};}"); p.wait_for_timeout(400)
+    p.evaluate("()=>{_gp.buttons[1]={pressed:false};}"); settle(p)
+    check('J25 PAD1 B re-centres the view', abs(p.evaluate("()=>Bomb3D.tlookYaw")) < 0.01)
+    p.evaluate("()=>{const V=Bomb3D,r=V.renderer.domElement.getBoundingClientRect();const q=V.project(2,256,256);V.padXY=[(q[0]-r.left)/r.width,(q[1]-r.top)/r.height];_gp.buttons[0]={pressed:true};}")
+    p.wait_for_timeout(500); p.evaluate("()=>{_gp.buttons[0]={pressed:false};}"); p.wait_for_timeout(300)
+    check('J25 PAD1 A at the cursor leans in on that module; cursor ✛ shown', p.evaluate("()=>Bomb3D.focus") == 2 and p.is_visible('.padcur'), p.evaluate("()=>Bomb3D.focus"))
+    p.evaluate("()=>{_gp.buttons[1]={pressed:true};}"); p.wait_for_timeout(400); p.evaluate("()=>{_gp.buttons[1]={pressed:false};navigator.getGamepads=()=>[];}"); p.wait_for_timeout(300)
+    check('J25 PAD1 B goes back to the seat', p.evaluate("()=>Bomb3D.focus") == -1)
+    # ---------- J23 sound
+    p.wait_for_timeout(600)
+    s0 = p.evaluate("()=>({on:SFX.music.on,steps:SFX.music.steps,state:SFX.ctx&&SFX.ctx.state,count:SFX.count,amb:!!SFX._amb,bus:ABus.debug()})")
+    p.wait_for_timeout(1200)
+    s1 = p.evaluate("()=>({steps:SFX.music.steps,count:SFX.count,bus:ABus.debug()})")
+    check('J23 SND4 music scheduler runs during the bomb (audio context running)', s0['on'] and s0['state'] == 'running' and s1['steps'] > s0['steps'] + 3, (s0['steps'], s1['steps'], s0['state']))
+    check('J23 SND1 every voice goes through the role bus, nothing bypasses; ambience on', s1['bus']['routed'] > s0['bus']['routed'] and s1['bus']['bypass'] == 0 and s0['amb'], s1['bus'])
+    check('J23 SND1 Deaf view: bus muffled (lowpass <= 400 Hz) while music plays', s1['bus']['muffled'] and s1['bus']['lowpassHz'] <= 400, s1['bus'])
+    p.evaluate("()=>{BN.Host.S.timeLeft=25;BN.Host.state();}"); p.wait_for_timeout(1400)
+    check('J23 SND4 music speeds up under 30 s', p.evaluate("()=>SFX.music.tense") is True)
+    p.evaluate("()=>{BN.Host.S.timeLeft=500;BN.Host.state();}")
+    v = p.evaluate("()=>{applySettings({master:1,sfx:0.5,music:0,voice:0.4,sens:1.5,hints:false});return {vol:SFX.vol,km:SFX.k('music'),ks:SFX.k(),sens:Bomb3D.sens,hints:!document.getElementById('keyhints').classList.contains('hidden'),voice:Voice.vol};}")
+    check('J23 SND5 settings apply live (music off, effects 50 %, voice 40 %, look speed, key hints)', v['km'] == 0 and abs(v['ks'] - 0.625) < 0.01 and v['sens'] == 1.5 and not v['hints'] and v['voice'] == 0.4, v)
+    p.evaluate("()=>applySettings({master:1,sfx:0.8,music:0.5,voice:1,sens:1,hints:true})")
+    p.click('#btnSound'); off = p.evaluate("()=>({k:SFX.k(),m:SFX.music.on})"); p.click('#btnSound'); on = p.evaluate("()=>({k:SFX.k(),m:SFX.music.on})")
+    check('J23 SND5 🔊 mutes everything (music too) and brings it back', off == {'k': 0, 'm': False} and on['k'] > 0 and on['m'], (off, on))
+    # ---------- V9a outage
+    p.evaluate("()=>{BN.Host.S.hazards.push({type:'outage',until:Date.now()+2500});BN.Host.state();}"); p.wait_for_timeout(700)
+    o = p.evaluate("()=>({dark:Bomb3D.dark,power:Bomb3D.van.power,face:Bomb3D.slots[0].mesh.material.color.r,cls:document.getElementById('game').className})")
+    check('J23 V9a outage: van dark, module faces dimmed, page only vignettes', o['dark'] and o['power'] is False and o['face'] < 0.2 and 'outage' in o['cls'] and 'o3d' in o['cls'], o)
+    p.screenshot(path=f'{SHOTS}/v4_outage.png')
+    p.wait_for_timeout(2400)
+    o = p.evaluate("()=>({dark:Bomb3D.dark,face:Bomb3D.slots[0].mesh.material.color.r})")
+    check('J23 V9a power comes back', not o['dark'] and o['face'] == 1, o)
+    # ---------- G7 Role Swap (solo: the view moves on to the next role)
+    r0 = p.evaluate("()=>myRole()"); ok = p.evaluate("()=>BN.Host.swapRoles()"); p.wait_for_timeout(400)
+    r1 = p.evaluate("()=>({role:myRole(),swapped:BN.C.S.swapped,toast:document.getElementById('toasts').innerText,host:Object.values(BN.Host.players)[0].role})")
+    check('G7 Role Swap: every role changes at once (solo view moves on), announced', ok and r1['role'] != r0 and r1['swapped'] and 'ROLE SWAP' in r1['toast'] and r1['host'] == r1['role'], (r0, r1))
+    # ---------- J22 boom physics
+    p.evaluate("()=>BN.Host.end('boom')"); p.wait_for_timeout(350)
+    b0 = p.evaluate("()=>({n:Bomb3D.debris.length,tmp:Bomb3D.debris.filter(d=>d.tmp).length,p:Bomb3D.van.loose[0].position.toArray(),music:SFX.music.on})")
+    p.wait_for_timeout(1300); p.screenshot(path=f'{SHOTS}/v4_boom.png')
+    b1 = p.evaluate("()=>({p:Bomb3D.van.loose[0].position.toArray()})")
+    moved = sum(abs(a - b) for a, b in zip(b0['p'], b1['p']))
+    check('J22 PHY1 KABOOM: props + shrapnel fly', b0['n'] >= 20 and b0['tmp'] >= 16 and moved > 0.3, (b0['n'], b0['tmp'], moved))
+    check('J22 music stops on KABOOM', b0['music'] is False)
+    try: p.wait_for_function("()=>Bomb3D.debris.every(d=>d.rest>0.6)", timeout=12000); rest = True
+    except Exception: rest = False
+    inside = p.evaluate("()=>Bomb3D.debris.every(d=>Math.abs(d.o.position.x)<=8.7&&d.o.position.y>=Bomb3D.van.floorY&&d.o.position.y<=5.3)")
+    check('J22 PHY1 debris settles inside the van (bounces on table/floor/walls)', rest and inside, (rest, inside))
+    home = p.evaluate("()=>Bomb3D.debris.find(d=>!d.tmp).p0.toArray()")
+    p.evaluate("()=>Net.send({t:'start'})"); p.wait_for_function("()=>BN.C.S&&BN.C.S.phase==='play'"); p.wait_for_timeout(500)
+    b2 = p.evaluate("()=>({n:Bomb3D.debris.length,mood:Bomb3D.mood,music:SFX.music.on})")
+    check('J22 PHY1 next bomb: props restored, shrapnel gone, music back', b2['n'] == 0 and b2['mood'] is None and b2['music'], b2)
+    # ---------- GFX1 shadows (forced on for this page)
+    q = new_page(browser, 900, 700)
+    q.goto(BASE + '?shadows=1'); q.fill('#name', 'Shade'); q.click('#btnSolo'); q.wait_for_selector('#btnStart'); q.click('#btnStart'); q.wait_for_selector('#game:not(.hidden)'); q.wait_for_timeout(1500)
+    sh = q.evaluate("()=>({on:Bomb3D.shadows,map:Bomb3D.renderer.shadowMap.enabled,sun:Bomb3D.sun.castShadow,soft:Bomb3D.soft,cast:Bomb3D.monkeys.deaf.children[0].castShadow,recv:Bomb3D.van.table.children[0].receiveShadow})")
+    check('GFX1 ?shadows=1: shadow maps on, monkeys cast, table receives', sh['on'] and sh['map'] and sh['sun'] and sh['cast'] and sh['recv'], sh)
+    q.click('#solobar button[data-role="deaf"]'); q.wait_for_timeout(1200); q.screenshot(path=f'{SHOTS}/v4_shadows.png')
+    q.click('#solobar button[data-role="mute"]'); q.wait_for_timeout(1200)
+    g = q.evaluate("()=>({gift:Avatars3D.cloth.visible,parts:Avatars3D.cloth.children.length,bomb:Bomb3D.bomb.visible,manual:!!document.querySelector('#main .manual')})")
+    check('V5 Mute: a wrapped present sits where the bomb is (never the bomb), manual shown', g['gift'] and g['parts'] >= 5 and not g['bomb'] and g['manual'], g)
+    q.screenshot(path=f'{SHOTS}/v4_mute.png')
+    d = p.evaluate("()=>({on:Bomb3D.shadows,soft:Bomb3D.soft})")
+    check('GFX1 software renderer: shadows off by default (quality tier)', d['soft'] and not d['on'], d)
+    q.context.close()
+    # ---------- J24 saves
+    p.evaluate("()=>{localStorage.removeItem('bnr_times');localStorage.removeItem('bnr_cleared');}")
+    solo_start(p, 'campaign', 0, None); p.wait_for_timeout(1100)
+    p.evaluate("()=>{BN.Host.S.mods.forEach(m=>m.solved=true);BN.Host.end('won');}"); p.wait_for_selector('#overlay:not(.hidden)')
+    e = p.evaluate("()=>({end:BN.C.S.end,times:JSON.parse(localStorage.getItem('bnr_times')||'{}'),txt:document.getElementById('overlay').innerText})")
+    check('J24 SAVE1 win stores the best time and shows it on the card', e['end'].get('used', 0) >= 1 and e['end'].get('record') and '0' in e['times'] and 'Defused in' in e['txt'] and 'new record' in e['txt'], (e['end'], e['times']))
+    p.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:4})"); p.wait_for_timeout(200)
+    p.goto(BASE); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
+    L = p.evaluate("()=>({level:BN.C.L.level,cleared:BN.C.L.cleared,times:BN.C.L.times})")
+    check('J24 SAVE1 after a reload: last level, ⭐ and best time are still there', L['level'] == 4 and 0 in L['cleared'] and '0' in L['times'], L)
+    p.context.close()
+
+def online(browser):
+    h = new_page(browser, 900, 760); c = new_page(browser, 900, 760)
+    h.goto(BASE); h.fill('#name', 'Host'); h.click('#btnCreate')
+    try: h.wait_for_selector('#lobby .cl-code b', timeout=25000)
+    except Exception:
+        check('J26 host created a room (PeerJS broker)', False, h.inner_text('#menuMsg')); return
+    code = h.inner_text('#lobby .cl-code b').strip()
+    c.goto(BASE + '?room=' + code); c.fill('#name', 'Ape'); c.click('#btnJoin')
+    try: h.wait_for_function("()=>BN.C.L&&BN.C.L.players.length===2", timeout=25000)
+    except Exception:
+        check('J26 client joined', False, c.inner_text('#menuMsg')); return
+    h.evaluate("()=>BN.Host.start(1)"); c.wait_for_function("()=>BN.C.S&&BN.C.S.phase==='play'", timeout=10000)
+    role0 = c.evaluate("()=>myRole()"); id0 = c.evaluate("()=>Net.myId")
+    # 1) only the data link dies (same Peer)
+    c.evaluate("()=>Net.conn.close()")
+    try: c.wait_for_function("()=>Net.conn&&Net.conn.open&&!Net.recon&&!document.getElementById('recon')", timeout=20000); ok = True
+    except Exception: ok = False
+    h.wait_for_timeout(800)
+    st = h.evaluate("()=>BN.Host.pub().players.map(p=>[p.name,p.role,p.gone])")
+    check('J26 NET1 data link cut mid-bomb: client reconnects by itself, same role, bomb still running', ok and c.evaluate("()=>myRole()") == role0 and c.evaluate("()=>BN.C.S&&BN.C.S.phase") == 'play' and len(st) == 2 and not any(x[2] for x in st), (ok, st))
+    # 2) the whole Peer dies (new peer id): host keeps the seat (NET2) until the client is back
+    c.evaluate("()=>Net.peer.destroy()")
+    try: h.wait_for_function("()=>BN.Host.pub().players.some(p=>p.gone)", timeout=8000); kept = True
+    except Exception: kept = False
+    try: c.wait_for_function("()=>Net.conn&&Net.conn.open&&!Net.recon&&Net.peer&&!Net.peer.destroyed", timeout=30000); ok = True
+    except Exception: ok = False
+    h.wait_for_function("()=>BN.Host.pub().players.every(p=>!p.gone)", timeout=8000) if ok else None
+    st = h.evaluate("()=>BN.Host.pub().players.map(p=>[p.name,p.role,p.gone])"); id1 = c.evaluate("()=>Net.myId")
+    c.wait_for_timeout(500)
+    check('J26 NET2 peer lost: host keeps the seat, the client comes back under a new id with the same role and the live bomb',
+          ok and id1 != id0 and c.evaluate("()=>myRole()") == role0 and c.evaluate("()=>BN.C.S&&BN.C.S.phase") == 'play' and len(st) == 2 and not any(x[2] for x in st) and c.evaluate("()=>BN.C.id===Net.myId"), (kept, ok, st, id0, id1))
+    check('J26 NET2 the seat was marked as kept while the player was away', kept)
+    # Role Swap online: both players trade roles, voice links are recomputed
+    hr0 = h.evaluate("()=>myRole()"); cr0 = c.evaluate("()=>myRole()")
+    h.evaluate("()=>BN.Host.swapRoles()")
+    try: c.wait_for_function("(r)=>myRole()!==r", arg=cr0, timeout=6000)
+    except Exception: pass
+    hr1 = h.evaluate("()=>myRole()"); cr1 = c.evaluate("()=>myRole()")
+    check('G7 Role Swap online: the two players trade roles, each screen re-renders for the new role', hr1 == cr0 and cr1 == hr0 and ('role-' + cr1) in c.get_attribute('#game', 'class'), (hr0, cr0, hr1, cr1))
+    # 3) leaving on purpose frees the seat at once
+    c.evaluate("()=>Net.leave()"); c.goto('about:blank')
+    try: h.wait_for_function("()=>BN.Host.pub().players.length===1", timeout=8000); gone = True
+    except Exception: gone = False
+    check('J26 leaving on purpose frees the seat at once', gone, h.evaluate("()=>BN.Host.pub().players.map(p=>[p.name,p.gone])"))
+    h.context.close(); c.context.close()
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                           args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
+    solo(b)
+    if ONLINE: online(b)
+    b.close()
+fails = [r for r in results if not r[1]]
+json.dump(results, open(os.path.join(SHOTS, 'results_new.json'), 'w'))
+print(f'\n{len(results) - len(fails)}/{len(results)} checks passed')
+sys.exit(1 if fails else 0)
