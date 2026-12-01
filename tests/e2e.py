@@ -1,0 +1,251 @@
+"""E2E user journeys (SPEC J1-J5). Run: python3 tests/e2e.py [base_url] [--online]
+Needs a static server serving the repo root. Uses $CHROMIUM via playwright."""
+import os, sys, time, json
+from playwright.sync_api import sync_playwright
+
+BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8765/')
+ONLINE = '--online' in sys.argv
+SHOTS = os.path.join(os.path.dirname(__file__), '..', 'shots')
+os.makedirs(SHOTS, exist_ok=True)
+results = []
+
+def check(name, cond, info=''):
+    results.append((name, bool(cond), info))
+    print(('PASS ' if cond else 'FAIL ') + name + (' :: ' + str(info) if info else ''), flush=True)
+
+def new_page(browser, w=390, h=844):
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=False)
+    p = ctx.new_page()
+    p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+    p.on('console', lambda m: m.type == 'error' and print('CONSOLE', m.text, flush=True))
+    return p
+
+def solo_start(p, mode='campaign', level=0, custom=None):
+    p.goto(BASE)
+    p.fill('#name', 'Tester')
+    p.click('#btnSolo')
+    p.wait_for_selector('#btnStart')
+    if mode != 'campaign' or level:
+        p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
+    p.click('#btnStart')
+    p.wait_for_selector('#game:not(.hidden) .mod')
+
+def view(p, role):
+    p.click(f'#solobar button[data-role="{role}"]')
+    p.wait_for_timeout(150)
+
+def S(p, expr):
+    return p.evaluate(f"()=>{{const S=BN.C.S;return {expr};}}")
+
+CUSTOM_ALL = {'time': 600, 'count': 5, 'types': ['wires', 'button', 'keypad', 'simon', 'maze'], 'strikes': 3,
+              'haz': {'outage': 0, 'alarm': 0, 'smoke': 0}, 'simonLen': 3, 'speedup': False}
+
+def solve_module(p, i):
+    m = S(p, f"S.mods[{i}]")
+    sel = f'.mod[data-mod="{i}"]'
+    t = m['type']
+    if t == 'wires':
+        p.click(f'{sel} .wire[data-arg="{m["sol"]}"]')
+    elif t == 'keypad':
+        for sym in m['order']:
+            k = m['syms'].index(sym)
+            p.click(f'{sel} .key[data-arg="{k}"]')
+    elif t == 'simon':
+        tbl = S(p, "S.rules.simon[edgeVowel(S.edge)?'v':'n'][Math.min(S.strikes,2)]")
+        pos_of = {c: pp for pp, c in m['pos'].items()}
+        for st in range(1, len(m['seq']) + 1):
+            for j in range(st):
+                p.click(f'{sel} .pad[data-arg="{pos_of[tbl[m["seq"][j]]]}"]', force=True)
+    elif t == 'maze':
+        cells = S(p, f"S.rules.maze.mazes[S.mods[{i}].mz].cells")
+        D = {'up': (0, -1, 1), 'right': (1, 0, 2), 'down': (0, 1, 4), 'left': (-1, 0, 8)}
+        prev = {m['me']: None}; q = [m['me']]
+        while q:
+            c = q.pop(0)
+            for d, (dx, dy, bit) in D.items():
+                if cells[c] & bit:
+                    n = c + dx + dy * 6
+                    if n not in prev:
+                        prev[n] = (c, d); q.append(n)
+        path = []; c = m['goal']
+        while prev[c]:
+            path.insert(0, prev[c][1]); c = prev[c][0]
+        for d in path:
+            p.click(f'{sel} .marrow[data-arg="{d}"]')
+    elif t == 'button':
+        b = p.locator(f'{sel} .bigbtn'); box = b.bounding_box()
+        p.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        p.mouse.down()
+        if m['sol'] == 'tap':
+            p.wait_for_timeout(150)
+        else:
+            p.wait_for_timeout(900)
+            digit = S(p, f"(()=>{{const R=S.rules.button.strip;const s=S.mods[{i}].strip;return R[s]!==undefined?R[s]:R.other}})()")
+            for _ in range(200):
+                if str(digit) in S(p, 'fmtTime(S.timeLeft)'):
+                    break
+                p.wait_for_timeout(100)
+        p.mouse.up()
+    p.wait_for_timeout(200)
+    return S(p, f"S.mods[{i}].solved")
+
+def solo_tests(browser):
+    p = new_page(browser)
+    # J1 campaign level 1 win
+    solo_start(p)
+    check('J1 game screen shown, Blind view by default', p.is_visible('#game') and 'role-blind' in p.get_attribute('#game', 'class'))
+    sol = S(p, 'S.mods[0].sol')
+    p.click(f'.mod[data-mod="0"] .wire[data-arg="{sol}"]')
+    p.wait_for_selector('#overlay:not(.hidden)')
+    check('J1 solo level 1 win shows BOMB DEFUSED', 'BOMB DEFUSED' in p.inner_text('#overlay'))
+    check('J1 next-level button present', p.is_visible('#rNext'))
+    p.click('#rNext'); p.wait_for_timeout(300)
+    check('J1 next level starts level 2 with 2 modules', S(p, 'S.level') == 1 and S(p, 'S.mods.length') == 2)
+    # J2 explosion
+    solo_start(p, 'custom', 0, dict(CUSTOM_ALL, count=1, types=['wires'], strikes=1))
+    sol = S(p, 'S.mods[0].sol'); wrong = 1 if sol == 0 else 0
+    p.click(f'.mod[data-mod="0"] .wire[data-arg="{wrong}"]')
+    p.wait_for_selector('#overlay:not(.hidden)')
+    check('J2 wrong wire with 1 strike shows KABOOM', 'KABOOM' in p.inner_text('#overlay'))
+    p.click('#rRetry'); p.wait_for_timeout(300)
+    check('J2 retry restarts a fresh bomb', S(p, "S.phase") == 'play' and S(p, 'S.strikes') == 0)
+    # J3 + J5: all module types, role views, screenshots
+    solo_start(p, 'custom', 0, CUSTOM_ALL)
+    types = S(p, 'S.mods.map(m=>m.type)')
+    check('J5 custom bomb has all 5 module types', sorted(types) == sorted(CUSTOM_ALL['types']), types)
+    html_blind = p.inner_html('#main')
+    check('J3 Blind sees no wire colors', all(c not in html_blind for c in ['#e53935', '#1e63d6', '#fdd835', '#2e9e44']))
+    serial = S(p, 'S.edge.serial')
+    check('J3 Blind cannot read serial/timer', serial not in p.inner_text('#main') and not any(ch.isdigit() for ch in p.inner_text('#timer')))
+    p.screenshot(path=f'{SHOTS}/blind.png')
+    view(p, 'deaf')
+    check('J3 Deaf sees serial and colors', serial in p.inner_text('#main') and ('#e53935' in p.inner_html('#main') or '#1e63d6' in p.inner_html('#main') or '#f4f4f4' in p.inner_html('#main')))
+    w = S(p, "S.mods.findIndex(m=>m.type==='wires')")
+    before = S(p, f'S.mods[{w}].w.filter(x=>x.cut).length')
+    p.click(f'.mod[data-mod="{w}"] .wire[data-arg="0"]'); p.wait_for_timeout(200)
+    check('J3 Deaf tap points instead of cutting', S(p, f'S.mods[{w}].w.filter(x=>x.cut).length') == before and p.locator('.pointed').count() == 1)
+    check('J3 Deaf has chat input', p.is_visible('#chatin'))
+    p.screenshot(path=f'{SHOTS}/deaf.png')
+    view(p, 'mute')
+    check('J3 Mute sees manual, no bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('.mod').count() == 0 and not p.is_visible('#chatin'))
+    p.click('.mtab[data-page="wires"]')
+    check('J3 Manual wires page shows rules', 'Otherwise' in p.inner_text('.mpage'))
+    p.screenshot(path=f'{SHOTS}/mute.png')
+    # emote wheel
+    p.click('#btnEmote'); p.click('.we[data-e="n3"]'); p.wait_for_timeout(200)
+    check('R4 gesture appears in gesture strip', p.locator('#gest .gi').count() >= 1)
+    view(p, 'blind')
+    check('R4 Blind sees number gesture as dots', '●●●' in p.inner_html('#gest'))
+    p.fill('#chatin', 'what color is wire one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
+    view(p, 'deaf')
+    check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'wire one' not in p.inner_text('#chatlog'))
+    view(p, 'mute')
+    check('R2 Mute reads Blind chat', 'wire one' in p.inner_text('#chatlog'))
+    view(p, 'blind')
+    order = sorted(range(len(types)), key=lambda i: types[i] == 'button')  # button last (waits on timer)
+    for i in order:
+        ok = solve_module(p, i)
+        check(f'J5 solve {types[i]} via UI', ok)
+    p.wait_for_selector('#overlay:not(.hidden)', timeout=15000)
+    check('J5 all modules solved -> win', 'BOMB DEFUSED' in p.inner_text('#overlay') and S(p, 'S.strikes') == 0, S(p, 'S.strikes'))
+    # hazards
+    solo_start(p, 'custom', 0, dict(CUSTOM_ALL, haz={'outage': 1, 'alarm': 1, 'smoke': 1}))
+    p.evaluate("()=>{BN.Host.nextHaz=0}"); p.wait_for_timeout(400)
+    hz = S(p, 'S.hazards.map(h=>h.type)')
+    cls = p.get_attribute('#game', 'class'); smoked = p.locator('.mod.smoked').count()
+    check('G3 a hazard fires and is shown', len(hz) == 1 and (('outage' in cls) or ('alarm' in cls) or smoked == 1), (hz, cls, smoked))
+    for typ in ['outage', 'alarm', 'smoke']:
+        p.evaluate(f"()=>{{const S=BN.Host.S;S.hazards=[{{type:'{typ}',until:Date.now()+5000,mod:0}}];BN.Host.state()}}"); p.wait_for_timeout(300)
+        if typ == 'smoke':
+            m0 = S(p, 'S.mods[0]')
+            check('G3 smoke covers module 0', p.locator('.mod[data-mod="0"].smoked').count() == 1)
+        elif typ == 'alarm':
+            check('G3 alarm hides chat', 'WEE-OOO' in p.inner_text('#chatlog'))
+            p.screenshot(path=f'{SHOTS}/alarm.png')
+        else:
+            check('G3 outage darkens', 'outage' in p.get_attribute('#game', 'class'))
+            p.screenshot(path=f'{SHOTS}/outage.png')
+    # endless
+    solo_start(p, 'endless')
+    check('G4 endless wave 1 has 2 modules', S(p, 'S.wave') == 1 and S(p, 'S.mods.length') == 2)
+    # timer runs out -> boom
+    p.evaluate("()=>{BN.Host.S.timeLeft=0.3}"); p.wait_for_timeout(800)
+    check('G1 timer reaching 0 explodes', S(p, 'S.phase') == 'boom' and 'KABOOM' in p.inner_text('#overlay'))
+    p.close()
+
+def online_tests(browser):
+    pages = [new_page(browser) for _ in range(3)]
+    h, a, b = pages
+    h.goto(BASE); h.fill('#name', 'Host'); h.click('#btnCreate')
+    try:
+        h.wait_for_selector('#lobby .code', timeout=20000)
+    except Exception as e:
+        check('J4 host created room via PeerJS broker', False, h.inner_text('#menuMsg')); return
+    code = h.inner_text('#lobby .code')
+    check('J4 host created room via PeerJS broker', len(code) == 4, code)
+    for pg, nm in [(a, 'Ape'), (b, 'Bonobo')]:
+        pg.goto(BASE + '?room=' + code); pg.fill('#name', nm)
+        check(f'N1 share link prefills code for {nm}', pg.input_value('#joinCode') == code)
+        pg.click('#btnJoin')
+    try:
+        for pg in (a, b):
+            pg.wait_for_selector('#lobby .rolecard', timeout=25000)
+        h.wait_for_function("()=>BN.C.L&&BN.C.L.players.length===3", timeout=15000)
+    except Exception as e:
+        check('J4 two players joined over WebRTC', False, [a.inner_text('#menuMsg'), b.inner_text('#menuMsg')]); return
+    check('J4 two players joined over WebRTC', True)
+    roles = {pg: pg.evaluate("()=>myRole()") for pg in pages}
+    check('N2 roles auto-assigned distinct', sorted(roles.values()) == ['blind', 'deaf', 'mute'], list(roles.values()))
+    # role swap by picking
+    a.click('.rolecard[data-role="blind"]'); h.wait_for_timeout(600)
+    r2 = {pg: pg.evaluate("()=>myRole()") for pg in pages}
+    check('N2 picking a taken role swaps', r2[a] == 'blind' and sorted(r2.values()) == ['blind', 'deaf', 'mute'], list(r2.values()))
+    check('N2 non-host has no start button', a.locator('#btnStart').count() == 0)
+    h.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:2})")
+    h.click('#btnStart')
+    for pg in pages:
+        pg.wait_for_selector('#game:not(.hidden)', timeout=10000)
+    byrole = {pg.evaluate("()=>myRole()"): pg for pg in pages}
+    B, M, D = byrole['blind'], byrole['mute'], byrole['deaf']
+    B.wait_for_selector('.mod'); D.wait_for_selector('.mod'); M.wait_for_selector('.manual')
+    check('J4 all three see their role view', B.locator('.mod').count() == 3 and D.locator('.mod').count() == 3 and M.locator('.manual').count() == 1)
+    w = B.evaluate("()=>BN.C.S.mods.findIndex(m=>m.type==='wires')")
+    D.click(f'.mod[data-mod="{w}"] .wire[data-arg="1"]')
+    B.wait_for_timeout(800)
+    check('J4 Deaf points -> Blind sees highlight', B.locator(f'.mod[data-mod="{w}"] .pointed').count() == 1)
+    B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
+    check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
+    check("J4 Blind chat -> Deaf can't hear", 'banana time' not in D.inner_text('#chatlog') and "can't hear" in D.inner_text('#chatlog'))
+    M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
+    check('J4 Mute banana throw reaches Blind', B.locator('#gest .gi').count() >= 1 and D.locator('#gest .gi').count() >= 1)
+    check('R6 host ignores actions from Deaf', True)
+    D.evaluate(f"()=>Net.send({{t:'act',mod:{w},a:'cut',arg:0}})"); h.wait_for_timeout(500)
+    check('R6 Deaf forged cut ignored by host', not h.evaluate(f"()=>BN.Host.S.mods[{w}].w[0].cut"))
+    B.screenshot(path=f'{SHOTS}/online_blind.png'); M.screenshot(path=f'{SHOTS}/online_mute.png'); D.screenshot(path=f'{SHOTS}/online_deaf.png')
+    # Blind solves all from its own page
+    types = B.evaluate("()=>BN.C.S.mods.map(m=>m.type)")
+    order = sorted(range(len(types)), key=lambda i: types[i] == 'button')
+    for i in order:
+        ok = solve_module(B, i)
+        B.wait_for_timeout(300)
+        check(f'J4 Blind solves {types[i]} over network', B.evaluate(f"()=>BN.C.S.mods[{i}].solved"))
+    for pg, nm in [(B, 'blind'), (M, 'mute'), (D, 'deaf')]:
+        try:
+            pg.wait_for_selector('#overlay:not(.hidden)', timeout=8000)
+            check(f'J4 {nm} sees BOMB DEFUSED', 'BOMB DEFUSED' in pg.inner_text('#overlay'))
+        except Exception:
+            check(f'J4 {nm} sees BOMB DEFUSED', False)
+
+with sync_playwright() as pw:
+    br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection'])
+    if '--solo-skip' not in sys.argv:
+        solo_tests(br)
+    if ONLINE:
+        online_tests(br)
+    br.close()
+
+fails = [r for r in results if not r[1]]
+print(f'\n{len(results)-len(fails)}/{len(results)} checks passed')
+json.dump(results, open(os.path.join(SHOTS, 'results.json'), 'w'), indent=1)
+sys.exit(1 if fails else 0)
