@@ -107,7 +107,13 @@ def run(br):
     check('J12 R4a Blind\'s own gesture via the wheel is not shown to Blind', all(v['anim'] is None for v in A(p)['rigs'].values()))
     # ---------- J13 Mute van cam ----------
     view(p, 'mute')
-    p.wait_for_timeout(500)
+    p.wait_for_timeout(700)
+    m = A(p)
+    on = p.evaluate("()=>['blind','deaf'].map(k=>{const g=Bomb3D.monkeys[k];const q=g.position.clone();q.y+=0.2;q.project(Bomb3D.camera);return g.visible&&Math.abs(q.x)<1&&Math.abs(q.y)<1;})")
+    check('J13 Mute default = first-person seat (like the real game): own monkey hidden, a present instead of the bomb, both others on screen',
+          m['camMode'] == 'seat' and not m['rigs']['mute']['visible'] and m['cloth'] and not m['bombVisible'] and all(on) and p.locator('.manual').count() == 1, (m['camMode'], on))
+    p.screenshot(path=f'{SHOTS}/a_mute_seat.png')
+    p.click('#b3cam'); p.wait_for_timeout(600)
     m = A(p)
     check('J13 Mute: van cam above the manual, bomb hidden under a cloth, own monkey visible', p.locator('#mute3d canvas').count() == 1 and p.locator('.manual').count() == 1
           and not m['bombVisible'] and m['cloth'] and m['rigs']['mute']['visible'], m)
@@ -117,6 +123,7 @@ def run(br):
     p.screenshot(path=f'{SHOTS}/a_mute_thumbsup.png')
     p.click('.mtab[data-page="direction"]'); p.wait_for_timeout(400)
     check('J13 switching manual pages keeps the van cam', p.locator('#mute3d canvas').count() == 1)
+    p.evaluate("()=>Avatars3D.setCam('seat')")
     # ---------- J14 player controls ----------
     view(p, 'deaf')
     box = p.locator('.avui .lookpad').bounding_box()

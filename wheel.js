@@ -24,6 +24,12 @@ const CSS = `
 .bw-num{font:900 calc(var(--s)*.42)/1 system-ui,sans-serif;color:#7a2a1a;-webkit-text-stroke:2px #fff}
 .bw-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--s)*.9);height:calc(var(--s)*.9);border-radius:50%;
  background:#2b55c4;color:#fff;border:4px solid #fff;font:800 13px/1.1 system-ui,sans-serif;display:grid;place-items:center;text-align:center;cursor:pointer}
+.bw-mid{background:#f4f1e8 !important;border:0 !important;display:flex !important;overflow:hidden;box-shadow:0 4px 0 #0006;transform:translate(-50%,-50%) rotate(-7deg) !important;padding:0}
+.bw-half{flex:1;height:100%;display:grid;place-items:center;font-size:calc(var(--s)*.3);filter:grayscale(.7);opacity:.5}
+.bw-half.on{filter:none;opacity:1;background:#fff}
+.bw-half.l{grid-template-columns:1fr 1fr;align-content:center;gap:2px;padding:0 5% 0 12%;border-right:3px dashed #b9b4a6}
+.bw-half.l i{font:900 calc(var(--s)*.13)/1.5 system-ui,sans-serif;color:#fff;border-radius:4px;font-style:normal;text-align:center}
+.bw-half.l i:nth-child(1){background:#e23b3b}.bw-half.l i:nth-child(2){background:#f2a516}.bw-half.l i:nth-child(3){background:#2bb24c}.bw-half.l i:nth-child(4){background:#3a6ee8}
 .bw-more{position:absolute;right:4%;bottom:5%;border:3px solid #fff;border-radius:14px;background:#f2a516;color:#1b2a6b;font:900 16px system-ui;padding:10px 14px;cursor:pointer}
 .bw-hint{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);color:#fff;font:600 14px system-ui,sans-serif;text-shadow:0 1px 3px #000;white-space:nowrap}
 `;
@@ -68,7 +74,7 @@ export class Wheel {
       h += `<div class="bw-st" data-i="${i}" data-id="${it.id}" style="left:${x}px;top:${y}px">${it.html}</div>`;
     }
     this.ring.innerHTML = h;
-    this.mid.innerHTML = this.mode === 'number' ? '👋<br>gestures' : '123<br>numbers';
+    this.mid.innerHTML = `<span class="bw-half l${this.mode === 'number' ? ' on' : ''}"><i>1</i><i>2</i><i>3</i><i>4</i></span><span class="bw-half r${this.mode === 'gesture' ? ' on' : ''}">🖐</span>`;   // two-halves paper disc like the real emote wheel: numbers | gestures (tap = switch)
     this.hint.textContent = (this.mode === 'number' ? 'Number wheel 1–10 (10 = 0)' : 'Gesture wheel') + ' · aim + release / tap · Tab switches · Esc closes';
     this.paint();
   }

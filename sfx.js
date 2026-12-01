@@ -12,7 +12,7 @@ const SFX={ctx:null,_on:true,vol:{master:1,sfx:0.8,music:0.5},_nb:null,_tk:0,_am
   setVol(k,v){if(k in this.vol){this.vol[k]=Math.max(0,Math.min(1,+v||0));this.applyVol();}},
   applyVol(){if(this._amb&&this.ctx)this._amb.g.gain.setTargetAtTime(this.k('amb'),this.ctx.currentTime,0.1);if(!this._on&&this.music.on)this.music.stop(true);},
   // loudness factor of a voice kind; the old fixed levels equal the defaults (master 1, effects 0.8)
-  k(kind){if(!this._on)return 0;const v=this.vol;return kind==='music'?v.master*v.music*1.6:kind==='amb'?v.master*v.sfx*0.05:v.master*v.sfx/0.8;},
+  k(kind){if(!this._on)return 0;const v=this.vol;return kind==='music'?v.master*v.music*1.6*(this.duck||1):kind==='amb'?v.master*v.sfx*0.05:v.master*v.sfx/0.8;},
   nbuf(){const c=this.ctx;if(!this._nb){const n=c.sampleRate*2,b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=Math.random()*2-1;this._nb=b;}return this._nb;},
   /* one oscillator voice: tone(freq, dur, type, vol, slideHz, delay, kind, {lp, att, to}) */
   tone(f,d,type,vol,slide,delay,kind,opt){const c=this.ctx,k=this.k(kind);if(!c||!k)return;opt=opt||{};const t0=c.currentTime+(delay||0);
@@ -59,8 +59,9 @@ const SFX={ctx:null,_on:true,vol:{master:1,sfx:0.8,music:0.5},_nb:null,_tk:0,_am
     s.connect(f);f.connect(g);g.connect(c.destination);s.start();lfo.start();g.gain.setTargetAtTime(this.k('amb'),c.currentTime,0.6);this._amb={s,g,l:lfo};this.count++;},
   /* ---------- music: generative 8-bar loop, scheduled a little ahead of the audio clock (SND4) ---------- */
   music:{on:false,timer:null,step:0,next:0,bpm:104,tense:false,steps:0,
-    BASS_A:[55,0,0,55,0,0,65.4,0,73.4,0,0,82.4,0,49,0,0],BASS_B:[55,0,0,55,0,55,0,0,98,0,82.4,0,73.4,0,65.4,0],
-    PENT:[220,261.6,293.7,329.6,392,440,523.3],
+    // C major pentatonic: a 40 s sample of real gameplay audio sits on C (steady partials at 131 / 262 / 392 / 523 Hz; measured 2 Dec 2026). Melody, pattern and sounds are ours.
+    BASS_A:[65.4,0,0,65.4,0,0,82.4,0,87.3,0,0,98,0,55,0,0],BASS_B:[65.4,0,0,65.4,0,65.4,0,0,110,0,98,0,87.3,0,82.4,0],
+    PENT:[261.6,293.7,329.6,392,440,523.3,659.3],
     M1:[5,-1,-1,3,-1,4,-1,-1,5,-1,6,-1,4,-1,-1,-1,3,-1,-1,1,-1,2,-1,-1,3,-1,4,-1,0,-1,-1,-1],
     M2:[0,-1,2,-1,3,-1,-1,5,-1,-1,4,-1,3,-1,-1,-1,6,-1,5,-1,4,-1,-1,3,-1,-1,2,-1,0,-1,-1,-1],
     start(){const S=SFX;if(this.on||!S.ctx||!S._on)return;this.on=true;this.step=0;this.next=S.ctx.currentTime+0.15;this.tense=false;clearInterval(this.timer);this.timer=setInterval(()=>this.sched(),60);},

@@ -39,3 +39,10 @@ controller support, the official **Role Swap** modifier (Custom), and module rul
 (Steam guide 3798518769 + Steam news). Sound: 100 % WebAudio synthesis written for this project, so there are no third-party audio credits.
 Tests: `python3 tests/e2e_new.py <url>` (seat, look, physics, sound, saves, controller, reconnect, role swap).
 Online: STUN only by default; bring your own TURN with `?turn=turn:host:3478&turnuser=U&turnpass=P` (stored locally). No host migration.
+
+**v5/v6 (2 Dec):** a second and third research pass (screenshots of every real manual page from Steam guide 3798518769, the official Steam
+news feed, and gameplay footage showing all three players' screens) drove these: Mute is first person too (a wrapped present stands where
+the bomb is; 🎥 = van cam), your own gloved hands show while you gesture, REPORT end card with a grade, white-glove cursor for Blind,
+6×5 maze, two-halves wheel centre, purple lobby, per-player voice volume, 👁 to hide the lobby code, music in C (ducked for Blind).
+Not replicated: each player sitting at a different side of the table, a 3D manual book you pick up, recorded audio, more environments and
+costumes, 15 languages, colour-blind mode, matchmaking.

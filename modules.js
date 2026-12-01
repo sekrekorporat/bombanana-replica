@@ -26,16 +26,16 @@ function permOf(r,arr){return r.shuffle(arr);}
 
 /* ---------- maze cells (perfect maze + a few loops), bit 1=up 2=right 4=down 8=left open ---------- */
 function mazeCells(r){
-  const N=6,cells=new Array(N*N).fill(0),seen=new Array(N*N).fill(false);
+  const N=6,H=5,cells=new Array(N*H).fill(0),seen=new Array(N*H).fill(false);   // 6 columns x 5 rows, like the real module
   const D=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]];
-  const st=[r.int(0,N*N-1)];seen[st[0]]=true;
+  const st=[r.int(0,N*H-1)];seen[st[0]]=true;
   while(st.length){
     const c=st[st.length-1],x=c%N,y=(c/N)|0;
-    const o=D.filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>=0&&ny>=0&&nx<N&&ny<N&&!seen[ny*N+nx];});
+    const o=D.filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>=0&&ny>=0&&nx<N&&ny<H&&!seen[ny*N+nx];});
     if(!o.length){st.pop();continue;}
     const [dx,dy,b,ob]=r.pick(o);const n=(y+dy)*N+x+dx;cells[c]|=b;cells[n]|=ob;seen[n]=true;st.push(n);
   }
-  for(let k=0;k<3;k++){const x=r.int(0,4),y=r.int(0,5),c=y*N+x;cells[c]|=2;cells[c+1]|=8;}
+  for(let k=0;k<3;k++){const x=r.int(0,4),y=r.int(0,H-1),c=y*N+x;cells[c]|=2;cells[c+1]|=8;}
   return cells;
 }
 function morseDur(p){let u=0;for(let i=0;i<p.length;i++)u+=(p[i]==='-'?3:1)+(i<p.length-1?1:0);return u;}
@@ -237,13 +237,13 @@ morse:{name:'Morse',diff:'hard',
 },
 maze:{name:'Maze',diff:'hard',
   rules(r){return {mazes:[0,1,2,3,4,5].map(()=>mazeCells(r))};},
-  gen(r){const mz=r.int(0,5);let me,goal;do{me=r.int(0,35);goal=r.int(0,35);}while(Math.abs(me%6-goal%6)+Math.abs(((me/6)|0)-((goal/6)|0))<5);return {mz,me,goal,start:me};},
+  gen(r){const mz=r.int(0,5);let me,goal;do{me=r.int(0,29);goal=r.int(0,29);}while(Math.abs(me%6-goal%6)+Math.abs(((me/6)|0)-((goal/6)|0))<5);return {mz,me,goal,start:me};},
   act(m,a,arg,S){if(a!=='move'||!MAZE_DIRS[arg])return null;const [dx,dy,bit]=MAZE_DIRS[arg];const cells=S.rules.maze.mazes[m.mz];
     if(!(cells[m.me]&bit)){m.bump=Date.now();m.me=m.start;return 'strike';}m.me=m.me+dx+dy*6;   // real game: hitting a wall sends the dot back to the start
    return m.me===m.goal?'solve':'ok';},
   answer(m){return 'maze '+(m.mz+1);},
   draw(P,m){P.braille(56,60,m.mz+1,0.9);P.rect(26,26,60,70,{fill:null});
-    for(let c=0;c<36;c++){const x=110+(c%6)*46,y=60+((c/6)|0)*46;
+    for(let c=0;c<30;c++){const x=110+(c%6)*46,y=72+((c/6)|0)*50;
       if(c===m.me)P.circle(x,y,13,{fill:'red',blindOnly:true});
       if(c===m.goal&&!m.solved)P.light(x,y,13,'green',true,false,true);
       P.circle(x,y,5,{fill:'#777'});}
@@ -375,11 +375,11 @@ const CHAOS_TYPES=Object.keys(MODS).filter(k=>MODS[k].chaos);
 
 /* ---------- manual helpers that need a DOM/canvas (browser only) ---------- */
 function mazeSVG(cells){
-  const s=20,W=6*s+4;let p='';
-  for(let c=0;c<36;c++){const x=(c%6)*s+2,y=((c/6)|0)*s+2,v=cells[c];
+  const s=20,W=6*s+4,HH=5*s+4;let p='';
+  for(let c=0;c<30;c++){const x=(c%6)*s+2,y=((c/6)|0)*s+2,v=cells[c];
     if(!(v&1))p+=`M${x} ${y}h${s}`;if(!(v&8))p+=`M${x} ${y}v${s}`;if(!(v&2))p+=`M${x+s} ${y}v${s}`;if(!(v&4))p+=`M${x} ${y+s}h${s}`;}
-  let dd='';for(let c=0;c<36;c++)dd+=`<circle cx="${(c%6)*s+2+s/2}" cy="${((c/6)|0)*s+2+s/2}" r="2" fill="#888"/>`;
-  return `<svg viewBox="0 0 ${W} ${W}" width="${W*1.2}" height="${W*1.2}"><rect width="${W}" height="${W}" fill="#fffdf4"/>${dd}<path d="${p}" stroke="#222" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+  let dd='';for(let c=0;c<30;c++)dd+=`<circle cx="${(c%6)*s+2+s/2}" cy="${((c/6)|0)*s+2+s/2}" r="2" fill="#888"/>`;
+  return `<svg viewBox="0 0 ${W} ${HH}" width="${W*1.2}" height="${HH*1.2}"><rect width="${W}" height="${HH}" fill="#fffdf4"/>${dd}<path d="${p}" stroke="#222" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 }
 const _symCache={};
 function symbolImg(s){

@@ -215,5 +215,24 @@ Rule changes so our modules follow those pages (tables stay random per bomb, lik
 - G7 Role Swap (official modifier since 24 Nov 2026): Custom → "🔀 Role Swap": once, at a random moment (20–65 % of the timer), every player's
   role changes at the same time (roles rotate among the players; solo: the view moves to the next role); voice links are recomputed,
   everyone gets a "ROLE SWAP" toast + jingle. `Host.swapRoles()`.
-- Known differences kept: maze is 6×6 (real: 6×5), Switch conditions are our own variants of the real 3-table page, one van (the real game
+- Known differences kept: Switch conditions are our own variants of the real 3-table page, one van (the real game
   also has a plane and a Halloween van, costumes, matchmaking, colour-blind mode, 15 languages).
+
+## Research pass 3 (1 Dec 2026, 23:50): gameplay footage (YouTube with the owner's cookies; "All levels (1-30)" shows all three screens)
+Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
+- CAM2a Mute is first-person by default too: from its seat it sees the van, both other monkeys and the present that stands where the bomb is;
+  its own monkey is hidden (🎥 = the old "van cam" that shows your own monkey and gestures). On a desktop the seat view is taller (44vh).
+- A11a End screen = orange dotted card with a paper REPORT: LEVEL, TIME (elapsed), MISTAKE and a stamped grade. Grade rule (ours): F = exploded,
+  S = no mistake with at least half the time left, A = no mistake, B = one, C = more. Button "Return to lobby".
+- B9a Blind's mouse cursor on the 3D view is a white glove (the real Blind cursor is a solid white glove hand).
+- Seen but NOT replicated: each player sits at a different side of the table (Deaf sees the case from the side, Mute from behind);
+  the emote wheel starts as a two-halves disc (numbers / gestures); Mute sees its own gloved hand in first person; the book is a 3D object;
+  later levels use a brown sticker suitcase in a second environment; the lobby hides roles behind "?" silhouettes.
+- C7a First person: while YOU gesture, your own white-gloved hands come into view at the bottom of the screen (head/body hidden), for Mute and
+  Deaf; they drop out of view when the gesture ends. Blind never sees gestures (R4a), so also not its own.
+- M10a Maze grid is 6 columns × 5 rows (was 6×6).
+- Polish (v6): A9 per-player voice volume slider in the lobby (`Voice.pvol[id]`, multiplied with the global voice volume). X4a 👁 next to the
+  lobby code hides/shows it. C7b the wheel's centre is a two-halves paper disc (numbers | gestures; tap = switch). L1a lobby sunburst is
+  purple like the real lobby. SND4a music follows C major pentatonic (a sample of real gameplay audio sits on C: partials at 131/262/392/523 Hz;
+  melody and timbres are ours) and is ducked to 45 % for Blind so module sounds stay clear. V7a the lamp hangs on a short cord so it never
+  covers the LCD from the seat.

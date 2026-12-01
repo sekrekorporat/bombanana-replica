@@ -74,6 +74,7 @@ t('M9 morse: patterns distinct, wrong ENTER = strike; loop visits all 4 boxes',(
   const seen=new Set();for(let tt=0;tt<120000;tt+=50)seen.add(Mo.morseAt(m,S,tt).pos);assert.deepStrictEqual([...seen].sort(),[0,1,2,3]);
 });
 t('M10 maze: goal reachable, wall = strike and the dot goes back to the start (real game)',()=>{
+  {const S0=mkState({mods:['maze']},3);assert(S0.rules.maze.mazes.every(c=>c.length===30));assert(S0.mods[0].me<30&&S0.mods[0].goal<30);}   // 6x5 grid
   for(let s=1;s<300;s++){const S=mkState({mods:['maze']},s);const m=S.mods[0];assert(solve(m,S).length>=5,'seed '+s);}
   const S=mkState({mods:['maze']},13);const m=S.mods[0];const cells=S.rules.maze.mazes[m.mz];
   const D={up:1,right:2,down:4,left:8};const blocked=Object.keys(D).find(d=>!(cells[m.me]&D[d]));const before=m.me;
