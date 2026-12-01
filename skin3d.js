@@ -53,7 +53,8 @@ export const Skin = {
     /* hide the procedural fur (not gloves, not role props) */
     const furCols = new Set([0x8a4a1f, 0x6b3513, 0xf0b77a, 0xf6cf9a, 0x15110f, 0xffffff]);
     const hidden = [];
-    const hideFur = root => root.traverse(o => { if (o.isMesh && o.material && o.material.color && furCols.has(o.material.color.getHex()) && !o.userData.keep) { o.visible = false; hidden.push(o); } });
+    const near = h => { for (const c of furCols) { let ok = true; for (const sh of [16, 8, 0]) if (Math.abs(((h >> sh) & 255) - ((c >> sh) & 255)) > 6) ok = false; if (ok) return true; } return false; };   /* colour management rounds the hex a little */
+    const hideFur = root => root.traverse(o => { if (o.isMesh && o.material && o.material.color && near(o.material.color.getHex()) && !o.userData.keep) { o.visible = false; hidden.push(o); } });
     hideFur(rig.body); for (const c of rig.head.children) if (c.isMesh) hideFur(c);
     for (const s of [-1, 1]) { const a = rig.arms[s]; hideFur(a.up); for (const c of a.el.children) if (c.isMesh) hideFur(c); }
     const headRest = bones.b_Head ? bones.b_Head.quaternion.clone() : null;
