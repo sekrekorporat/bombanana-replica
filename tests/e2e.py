@@ -6,6 +6,17 @@ back by the game; 2D: canvas position). The team's answers come from tests/solve
 import os, sys, time, json
 from playwright.sync_api import sync_playwright
 
+import re
+
+GEST_WHEEL = ('yes', 'no', 'you', 'wait', 'again', 'what', 'rude')
+def gest(p, e, target=None, tap=False):
+    """SPEC C7: gestures go through the radial wheel (numbers via its centre button, extras via '🍌 more')."""
+    act = p.tap if tap else p.click
+    act('#btnEmote'); p.wait_for_selector('.bw-root.on')
+    if e in GEST_WHEEL: act(f'.bw-st[data-id="{e}"]')
+    elif re.fullmatch(r'n\d+', e): act('.bw-mid'); act(f'.bw-st[data-id="{e}"]')
+    else: act('.bw-more'); act(f'.we[data-e="{e}"]' + (f'[data-target="{target}"]' if target else ''))
+
 BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8777/')
 ONLINE = '--online' in sys.argv
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -134,12 +145,12 @@ def solo_tests(browser):
     p.click('.mtab[data-page="cable"]')
     check('J3 Manual Cable page shows the lookup table', 'cables' in p.inner_text('.mpage') and p.locator('.mpage table').count() == 1)
     # gestures (R4/J8)
-    p.click('#btnEmote'); p.click('.we[data-e="n3"]'); p.wait_for_timeout(200)
+    gest(p, 'n3'); p.wait_for_timeout(200)
     check('R4 gesture appears in gesture strip', p.locator('#gest .gi').count() >= 1)
     check('R4 real wheel: numbers 1-10, no colour cards', p.evaluate("()=>EMOTES.flatMap(g=>g.items.map(i=>i[0]))").count('n10') == 1 and not any(k.startswith('c_') for k in p.evaluate("()=>EMOTES.flatMap(g=>g.items.map(i=>i[0]))")))
     view(p, 'blind')
     check('J8 R4a solo view-as-Blind: gesture strip hidden and empty', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0)
-    p.click('#btnEmote'); p.click('.we[data-e="wave"]'); p.wait_for_timeout(200)
+    gest(p, 'wave'); p.wait_for_timeout(200)
     check('J8 R4 Blind can still send a gesture (stays invisible to Blind)', p.locator('#gest .gi').count() == 0)
     view(p, 'mute')
     check('J8 switching back to Mute shows the gestures again', p.locator('#gest .gi').count() >= 2 and p.is_visible('#gest'))
@@ -266,7 +277,12 @@ def online_tests(browser):
     r2 = {pg: pg.evaluate("()=>myRole()") for pg in pages}
     check('N2 picking a taken role swaps', r2[a] == 'blind' and sorted(r2.values()) == ['blind', 'deaf', 'mute'], list(r2.values()))
     check('N2 non-host has no start button', a.locator('#btnStart').count() == 0)
-    h.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:4})")
+    h.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:4})"); h.wait_for_timeout(600)
+    check('L2 START hidden until ready', h.locator('#btnStart').count() == 0 and h.locator('#btnReady').count() == 1)
+    for pg in pages:
+        pg.click('#btnReady'); pg.wait_for_timeout(400)
+    h.wait_for_selector('#btnStart:not([disabled])', timeout=8000)
+    check('L1 comic lobby: 3 cards, all READY, code shown', h.locator('.cl-card').count() == 3 and h.locator('.cl-rdy.on').count() == 3 and h.inner_text('.cl-code').strip().endswith(h.evaluate("()=>BN.C.L.code")))
     h.click('#btnStart')
     for pg in pages:
         ready(pg)
@@ -285,13 +301,13 @@ def online_tests(browser):
     B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't hear", 'banana time' not in D.inner_text('#chatlog') and "can't hear" in D.inner_text('#chatlog'))
-    M.click('#btnEmote'); M.click('.we[data-e="n4"]'); D.wait_for_timeout(800)
+    gest(M, 'n4'); D.wait_for_timeout(800)
     check('J6 Mute gesture -> Deaf sees it', D.locator('#gest .gi').count() >= 1 and '>4<' in D.inner_html('#gest'))
     check('J6 Blind page has no gesture strip/content', not B.is_visible('#gest') and B.locator('#gest .gi').count() == 0)
     check('J6 host never forwarded the emote to Blind', B.evaluate("()=>BN.C.gest.length") == 0 and B.evaluate("()=>BN.C.fxLog.filter(k=>k==='emote').length") == 0)
-    B.click('#btnEmote'); B.click('.we[data-e="yes"]'); M.wait_for_timeout(800)
+    gest(B, 'yes'); M.wait_for_timeout(800)
     check('J6 Blind can send a gesture -> Mute sees it', M.evaluate("()=>BN.C.gest.some(g=>g.from==='blind'&&g.e==='yes')"))
-    M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
+    gest(M, 'banana', 'blind'); B.wait_for_timeout(800)
     check('J6 R4b banana at Blind is felt only (no sender, no strip)', B.evaluate("()=>BN.C.fxLog.includes('felt')") and B.locator('#gest .gi').count() == 0 and 'something' in B.inner_text('#toasts').lower(), B.inner_text('#toasts'))
     check('J6/V3 Deaf sees the banana throw (3D banana flying)', D.evaluate("()=>BN.C.gest.some(g=>g.e==='banana')"))
     voice_tests(h, B, M, D)

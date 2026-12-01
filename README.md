@@ -23,3 +23,7 @@ Host creates a room → share the 4-letter code/link → 2 friends join → pick
 Dev: static files, no build (Three.js r170 vendored in `vendor/`). `node tests/core.test.js` (unit, incl. a manual-only solver
 for every module), `python3 tests/e2e.py http://127.0.0.1:8777/ --online` and `python3 tests/touch.py http://127.0.0.1:8777/`
 (Playwright + SwiftShader WebGL, real clicks on the 3D bomb). Spec: SPEC.md.
+
+**Research pass (1 Dec):** the look and flow were matched against the real game's trailer, Steam screenshots and let's-play frames:
+van interior, open-briefcase bomb with a green LCD + XXX strikes, comic lobby with READY and a level dial, radial gesture/number
+wheel (E), ring-binder manual with module sketches, cartoon KABOOM, key hints, settings. All drawn from scratch (no game assets).

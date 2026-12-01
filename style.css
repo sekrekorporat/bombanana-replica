@@ -214,3 +214,28 @@ details{text-align:left;margin:8px 0}
 .symimg{width:26px;height:26px;vertical-align:middle;background:#fff;border-radius:4px}
 .morse{font-size:18px;letter-spacing:2px}
 .mazes{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ===== research parts (SPEC L3, C8, V13): comic title, ring-binder manual, comic lobby, key hints. Original CSS. ===== */
+#menu{background:radial-gradient(circle at 50% 30%,#fff3b0 0 7%,#ffd34d 7% 12%,transparent 12.5%),repeating-conic-gradient(from 0deg at 50% 30%,#7fb2ff 0 6deg,#5a8ef0 6deg 12deg);min-height:100vh;box-sizing:border-box}
+#menu .logo{font:900 clamp(40px,11vw,96px)/1 "Arial Black",Impact,system-ui;color:#e4382b;-webkit-text-stroke:2px #7a1010;text-shadow:0 5px 0 #f2a516,0 9px 0 #1b2a6b;transform:rotate(-4deg) skew(-6deg);margin:10px 0 0}
+#menu .sub{color:#fff;font-weight:800;text-shadow:0 2px 0 #1b2a6b}
+#menu button{border:4px solid #1b2a6b;border-radius:16px;box-shadow:0 5px 0 #1b2a6b;font-weight:900}
+#menu #btnCreate{background:#e4382b;color:#fff}#menu #btnJoin{background:#38c24f;color:#fff}#menu #btnSolo{background:#3a6ee8;color:#fff}#menu #btnHelp{background:#f2a516;color:#1b2a6b}
+#menu .foot{color:#fff;text-shadow:0 1px 2px #1b2a6b}
+.manual{background:#cfe9f2;border:5px solid #9cc9da;border-radius:22px;font-family:"Comic Sans MS","Chalkboard SE","Trebuchet MS",system-ui,sans-serif;padding:8px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.mtabs{background:transparent;gap:8px;padding:8px 6px}
+.mtabs button{border:0!important;border-radius:14px!important;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 2px 0 rgba(0,0,0,.25);color:#fff!important;font-weight:900;text-shadow:0 1px 1px rgba(0,0,0,.4)}
+.mtabs button:nth-child(6n+1){background:#38c24f!important}.mtabs button:nth-child(6n+2){background:#f2a516!important}.mtabs button:nth-child(6n+3){background:#2b55c4!important}
+.mtabs button:nth-child(6n+4){background:#e23b3b!important}.mtabs button:nth-child(6n+5){background:#9a5ae0!important}.mtabs button:nth-child(6n){background:#d4a20f!important}
+.mtabs button.on{outline:3px solid #fff;transform:scale(1.08)}
+.mpage{background:#fdfdfb;border-radius:14px;padding:10px 14px 18px;background-image:radial-gradient(rgba(0,0,0,.025) 1px,transparent 1px);background-size:6px 6px}
+.mpage table td,.mpage table th{border:2px solid #222!important}
+.msk{text-align:center;margin:4px auto 8px;max-width:340px}.msk svg{width:100%;height:auto;display:block}.mskt{display:block;font:900 20px/1.2 "Comic Sans MS","Trebuchet MS",sans-serif;text-transform:uppercase;letter-spacing:1px}
+#lobby.comic{padding:0;max-width:none}
+#lobby.comic #comic{margin:0 -8px}
+#modsbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:85;background:#fffbe8;border:5px solid #1b2a6b;border-radius:20px;padding:12px;max-height:80vh;overflow:auto;width:min(640px,94vw);color:#1b2a6b}
+.keyhints{position:absolute;left:10px;bottom:120px;display:grid;gap:4px;z-index:4;font:800 11px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;opacity:.9}
+.keyhints div{display:flex;align-items:center;gap:6px}.keyhints kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:#f7d038;color:#1b2a6b;border:2px solid #1b2a6b;font:900 11px system-ui}
+.keyhints kbd.m{background:#9ad7e6}
+#game.role-mute .keyhints div:nth-child(-n+2){display:none}
+@media (pointer:coarse){.keyhints{display:none}}

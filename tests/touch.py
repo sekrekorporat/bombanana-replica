@@ -2,6 +2,17 @@
 ✋ Feel mode = touch without pressing, tap = act; gesture wheel by touch; 2D fallback by touch."""
 import os, sys
 from playwright.sync_api import sync_playwright
+import re
+
+GEST_WHEEL = ('yes', 'no', 'you', 'wait', 'again', 'what', 'rude')
+def gest(p, e, target=None, tap=False):
+    """SPEC C7: gestures go through the radial wheel (numbers via its centre button, extras via '🍌 more')."""
+    act = p.tap if tap else p.click
+    act('#btnEmote'); p.wait_for_selector('.bw-root.on')
+    if e in GEST_WHEEL: act(f'.bw-st[data-id="{e}"]')
+    elif re.fullmatch(r'n\d+', e): act('.bw-mid'); act(f'.bw-st[data-id="{e}"]')
+    else: act('.bw-more'); act(f'.we[data-e="{e}"]' + (f'[data-target="{target}"]' if target else ''))
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8777/'
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(HERE, '..', 'shots')
@@ -48,7 +59,7 @@ with sync_playwright() as pw:
     # 5) gestures by touch + R4a
     p.tap('#rLobby'); p.wait_for_selector('#btnStart'); p.tap('#btnStart')
     p.wait_for_function("()=>BN.C.S&&BN.C.S.phase==='play'"); p.tap('#solobar button[data-role="mute"]'); p.wait_for_timeout(200)
-    p.tap('#btnEmote'); p.tap('.we[data-e="slap"][data-target="deaf"]'); p.wait_for_timeout(300)
+    gest(p, 'slap', 'deaf', tap=True); p.wait_for_timeout(300)
     check('gesture wheel works by touch', p.locator('#gest .gi').count() == 1)
     p.tap('#solobar button[data-role="blind"]'); p.wait_for_timeout(200)
     check('R4a phone view-as-Blind hides the gesture', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0)

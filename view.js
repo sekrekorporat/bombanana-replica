@@ -36,7 +36,7 @@ function manualPages(S){return ['intro'].concat(ALL_TYPES.filter(t=>S.mods.some(
 function manualHTML(S,page){
   const pages=manualPages(S);if(!pages.includes(page))page='intro';
   const tabs=pages.map(p=>`<button class="mtab ${p===page?'on':''}" data-page="${p}">${p==='intro'?'📖 Intro':MODS[p].name}</button>`).join('');
-  return `<div class="manual"><div class="mtabs">${tabs}</div><div class="mpage">${page==='intro'?manualIntro(S):MODS[page].manual(S)}</div></div>`;
+  return `<div class="manual"><div class="mtabs">${tabs}</div><div class="mpage">${page!=='intro'&&window.Parts&&Parts.SKETCHES[page]?'<div class="msk"><b class="mskt">'+MODS[page].name+' module</b>'+Parts.SKETCHES[page]+'</div>':''}${page==='intro'?manualIntro(S):MODS[page].manual(S)}</div></div>`;
 }
 
 /* ---------------- emotes ---------------- */

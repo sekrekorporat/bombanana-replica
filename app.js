@@ -12,7 +12,8 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     Net.onHost=(id,m)=>this.handle(id,m);
     clearInterval(this.loop);this.loop=setInterval(()=>this.tick(),100);
   },
-  pub(){return Object.assign({},this.L,{players:Object.entries(this.players).map(([id,p])=>({id,name:p.name,role:p.role,host:id===Net.myId}))});},
+  pub(){return Object.assign({},this.L,{players:Object.entries(this.players).map(([id,p])=>({id,name:p.name,role:p.role,ready:!!p.ready,host:id===Net.myId}))});},
+  unready(){for(const k in this.players)this.players[k].ready=false;},
   lobby(){Net.broadcast({t:'lobby',L:this.pub()});},
   state(){Net.broadcast({t:'state',S:this.S,now:Date.now()});},
   fx(o){o.t='fx';o.now=Date.now();Net.broadcast(o);},
@@ -34,10 +35,11 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
         if(!p||!ROLE_KEYS.includes(m.role))return;
         if(!this.solo){const other=Object.entries(this.players).find(([k,x])=>k!==id&&x.role===m.role);
           if(other){if(this.S&&this.S.phase==='play')return;other[1].role=p.role;}}
-        p.role=m.role;this.lobby();if(this.S&&!this.solo)this.revoice();return;}
-      case 'randomRoles':{if(!isHost)return;const ids=Object.keys(this.players);const rs=RNG(Date.now()).shuffle(ROLE_KEYS);ids.forEach((k,i)=>this.players[k].role=rs[i]);this.lobby();if(this.S)this.revoice();return;}
-      case 'setMode':{if(!isHost)return;['mode','level','custom'].forEach(k=>{if(m[k]!==undefined)this.L[k]=m[k];});this.lobby();return;}
-      case 'start':{if(!isHost)return;this.start(m.wave||1);return;}
+        p.role=m.role;if(!this.S||this.S.phase!=='play')this.unready();this.lobby();if(this.S&&!this.solo)this.revoice();return;}
+      case 'ready':{if(!p)return;p.ready=!!m.v;this.lobby();return;}   // SPEC L2
+      case 'randomRoles':{if(!isHost)return;const ids=Object.keys(this.players);const rs=RNG(Date.now()).shuffle(ROLE_KEYS);ids.forEach((k,i)=>this.players[k].role=rs[i]);this.unready();this.lobby();if(this.S)this.revoice();return;}
+      case 'setMode':{if(!isHost)return;['mode','level','custom'].forEach(k=>{if(m[k]!==undefined)this.L[k]=m[k];});this.unready();this.lobby();return;}
+      case 'start':{if(!isHost)return;if(!this.solo){const ps=Object.values(this.players);if(ps.length<3||new Set(ps.map(x=>x.role).filter(Boolean)).size<3||ps.some(x=>!x.ready))return;}this.start(m.wave||1);return;}   // SPEC L2: all ready
       case 'toLobby':{if(!isHost)return;clearTimeout(this.waveTimer);this.S=null;Net.broadcast({t:'state',S:null,now:Date.now()});this.lobby();return;}
       case 'next':{if(!isHost)return;if(this.L.mode==='campaign'&&this.L.level<CAMPAIGN.length-1)this.L.level++;this.start(1);return;}
       case 'act':{
@@ -204,7 +206,24 @@ function renderLobby(){
   const r=$('#btnRand');if(r)r.onclick=()=>Net.send({t:'randomRoles'});
   const s=$('#btnStart');if(s)s.onclick=()=>{SFX.init();Net.send({t:'start'});};
   $('#btnLeave').onclick=()=>{location.href=location.pathname;};
+  if(window.Parts&&!L.solo)comicLobby(L,isHost,link);
 }
+/* SPEC L1: comic lobby on top; the old mode/custom panel lives behind MODS */
+function comicLobby(L,isHost,link){
+  const lb=$('#lobby');const old=[...lb.children];const mods=document.createElement('div');mods.id='modsbox';mods.className='hidden';
+  for(const el of old){if(el.classList&&el.classList.contains('modebox')){for(const x of el.querySelectorAll('.row'))if(x.querySelector('#btnStart,#btnRand'))x.remove();for(const x of el.querySelectorAll('p.small'))x.remove();mods.appendChild(el);}else el.remove();}
+  const close=document.createElement('button');close.className='small';close.textContent='close';close.onclick=()=>mods.classList.add('hidden');mods.appendChild(close);
+  const box=document.createElement('div');box.id='comic';lb.prepend(box);lb.appendChild(mods);lb.classList.add('comic');
+  const camp=L.mode==='campaign';
+  const levels=camp?CAMPAIGN.map(c=>({name:c.name,time:c.time,strikes:c.strikes})):[{name:L.mode==='endless'?'Endless waves':'Custom bomb',time:L.mode==='custom'?L.custom.time:300,strikes:L.mode==='custom'?L.custom.strikes:3}];
+  const model={code:L.code,me:C.id,isHost,players:L.players.map(p=>({id:p.id,name:p.name,role:p.role,ready:p.ready})),level:camp?L.level:0,levels,cleared:camp?L.cleared:[]};
+  Parts.renderComicLobby(box,model,{role:r=>Net.send({t:'pickRole',role:r}),ready:v=>{SFX.init();Net.send({t:'ready',v});},random:()=>Net.send({t:'randomRoles'}),
+    level:i=>Net.send({t:'setMode',mode:'campaign',level:i}),start:()=>{SFX.init();Net.send({t:'start'});},
+    invite:()=>{if(navigator.share)navigator.share({title:'BOMBANANA fan replica',text:'Join my bomb room '+L.code,url:link}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(link);toast('Invite link copied');}},
+    back:()=>{location.href=location.pathname;},manual:()=>{const b=$('#btnHelp');if(b)b.click();},settings:()=>Parts.openSettings(document.body,{}),
+    mods:()=>{if(isHost)mods.classList.toggle('hidden');else toast('Only the host changes the mode');}});
+}
+window.addEventListener('parts-ready',()=>{if(C.L&&(!C.S||C.S.phase!=='play'))renderLobby();});
 
 /* ---------- game view ---------- */
 function renderTop(){
@@ -261,7 +280,7 @@ function onFx(m){
     case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);Board.strikeFx(m.mod);break;
     case 'solve':SFX.solve();break;
     case 'won':SFX.win();if(Board.is3d())Bomb3D.pose('won');break;
-    case 'boom':SFX.boom();flash('boom');vibrate([500]);if(Board.is3d())Bomb3D.pose('boom');break;
+    case 'boom':SFX.boom();flash('boom');vibrate([500]);if(window.Parts)Parts.boom(document.body);if(Board.is3d())Bomb3D.pose('boom');break;
     case 'hazard':break;
     case 'sys':C.chat.push({sys:1,text:m.text});renderChat();break;
     case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();
@@ -315,6 +334,7 @@ function applyHazards(force){
   }
   const alarmChanged=act.has('alarm')!==C.haz.has('alarm');
   Voice.setAlarm(act.has('alarm'));
+  if(window.Bomb3D&&Bomb3D.ok&&Bomb3D.setPower)Bomb3D.setPower(!act.has('outage'));   // SPEC V9
   C.haz=act;g.classList.toggle('outage',act.has('outage'));g.classList.toggle('alarm',act.has('alarm'));
   for(const el of document.querySelectorAll('.mod'))el.classList.toggle('smoked',+el.dataset.mod===smokeMod&&myRole()!=='mute');
   if(alarmChanged&&!force)renderChat();
@@ -360,13 +380,19 @@ function initGameInput(){
   $('#btnView').onclick=()=>{Board.setPref(Board.is3d()?'2d':'3d');if(C.S)renderGame();};
   window.addEventListener('resize',()=>{if(Board.is3d())Bomb3D.resize();});
   $('#btnEmote').onclick=()=>openWheel();
+  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat&&C.S&&C.S.phase==='play'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!$('#game').classList.contains('hidden'))openWheel();});
+  {const b=$('#btnSettings');if(b)b.onclick=()=>{if(window.Parts)Parts.openSettings(document.body,{});};}
   $('#btnMic').onclick=()=>{SFX.init();Voice.toggle();};
   $('#btnHear').onclick=()=>Voice.resume();
   for(const b of document.querySelectorAll('#solobar button'))b.onclick=()=>{C.role=b.dataset.role;C.pointMode=false;C.bombKey=null;Net.send({t:'pickRole',role:C.role});renderGame();};
   $('#btnMenu').onclick=()=>{if(confirm('Leave the game?'))location.href=location.pathname;};
   $('#btnSound').onclick=()=>{SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';};
 }
-function openWheel(){
+function openWheel(){   // SPEC C7: radial gesture wheel; '🍌 more' opens the full panel (arrows, wave, banana, slap)
+  if(window.Parts){Parts.wheel({onPick:id=>Net.send({t:'emote',e:id,target:null}),onMore:()=>openPanel()}).open('gesture');return;}
+  openPanel();
+}
+function openPanel(){
   const role=myRole();
   let h='<div class="wheel"><div class="wh">'+(SENSES.canSeeGesture(role)?'Gesture (🙊 and 🙉 see it)':'Gesture – the others see it, you won\'t (you\'re blind)')+'</div>';
   for(const g of EMOTES)h+=`<div class="wg"><div class="wgt">${g.g}</div>${g.items.map(([k])=>`<button class="we" data-e="${k}">${emoteFace(k,role)}</button>`).join('')}</div>`;

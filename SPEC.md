@@ -91,3 +91,26 @@ MAYDAY v1.1.0 modules (the wiki publishes only each module's goal; layout + tabl
   sees, Blind solves → all see the win.
 - J6/J7/J8 from v1 (gestures hidden from Blind, voice routing, solo view-as-Blind) keep passing.
 - J10 Phone (touch, 390×844): tap-to-act in 3D, drag rotates without acting, feel mode tap doesn't act.
+
+## Research pass (R) – 1 Dec 2026, from the Steam trailer, 11 Steam screenshots, 69 let's-play frames and bombanana.cc
+Checklist + scoring: /work/bombanana_research/CHECKLIST.md (checklist.py). Original code and art only.
+- V7 The bomb table stands in a navy van (curtains + cab, hanging lamp, fridge with stickers, made-up arcade cabinet, TV with colour bars,
+  radio dresser, hazard sign, hoop on a purple hexagon board, dynamite crate, roof streamers), green-felt table, stools (van.js).
+  Blind sees the whole van as outlines.
+- V8 The bomb is an open briefcase (rim, latches, handle) leaning back on the felt; the hinged lid carries a green LCD (dark mm:ss,
+  XXX strikes, used ones red) and a dynamite bundle with coloured cables (briefcase.js). The case is closed when a bomb arrives and the
+  lid swings open in 0.8 s. Blind's LCD is black with an outline (no digits).
+- V9 Power outage darkens the van lights (screens and windows keep glowing) on top of the existing outage overlay.
+- V12 Explosion: full-screen cartoon KABOOM (puff cloud, flying bananas and dynamite, 2.6 s) before the result card (boom.js).
+- V13 Key hints bottom-left (INTERACT / ZOOM / EMOTE E), hidden on touch screens.
+- C7 Gesture button / E key opens a radial sticker wheel (yes, wait, rude, confused, no, again, name-colours; aim + release or tap);
+  its centre button switches to the number wheel 1–10; "🍌 more" opens the old panel (arrows, wave, banana, slap). Same emote ids.
+- C8 Mute's manual looks like a ring binder: coloured ring tabs, white page with a line sketch of the module + its name above the table
+  (sketches.js, one per module type).
+- L1 Online lobby is a comic lobby (lobby.js): code at the top, INVITE, back/manual/settings rail, 🎲 random roles (host), three monkey
+  role cards with player names, ⇦⇨ to swap your role, level dial (campaign number, neighbours, strikes, time, ◀ ▶ for the host),
+  MODS = the old campaign/endless/custom panel.
+- L2 Ready check: everyone presses READY; the host's START appears only when ready and works only with 3 players, 3 distinct roles,
+  all ready (host-checked). Changing roles, random roles or the mode clears everyone's READY.
+- L3 Comic title screen (CSS) + ⚙️ Settings (master/voice/effects volume, look speed, 3D/2D, key hints; localStorage).
+- J11 e2e: online lobby shows 3 cards, START hidden until ready, all READY → START → game; gestures sent through the radial wheel.
