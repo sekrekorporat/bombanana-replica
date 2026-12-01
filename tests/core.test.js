@@ -62,6 +62,11 @@ t('button: tap solves for tap; hold needs right digit',()=>{
   }
   assert.strictEqual(found,3);
 });
+t('manual never repeats the same condition twice',()=>{
+  for(let s=1;s<300;s++){const R=C.genRules(require('../core.js').RNG(s));
+    for(const n of [3,4,5,6]){const k=R.wires[n].cl.map(c=>JSON.stringify(c.cond));assert.strictEqual(new Set(k).size,k.length);}
+    const b=R.button.cl.map(c=>JSON.stringify(c.cond));assert.strictEqual(new Set(b).size,b.length);}
+});
 t('campaign has 10 levels with rising module counts',()=>{
   assert.strictEqual(C.CAMPAIGN.length,10);
   for(let i=1;i<10;i++)assert(C.CAMPAIGN[i].count>=C.CAMPAIGN[i-1].count);

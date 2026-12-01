@@ -61,6 +61,7 @@ function genWireRules(r){
       else if(type==='last'){cond={k:'last',X};act=idx();}
       else if(type==='oddhas'){cond={k:'oddhas',X};act=r.chance(.5)?{k:'firstOf',X}:idx();}
       else {cond={k:'bat',b:r.int(1,3)};act=idx();}
+      if(cl.some(x=>JSON.stringify(x.cond)===JSON.stringify(cond))){i--;continue;}
       cl.push({cond,act});
     }
     out[n]={cl,other:{k:'idx',i:r.int(0,n-1)}};
@@ -89,6 +90,7 @@ function genButtonRules(r){
     else if(t==='lit')cond={k:t,n:r.pick(INDICATORS)};
     else if(t==='lab')cond={k:t,L:r.pick(BTN_LABELS)};
     else cond={k:t,b:r.int(1,3)};
+    if(cl.some(x=>JSON.stringify(x.cond)===JSON.stringify(cond))){i--;continue;}
     cl.push({cond,act:r.chance(.5)?'tap':'hold'});
   }
   const digits=r.shuffle([1,2,3,4,5]);
