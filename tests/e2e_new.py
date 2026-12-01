@@ -74,7 +74,9 @@ def solo(browser):
     check('J21 dragging the case turns the bomb, not your head', abs(st['yaw'] - yaw0) > 0.5 and abs(st['ly']) < 0.01, st)
     p.evaluate("()=>Bomb3D.home()"); settle(p)
     # ---------- C7a own hands in first person
-    p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]'); p.wait_for_timeout(1100)
+    p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]')
+    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=2000, polling=50)   # wait for the hand, not for a number of frames
+    except Exception: pass
     hnd = p.evaluate("()=>{const g=Avatars3D.rigs.deaf,rg=g.userData.rig;const w=rg.arms[-1].wr.getWorldPosition(Bomb3D.cam.clone());w.project(Bomb3D.camera);return {vis:g.visible,head:rg.head.visible,body:rg.body.visible,x:+w.x.toFixed(2),y:+w.y.toFixed(2),anim:Avatars3D.anim.deaf&&Avatars3D.anim.deaf.e};}")
     check('C7a first person: your own gloved hand comes into view while you gesture (no head/body)', hnd['vis'] and not hnd['head'] and not hnd['body'] and abs(hnd['x']) < 1 and -1.05 < hnd['y'] < 0.6 and hnd['anim'] == 'yes', hnd)
     p.screenshot(path=f'{SHOTS}/v4_own_hand.png')

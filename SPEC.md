@@ -262,3 +262,4 @@ Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
   others see who has the book. Reading is still done in the DOM book (known difference).
 - Journey J30 (tests/e2e_new.py): at 1280×800 the 3D view covers ≥ 80 % of the window for Deaf, floating chat/gesture panels take no
   pointer events, a module tap still works under the floating chat log, Mute keeps the stacked layout, the binder is part of Mute's rig.
+- GFX1a Software renderers (SwiftShader, llvmpipe) draw the 3D view at no more than ~0.48 megapixels (lower pixel ratio); `?hq=1` turns that off.
