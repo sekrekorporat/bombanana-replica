@@ -65,11 +65,12 @@ const MOD_HTML={
   }
 };
 
+function modHTML(m,role,i,S){
+  return `<div class="mod mod-${m.type} ${m.solved?'solved':''}" data-mod="${i}">${modHead(m,role,i)}<div class="mbody">${MOD_HTML[m.type](m,role,S)}</div><div class="smoke">💨💨</div></div>`;
+}
 function bombHTML(S,role){
   let h=edgeHTML(S,role)+'<div class="mods">';
-  S.mods.forEach((m,i)=>{
-    h+=`<div class="mod mod-${m.type} ${m.solved?'solved':''}" data-mod="${i}">${modHead(m,role,i)}<div class="mbody">${MOD_HTML[m.type](m,role,S)}</div><div class="smoke">💨💨</div></div>`;
-  });
+  S.mods.forEach((m,i)=>{h+=modHTML(m,role,i,S);});
   return h+'</div>';
 }
 

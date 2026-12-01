@@ -219,7 +219,16 @@ function renderGame(){
     const key=S.seed+':manual';
     if(C.bombKey!==key||!$('#main .manual')){$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
   }else{
-    const sc=$('#main').scrollTop;$('#main').innerHTML='<div class="bomb">'+bombHTML(S,role)+'</div>';$('#main').scrollTop=sc;C.bombKey=S.seed+':bomb';
+    const key=S.seed+':bomb:'+role;const cur=document.querySelectorAll('#main .mod');
+    if(C.bombKey===key&&cur.length===S.mods.length){
+      // patch module by module; never replace the module being held (keeps touch/pointer capture on phones)
+      S.mods.forEach((m,i)=>{
+        if(i===C.holding){const el=cur[i];const btn=el.querySelector('.bigbtn'),st=el.querySelector('.strip');
+          if(st){st.classList.toggle('lit',m.held);st.style.setProperty('--sc',m.held?(role==='blind'?'#d9d9d9':(COLORS[m.strip]||'#fff')):'#333');}
+          if(btn)btn.classList.toggle('held',m.held||C.holding===i);el.classList.toggle('solved',m.solved);return;}
+        const tmp=document.createElement('div');tmp.innerHTML=modHTML(m,role,i,S);cur[i].replaceWith(tmp.firstElementChild);
+      });
+    }else{const sc=$('#main').scrollTop;$('#main').innerHTML='<div class="bomb">'+bombHTML(S,role)+'</div>';$('#main').scrollTop=sc;C.bombKey=key;}
   }
   applyPoints();applyHazards(true);
   // chat input rights
