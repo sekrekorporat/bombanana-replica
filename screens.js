@@ -49,6 +49,7 @@ export function openSettings(parent, opt) {
   w.innerHTML = `<div class="st"><button class="x" data-x>✖</button><h2>SETTINGS</h2>${row('master', '🔊 Master', 0, 1, .05)}${row('voice', '🎙 Voice chat', 0, 1, .05)}${row('sfx', '💥 Effects', 0, 1, .05)}${row('music', '🎵 Music', 0, 1, .05)}${row('sens', '🖱 Look speed', .2, 2, .05)}
    <div>Graphics: <span class="seg"><button data-q="3d" class="${s.quality === '3d' ? 'on' : ''}">3D</button><button data-q="2d" class="${s.quality === '2d' ? 'on' : ''}">2D (light)</button></span></div>
    <label style="grid-template-columns:auto 1fr">Key hints<input type="checkbox" data-hints ${s.hints ? 'checked' : ''}></label>
+   <label style="grid-template-columns:auto 1fr">Colour-blind letters (R G B Y on colours)<input type="checkbox" data-cb ${s.cb ? 'checked' : ''}></label>
    <label style="grid-template-columns:auto 1fr">Shadows (reload to apply)<input type="checkbox" data-shadows ${s.shadows !== false ? 'checked' : ''}></label></div>`;
   parent.appendChild(w);
   const save = () => { localStorage.setItem('bnr_settings', JSON.stringify(s)); opt.onChange && opt.onChange(Object.assign({}, s)); };
@@ -56,6 +57,7 @@ export function openSettings(parent, opt) {
   w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; w.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); save(); });
   w.querySelector('[data-hints]').onchange = e => { s.hints = e.target.checked; save(); };
   w.querySelector('[data-shadows]').onchange = e => { s.shadows = e.target.checked; save(); };
+  w.querySelector('[data-cb]').onchange = e => { s.cb = e.target.checked; save(); };
   const close = () => { w.remove(); opt.onClose && opt.onClose(); };
   w.querySelector('[data-x]').onclick = close; w.onclick = e => { if (e.target === w) close(); };
   return { close };

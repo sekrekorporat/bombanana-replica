@@ -66,10 +66,12 @@ export function buildVan(THREE, o) {
   add(new THREE.CylinderGeometry(0.4, 0.6, -FLOOR + tableY - 0.3, 6), mat(0x5b3418), 0, (FLOOR - tableY) / 2, 0.3, tbl);
   // stools round the table (seats 0 = camera side, 1/2 = the other monkeys) – blue-grey like the real van
   const stoolM = mat(0x9fb7d9);
+  const stools = [];   // SPEC B14: view3d moves stools 1/2 to where the other two roles sit for this viewer
   for (const [x, z] of (o.seats ? [[0, 5.2]].concat(o.seats.map(q => [q[0], q[2]])) : [[0, 5.2], [-4.6, -1.5], [4.6, -1.5]])) {
-    add(new THREE.CylinderGeometry(0.9, 0.9, 0.25, 10), mat(0xe28c3a), x, tableY - 1.0, z);
-    add(new THREE.CylinderGeometry(0.12, 0.12, -FLOOR + tableY - 1.1, 6), stoolM, x, (FLOOR + tableY - 1.0) / 2, z);
-    add(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 10), stoolM, x, FLOOR + 0.06, z);
+    const sg = new THREE.Group(); sg.position.set(x, 0, z); g.add(sg); stools.push(sg);
+    add(new THREE.CylinderGeometry(0.9, 0.9, 0.25, 10), mat(0xe28c3a), 0, tableY - 1.0, 0, sg);
+    add(new THREE.CylinderGeometry(0.12, 0.12, -FLOOR + tableY - 1.1, 6), stoolM, 0, (FLOOR + tableY - 1.0) / 2, 0, sg);
+    add(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 10), stoolM, 0, FLOOR + 0.06, 0, sg);
   }
   // banana box on the table (D3: eat a banana) + a loose banana + bottle
   const box = add(new THREE.BoxGeometry(1.2, 0.35, 0.8), mat(0x7a4a1e), 3.4, tableY + 0.4, 2.6); box.userData.bananaBox = true;
@@ -160,7 +162,7 @@ export function buildVan(THREE, o) {
   const lampI = lamps.map(l => l.intensity);
   let power = true;
   return {
-    group: g, glow, lamps, floorY: FLOOR, roofY: ROOF, table: tbl, fridgeDoor: door, ball, bananaBox: box,
+    group: g, glow, lamps, stools, floorY: FLOOR, roofY: ROOF, table: tbl, fridgeDoor: door, ball, bananaBox: box,
     setPower(on) {
       power = !!on; lamps.forEach((l, i) => l.intensity = on ? lampI[i] : 0);
       bulbM.emissiveIntensity = on ? 1.4 : 0.0; bulbM.color.set(on ? 0xfff3c4 : 0x444444);

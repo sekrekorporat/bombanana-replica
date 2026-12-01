@@ -78,7 +78,8 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const role=V.role;if(!role)return;const me=this.rigs[role];if(!me)return;
     const mute=role==='mute';V.bomb.visible=!mute;this.cloth.visible=mute;
     me.position.set(FRONT[0],FRONT[1],FRONT[2]);me.lookAt(0,FRONT[1],0);me.userData.y0=FRONT[1];
-    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:2.4);V.seatOf[r]=g;}
+    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],xz=V.seatXZ(role,r),y=SIDE[0][1];k++;g.position.set(xz[0],y,xz[1]);g.userData.y0=y;g.lookAt(0,y,1.2);V.seatOf[r]=g;   // SPEC B14: own side of the table per role
+      const st=V.van&&V.van.stools&&V.van.stools[k];if(st)st.position.set(xz[0],0,xz[1]);}
     me.visible=this.camMode==='orbit';   // first person by default for everyone (Mute too, like the real game); 🎥 shows your own monkey
     for(const r of ROLES3)this.rigs[r].userData.tag.visible=role!=='blind';
   },

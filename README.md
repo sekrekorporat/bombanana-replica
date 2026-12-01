@@ -44,5 +44,9 @@ Online: STUN only by default; bring your own TURN with `?turn=turn:host:3478&tur
 news feed, and gameplay footage showing all three players' screens) drove these: Mute is first person too (a wrapped present stands where
 the bomb is; 🎥 = van cam), your own gloved hands show while you gesture, REPORT end card with a grade, white-glove cursor for Blind,
 6×5 maze, two-halves wheel centre, purple lobby, per-player voice volume, 👁 to hide the lobby code, music in C (ducked for Blind).
-Not replicated: each player sitting at a different side of the table, a 3D manual book you pick up, recorded audio, more environments and
-costumes, 15 languages, colour-blind mode, matchmaking.
+
+**v7 (2 Dec):** every role sits at its own side of the table like the real game (Blind in front of the tray, Deaf at one side, Mute at the other;
+the case and the other monkeys are turned round the table for each viewer), unpicked roles are "?" silhouettes in the lobby,
+Settings has colour-blind letters (R G B Y… on every colour), redone title screen and phone lobby, navy page colours.
+Not replicated: a 3D manual book you pick up, recorded audio, skinned models, more environments and costumes, 15 languages, matchmaking,
+host migration.

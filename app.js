@@ -430,10 +430,10 @@ function initGameInput(){
   $('#btnSound').onclick=()=>{SFX.init();SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';if(SFX.on&&C.S&&C.S.phase==='play'){SFX.music.start();SFX.amb(true);}else{SFX.music.stop();SFX.amb(false);}};
 }
 /* SPEC L3: settings apply live (volumes, look speed, key hints) */
-function applySettings(s){if(!s)return;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);
+function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);
   if(window.Voice){Voice.vol=s.voice==null?1:Math.max(0,Math.min(1,+s.voice));if(Voice.applyMute)Voice.applyMute();}}
 function openSettings(){if(window.Parts)Parts.openSettings(document.body,{onChange:applySettings});}
-window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);}catch(e){}});
+window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);}catch(e){}});
 function openWheel(){   // SPEC C7: radial gesture wheel; '🍌 more' opens the full panel (arrows, wave, banana, slap)
   if(window.Parts){Parts.wheel({onPick:id=>Net.send({t:'emote',e:id,target:null}),onMore:()=>openPanel()}).open('gesture');return;}
   openPanel();

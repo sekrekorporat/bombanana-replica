@@ -1,6 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{-webkit-touch-callout:none;margin:0;height:100%;background:#16301a;color:#f3f0e0;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{background:radial-gradient(circle at 20% 0%,#2f5c2a 0,#16301a 55%,#0d1f10 100%) fixed}
+html,body{-webkit-touch-callout:none;margin:0;height:100%;background:#121a44;color:#f3f0e0;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(circle at 20% 0%,#2b3c98 0,#182154 55%,#0b1030 100%) fixed}
 .hidden{display:none!important}
 button{font:inherit;color:#2b1d05;background:#ffd54f;border:0;border-bottom:3px solid #c79a12;border-radius:12px;padding:9px 14px;cursor:pointer;touch-action:manipulation}
 button:active{transform:translateY(2px);border-bottom-width:1px}
@@ -153,7 +153,7 @@ input{font:inherit;padding:10px;border-radius:10px;border:2px solid #6b8f4e;back
 .mzbox{text-align:center}.mzbox svg{width:100%;height:auto;max-width:150px}
 /* emotes */
 #wheelbox{position:absolute;inset:0;background:#000b;z-index:40;display:flex;align-items:flex-end;justify-content:center}
-.wheel{background:#26442a;border-radius:18px 18px 0 0;padding:10px;width:100%;max-height:85%;overflow:auto;text-align:center}
+.wheel{background:#1f2c6e;border-radius:18px 18px 0 0;padding:10px;width:100%;max-height:85%;overflow:auto;text-align:center}
 .wh{font-weight:700;margin-bottom:4px}
 .wg{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:6px 0;align-items:center}
 .wgt{width:100%;font-size:11px;opacity:.7}
@@ -179,7 +179,7 @@ input{font:inherit;padding:10px;border-radius:10px;border:2px solid #6b8f4e;back
 @keyframes fl{0%{opacity:.85}100%{opacity:0}}
 /* overlay */
 #overlay{position:fixed;inset:0;background:#000c;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
-.ovin{background:#26442a;border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;text-align:center;border:3px solid #ffd54f}
+.ovin{background:#1f2c6e;border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;text-align:center;border:3px solid #ffd54f}
 .res h2{margin:4px 0}.big-emo{font-size:64px}
 .boomemo{animation:bm 1s ease-out}
 @keyframes bm{0%{transform:scale(.2)}60%{transform:scale(1.5)}100%{transform:scale(1)}}

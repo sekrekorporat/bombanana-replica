@@ -71,7 +71,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       const hand=role==='deaf'?C.points.filter(p=>p.mod===i&&p.until>real).pop():null;
       const sm=this.smoked(S,i,now);
       const dyn=M.chaos||m.type==='morse'||(B&&(m.type==='symbol'||m.type==='soundboard'))||sm;
-      const key=JSON.stringify(m)+'|'+role+'|'+(feel||'')+'|'+(hand?hand.el:'')+'|'+(dyn?Math.floor(now/60):'')+'|'+sm;
+      const key=JSON.stringify(m)+'|'+role+'|'+(feel||'')+'|'+(hand?hand.el:'')+'|'+(dyn?Math.floor(now/60):'')+'|'+sm+(globalThis.BN_CB?'|cb':'');
       if(key===this.keys[i])continue;this.keys[i]=key;
       const slot=this.is3d()?Bomb3D.canvasOf(i):null;const ctx=slot?slot.ctx:(this.cvs[i]&&this.cvs[i].getContext('2d'));if(!ctx)continue;
       const regs=drawModule(ctx,m,role,S,now,{feel});this.regions[i]=regs;
