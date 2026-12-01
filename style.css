@@ -234,8 +234,8 @@ details{text-align:left;margin:8px 0}
 #lobby.comic{padding:0;max-width:none}
 #lobby.comic #comic{margin:0 -8px}
 #modsbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:85;background:#fffbe8;border:5px solid #1b2a6b;border-radius:20px;padding:12px;max-height:80vh;overflow:auto;width:min(640px,94vw);color:#1b2a6b}
-.keyhints{position:absolute;left:10px;bottom:120px;display:grid;gap:4px;z-index:4;font:800 11px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;opacity:.9}
+.keyhints{position:absolute;left:14px;top:104px;display:grid;gap:4px;z-index:4;font:800 11px/1 system-ui;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;opacity:.9}
 .keyhints div{display:flex;align-items:center;gap:6px}.keyhints kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:#f7d038;color:#1b2a6b;border:2px solid #1b2a6b;font:900 11px system-ui}
 .keyhints kbd.m{background:#9ad7e6}
-#game.role-mute .keyhints div:nth-child(-n+2){display:none}
+#game.role-mute .keyhints{display:none}
 @media (pointer:coarse){.keyhints{display:none}}
