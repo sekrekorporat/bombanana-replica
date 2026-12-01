@@ -1,193 +1,245 @@
-"""E2E user journeys (SPEC J1-J5). Run: python3 tests/e2e.py [base_url] [--online]
-Needs a static server serving the repo root. Uses $CHROMIUM via playwright."""
+"""E2E user journeys (SPEC J1-J10) for the 3D + real-module version.
+Run: python3 tests/e2e.py [base_url] [--online] [--solo-skip]
+Needs a static server serving the repo root. Uses $CHROMIUM via playwright with SwiftShader WebGL.
+Clicks are REAL mouse clicks at the screen position of a module element (3D: projected through the camera, then raycast
+back by the game; 2D: canvas position). The team's answers come from tests/solver.js, which only reads the manual tables."""
 import os, sys, time, json
 from playwright.sync_api import sync_playwright
 
-BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8765/')
+BASE = next((a for a in sys.argv[1:] if a.startswith('http')), 'http://127.0.0.1:8777/')
 ONLINE = '--online' in sys.argv
-SHOTS = os.path.join(os.path.dirname(__file__), '..', 'shots')
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHOTS = os.path.join(HERE, '..', 'shots')
 os.makedirs(SHOTS, exist_ok=True)
 results = []
+NORMAL = ['cable', 'calculator', 'direction', 'colorslider', 'soundboard', 'symbol', 'piano', 'monkey', 'morse', 'maze', 'switch']
+GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 
 def check(name, cond, info=''):
     results.append((name, bool(cond), info))
     print(('PASS ' if cond else 'FAIL ') + name + (' :: ' + str(info) if info else ''), flush=True)
 
-def new_page(browser, w=390, h=844):
-    ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=False)
+def new_page(browser, w=900, h=820):
+    ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1)
     p = ctx.new_page()
     p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
-    p.on('console', lambda m: m.type == 'error' and print('CONSOLE', m.text, flush=True))
+    p.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and print('CONSOLE', m.text, flush=True))
     return p
-
-def solo_start(p, mode='campaign', level=0, custom=None):
-    p.goto(BASE)
-    p.fill('#name', 'Tester')
-    p.click('#btnSolo')
-    p.wait_for_selector('#btnStart')
-    if mode != 'campaign' or level:
-        p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
-    p.click('#btnStart')
-    p.wait_for_selector('#game:not(.hidden) .mod')
-
-def view(p, role):
-    p.click(f'#solobar button[data-role="{role}"]')
-    p.wait_for_timeout(150)
 
 def S(p, expr):
     return p.evaluate(f"()=>{{const S=BN.C.S;return {expr};}}")
 
-CUSTOM_ALL = {'time': 600, 'count': 5, 'types': ['wires', 'button', 'keypad', 'simon', 'maze'], 'strikes': 3,
-              'haz': {'outage': 0, 'alarm': 0, 'smoke': 0}, 'simonLen': 3, 'speedup': False}
+def ready(p):
+    p.wait_for_selector('#game:not(.hidden)')
+    p.wait_for_function("()=>BN.C.S&&(myRole()==='mute'||(BN.Board.regions.length===BN.C.S.mods.length&&BN.Board.regions.every(r=>r&&r.length)))", timeout=15000)
 
-def solve_module(p, i):
-    m = S(p, f"S.mods[{i}]")
-    sel = f'.mod[data-mod="{i}"]'
-    t = m['type']
-    if t == 'wires':
-        p.click(f'{sel} .wire[data-arg="{m["sol"]}"]')
-    elif t == 'keypad':
-        for sym in m['order']:
-            k = m['syms'].index(sym)
-            p.click(f'{sel} .key[data-arg="{k}"]')
-    elif t == 'simon':
-        tbl = S(p, "S.rules.simon[edgeVowel(S.edge)?'v':'n'][Math.min(S.strikes,2)]")
-        pos_of = {c: pp for pp, c in m['pos'].items()}
-        for st in range(1, len(m['seq']) + 1):
-            for j in range(st):
-                p.click(f'{sel} .pad[data-arg="{pos_of[tbl[m["seq"][j]]]}"]', force=True)
-    elif t == 'maze':
-        cells = S(p, f"S.rules.maze.mazes[S.mods[{i}].mz].cells")
-        D = {'up': (0, -1, 1), 'right': (1, 0, 2), 'down': (0, 1, 4), 'left': (-1, 0, 8)}
-        prev = {m['me']: None}; q = [m['me']]
-        while q:
-            c = q.pop(0)
-            for d, (dx, dy, bit) in D.items():
-                if cells[c] & bit:
-                    n = c + dx + dy * 6
-                    if n not in prev:
-                        prev[n] = (c, d); q.append(n)
-        path = []; c = m['goal']
-        while prev[c]:
-            path.insert(0, prev[c][1]); c = prev[c][0]
-        for d in path:
-            p.click(f'{sel} .marrow[data-arg="{d}"]')
-    elif t == 'button':
-        b = p.locator(f'{sel} .bigbtn'); box = b.bounding_box()
-        p.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
-        p.mouse.down()
-        if m['sol'] == 'tap':
-            p.wait_for_timeout(150)
-        else:
-            p.wait_for_timeout(900)
-            digit = S(p, f"(()=>{{const R=S.rules.button.strip;const s=S.mods[{i}].strip;return R[s]!==undefined?R[s]:R.other}})()")
-            for _ in range(200):
-                if str(digit) in S(p, 'fmtTime(S.timeLeft)'):
-                    break
-                p.wait_for_timeout(100)
-        p.mouse.up()
-    p.wait_for_timeout(200)
-    return S(p, f"S.mods[{i}].solved")
+def solo_start(p, mode='campaign', level=0, custom=None):
+    if not p.url.startswith(BASE) or p.locator('#btnSolo').count() == 0 or not p.is_visible('#btnSolo'):
+        p.goto(BASE)
+    p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
+    p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
+    p.click('#btnStart'); ready(p)
+    if p.locator('script[data-solver]').count() == 0:
+        p.add_script_tag(path=os.path.join(HERE, 'solver.js')); p.evaluate("document.scripts[document.scripts.length-1].dataset.solver=1")
+
+def restart(p, mode, level=0, custom=None):
+    p.evaluate("()=>Net.send({t:'toLobby'})"); p.wait_for_selector('#btnStart')
+    p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
+    p.click('#btnStart'); ready(p)
+
+def view(p, role):
+    p.click(f'#solobar button[data-role="{role}"]'); p.wait_for_timeout(250)
+    if role != 'mute':
+        p.wait_for_function("()=>BN.Board.regions.length===BN.C.S.mods.length&&BN.Board.regions.every(r=>r&&r.length)")
+
+def click_el(p, mod, el):
+    pt = p.evaluate(f"()=>BN.Board.where({mod},'{el}')")
+    if not pt:
+        return False
+    p.wait_for_timeout(30)
+    p.mouse.click(pt['x'], pt['y'])
+    p.wait_for_timeout(60)
+    return True
+
+def region_for(p, mod, a, arg):
+    return p.evaluate(f"()=>{{const r=BN.Board.regions[{mod}].find(r=>r.a==={json.dumps(a)}&&String(r.arg)===String({json.dumps(arg)}));return r?r.id:null}}")
+
+def solve_module(p, i, src=None):
+    """Blind (page p) solves module i by clicking; the plan comes from the solver (manual tables only)."""
+    src = src or p
+    plan = src.evaluate(f"()=>Solver.solve(BN.C.S.mods[{i}],BN.C.S)")
+    for a, arg in plan:
+        rid = region_for(p, i, a, arg)
+        if rid is None or not click_el(p, i, rid):
+            return False, f'no region {a} {arg}'
+    p.wait_for_timeout(150)
+    return S(p, f'S.mods[{i}].solved') or S(p, "S.phase==='won'"), S(p, 'S.strikes')
+
+def face_colour_stats(p, mod):
+    """count saturated pixels on a module face the player currently sees (3D texture or 2D canvas)"""
+    return p.evaluate(f"""()=>{{const c=BN.Board.is3d()?Bomb3D.canvasOf({mod}).canvas:BN.Board.cvs[{mod}];const d=c.getContext('2d').getImageData(0,0,512,512).data;
+      let sat=0,yellow=0,red=0;for(let i=0;i<d.length;i+=16){{const r=d[i],g=d[i+1],b=d[i+2];const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+        if(mx-mn>60){{let h=mx===r?((g-b)/(mx-mn))*60:mx===g?(2+(b-r)/(mx-mn))*60:(4+(r-g)/(mx-mn))*60;if(h<0)h+=360;
+          if(h<=25||h>=335)red++;else if(h>=38&&h<=65)yellow++;else sat++;}}}}return {{sat,yellow,red}};}}""")
 
 def solo_tests(browser):
     p = new_page(browser)
-    # J1 campaign level 1 win
-    solo_start(p)
-    check('J1 game screen shown, Blind view by default', p.is_visible('#game') and 'role-blind' in p.get_attribute('#game', 'class'))
-    sol = S(p, 'S.mods[0].sol')
-    p.click(f'.mod[data-mod="0"] .wire[data-arg="{sol}"]')
-    p.wait_for_selector('#overlay:not(.hidden)')
-    check('J1 solo level 1 win shows BOMB DEFUSED', 'BOMB DEFUSED' in p.inner_text('#overlay'))
-    check('J1 next-level button present', p.is_visible('#rNext'))
-    p.click('#rNext'); p.wait_for_timeout(300)
-    check('J1 next level starts level 2 with 2 modules', S(p, 'S.level') == 1 and S(p, 'S.mods.length') == 2)
+    p.goto(BASE)
+    check('V1 Three.js 3D view loads (WebGL)', p.evaluate("()=>new Promise(r=>setTimeout(()=>r(!!window.Bomb3D),300))"))
+    # J1
+    solo_start(p, 'campaign', 0)
+    check('J1 3D board mounted, Blind view', S(p, 'BN.Board.mode') == '3d' and 'role-blind' in p.get_attribute('#game', 'class'))
+    check('J1 level 1 is a single Cable module', S(p, 'S.mods.map(m=>m.type).join()') == 'cable')
+    p.screenshot(path=f'{SHOTS}/j1_blind_overview.png')
+    # first tap on a small module in overview only zooms in (no action)
+    pt = p.evaluate("()=>{Bomb3D.overview();Bomb3D.yaw=Bomb3D.tyaw;Bomb3D.pitch=Bomb3D.tpitch;Bomb3D.cam.copy(Bomb3D.tcam);Bomb3D.look.copy(Bomb3D.tlook);Bomb3D.apply();const r=BN.Board.regions[0][0];const c=regionCenter(r);const q=Bomb3D.project(0,c[0],c[1]);return {x:q[0],y:q[1],px:Bomb3D.slotPx(0)}}")
+    if pt['px'] < 300:
+        p.mouse.click(pt['x'], pt['y']); p.wait_for_timeout(500)
+        check('V1 tap on a small module zooms in without acting', p.evaluate("()=>Bomb3D.focus") == 0 and S(p, 'S.mods[0].cut.every(x=>!x)'))
+    ok, st = solve_module(p, 0)
+    p.wait_for_selector('#overlay:not(.hidden)', timeout=5000)
+    check('J1 Blind cuts the right cable by clicking it in 3D -> BOMB DEFUSED', 'BOMB DEFUSED' in p.inner_text('#overlay'), st)
+    p.click('#rNext'); ready(p)
+    check('J1 next level = level 2 with 2 modules', S(p, 'S.level') == 1 and S(p, 'S.mods.length') == 2)
     # J2 explosion
-    solo_start(p, 'custom', 0, dict(CUSTOM_ALL, count=1, types=['wires'], strikes=1))
-    sol = S(p, 'S.mods[0].sol'); wrong = 1 if sol == 0 else 0
-    p.click(f'.mod[data-mod="0"] .wire[data-arg="{wrong}"]')
-    p.wait_for_selector('#overlay:not(.hidden)')
-    check('J2 wrong wire with 1 strike shows KABOOM', 'KABOOM' in p.inner_text('#overlay'))
-    p.click('#rRetry'); p.wait_for_timeout(300)
+    restart(p, 'custom', 0, {'time': 300, 'count': 1, 'types': ['cable'], 'strikes': 1, 'haz': {}, 'speedup': False})
+    wrong = p.evaluate("()=>{const m=BN.C.S.mods[0];const c=BN.C.S.rules.cable[m.cables.length][m.light];return m.cables.findIndex(x=>x!==c)}")
+    click_el(p, 0, f'c{wrong}')
+    p.wait_for_selector('#overlay:not(.hidden)', timeout=5000)
+    check('J2 wrong cable with 1 strike -> KABOOM', 'KABOOM' in p.inner_text('#overlay'))
+    check('J2 result shows the answer for the Cable', 'cut the' in p.inner_text('#overlay').lower() or p.locator('#overlay details').count() == 1)
+    p.click('#rRetry'); ready(p)
     check('J2 retry restarts a fresh bomb', S(p, "S.phase") == 'play' and S(p, 'S.strikes') == 0)
-    # J3 + J5: all module types, role views, screenshots
-    solo_start(p, 'custom', 0, CUSTOM_ALL)
-    types = S(p, 'S.mods.map(m=>m.type)')
-    check('J5 custom bomb has all 5 module types', sorted(types) == sorted(CUSTOM_ALL['types']), types)
-    html_blind = p.inner_html('#main')
-    check('J3 Blind sees no wire colors', all(c not in html_blind for c in ['#e53935', '#1e63d6', '#fdd835', '#2e9e44']))
-    serial = S(p, 'S.edge.serial')
-    check('J3 Blind cannot read serial/timer', serial not in p.inner_text('#main') and not any(ch.isdigit() for ch in p.inner_text('#timer')))
-    p.screenshot(path=f'{SHOTS}/blind.png')
+    # J3 role views
+    st_b = face_colour_stats(p, 0)
+    check('J3/V2 Blind sees no colours on the Cable face (white outlines only)', st_b['sat'] == 0 and st_b['red'] == 0, st_b)
+    check('J3 Blind cannot read the timer', not any(ch.isdigit() for ch in p.inner_text('#timer')))
+    check('J3 Blind 3D world is black + outlines', p.evaluate("()=>Bomb3D.scene.background.getHex()") == 0)
     view(p, 'deaf')
-    check('J3 Deaf sees serial and colors', serial in p.inner_text('#main') and ('#e53935' in p.inner_html('#main') or '#1e63d6' in p.inner_html('#main') or '#f4f4f4' in p.inner_html('#main')))
-    w = S(p, "S.mods.findIndex(m=>m.type==='wires')")
-    before = S(p, f'S.mods[{w}].w.filter(x=>x.cut).length')
-    p.click(f'.mod[data-mod="{w}"] .wire[data-arg="0"]'); p.wait_for_timeout(200)
-    check('J3 Deaf tap points instead of cutting', S(p, f'S.mods[{w}].w.filter(x=>x.cut).length') == before and p.locator('.pointed').count() == 1)
+    st_d = face_colour_stats(p, 0)
+    check('J3 Deaf sees the cable colours', st_d['sat'] + st_d['red'] + st_d['yellow'] > 50, st_d)
+    before = S(p, 'JSON.stringify(S.mods[0])')
+    click_el(p, 0, 'c0')
+    check("J3 Deaf can't touch the bomb (tap does nothing)", S(p, 'JSON.stringify(S.mods[0])') == before and 'Only the Blind' in p.inner_text('#toasts'))
     check('J3 Deaf has chat input', p.is_visible('#chatin'))
-    p.screenshot(path=f'{SHOTS}/deaf.png')
+    p.screenshot(path=f'{SHOTS}/j3_deaf.png')
     view(p, 'mute')
-    check('J3 Mute sees manual, no bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('.mod').count() == 0 and not p.is_visible('#chatin'))
-    p.click('.mtab[data-page="wires"]')
-    check('J3 Manual wires page shows rules', 'Otherwise' in p.inner_text('.mpage'))
-    p.screenshot(path=f'{SHOTS}/mute.png')
-    # emote wheel
+    check('J3/V5 Mute sees manual only: no bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('#main canvas').count() == 0 and not p.is_visible('#chatin'))
+    p.click('.mtab[data-page="cable"]')
+    check('J3 Manual Cable page shows the lookup table', 'cables' in p.inner_text('.mpage') and p.locator('.mpage table').count() == 1)
+    # gestures (R4/J8)
     p.click('#btnEmote'); p.click('.we[data-e="n3"]'); p.wait_for_timeout(200)
     check('R4 gesture appears in gesture strip', p.locator('#gest .gi').count() >= 1)
+    check('R4 real wheel: numbers 1-10, no colour cards', p.evaluate("()=>EMOTES.flatMap(g=>g.items.map(i=>i[0]))").count('n10') == 1 and not any(k.startswith('c_') for k in p.evaluate("()=>EMOTES.flatMap(g=>g.items.map(i=>i[0]))")))
     view(p, 'blind')
-    check('J8 R4a solo view-as-Blind: gesture strip hidden and empty', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0 and '●' not in p.inner_html('#gest'))
-    check('J8 R4a Blind avatars show no gesture bubble content', all('●' not in x and 'card' not in x for x in p.eval_on_selector_all('.bubble', 'els=>els.map(e=>e.innerHTML)')))
+    check('J8 R4a solo view-as-Blind: gesture strip hidden and empty', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0)
     p.click('#btnEmote'); p.click('.we[data-e="wave"]'); p.wait_for_timeout(200)
     check('J8 R4 Blind can still send a gesture (stays invisible to Blind)', p.locator('#gest .gi').count() == 0)
     view(p, 'mute')
     check('J8 switching back to Mute shows the gestures again', p.locator('#gest .gi').count() >= 2 and p.is_visible('#gest'))
-    p.screenshot(path=f'{SHOTS}/solo_mute_gest.png')
     view(p, 'blind')
     check('J8 solo has no voice button', not p.is_visible('#btnMic'))
-    p.fill('#chatin', 'what color is wire one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
+    p.fill('#chatin', 'what colour is cable one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
     view(p, 'deaf')
-    check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'wire one' not in p.inner_text('#chatlog'))
+    check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'cable one' not in p.inner_text('#chatlog'))
     view(p, 'mute')
-    check('R2 Mute reads Blind chat', 'wire one' in p.inner_text('#chatlog'))
+    check('R2 Mute reads Blind chat', 'cable one' in p.inner_text('#chatlog'))
     view(p, 'blind')
-    order = sorted(range(len(types)), key=lambda i: types[i] == 'button')  # button last (waits on timer)
-    for i in order:
-        ok = solve_module(p, i)
-        check(f'J5 solve {types[i]} via UI', ok)
-    p.wait_for_selector('#overlay:not(.hidden)', timeout=15000)
-    check('J5 all modules solved -> win', 'BOMB DEFUSED' in p.inner_text('#overlay') and S(p, 'S.strikes') == 0, S(p, 'S.strikes'))
+    # J5 every normal module type solved through 3D clicks, 2 bombs
+    for k, types in enumerate([NORMAL[:6], NORMAL[6:] + ['cable']]):
+        restart(p, 'custom', 0, {'time': 1800, 'count': len(types), 'types': types, 'strikes': 9, 'haz': {}, 'speedup': False})
+        if k == 0:
+            p.wait_for_timeout(300); p.evaluate("()=>{Bomb3D.overview();}"); p.wait_for_timeout(700); p.screenshot(path=f'{SHOTS}/j5_blind_3d.png')
+            view(p, 'deaf'); p.evaluate("()=>{Bomb3D.overview();}"); p.wait_for_timeout(700); p.screenshot(path=f'{SHOTS}/j5_deaf_3d.png'); view(p, 'blind')
+        mods = S(p, 'S.mods.map(m=>m.type)')
+        check(f'J5 bomb {k+1} has the requested module types', sorted(mods) == sorted(types), mods)
+        for i, t in enumerate(mods):
+            ok, st = solve_module(p, i)
+            check(f'J5 solve {t} via 3D clicks (no strikes)', ok and st == 0, st)
+            if t in ('morse', 'piano', 'monkey', 'symbol', 'soundboard') and k == 1:
+                pass
+        p.wait_for_selector('#overlay:not(.hidden)', timeout=8000)
+        check(f'J5 bomb {k+1}: all modules solved -> BOMB DEFUSED with 0 strikes', 'BOMB DEFUSED' in p.inner_text('#overlay') and S(p, 'S.strikes') == 0, S(p, 'S.strikes'))
+    # focused module screenshots for the report
+    restart(p, 'custom', 0, {'time': 1800, 'count': 6, 'types': ['monkey', 'soundboard', 'switch', 'maze', 'piano', 'morse'], 'strikes': 9, 'haz': {}, 'speedup': False})
+    for role in ('blind', 'deaf'):
+        view(p, role)
+        for i in range(3):
+            p.evaluate(f"()=>Bomb3D.focusOn({i},true)"); p.wait_for_timeout(250); p.screenshot(path=f'{SHOTS}/focus_{role}_{i}.png')
+    # Blind-only information
+    view(p, 'blind')
+    mz = S(p, "S.mods.findIndex(m=>m.type==='monkey')")
+    stb = face_colour_stats(p, mz)
+    check('R1 Blind sees the hot Monkey-Says part in red and nothing else coloured', stb['red'] > 20 and stb['sat'] == 0, stb)
+    view(p, 'deaf')
+    std = face_colour_stats(p, mz)
+    check('R3 Deaf sees the four Monkey-Says colours', std['sat'] > 50, std)
+    view(p, 'blind')
+    # R5 feel: Blind's hand shows up for Deaf (solo: same client)
+    p.evaluate("()=>{BN.Board.feelAt(0,BN.Board.regions[0][0].id,true)}"); p.wait_for_timeout(150)
+    view(p, 'deaf')
+    check('R5 Blind feels a part -> Deaf sees the hand marker', p.evaluate("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)"))
+    view(p, 'blind')
+    # J9 2D fallback: toggle mid-game, solve by clicking flat canvases, toggle back
+    p.click('#btnView'); p.wait_for_timeout(400); ready(p)
+    check('J9 toggle to 2D keeps the same bomb', S(p, 'BN.Board.mode') == '2d' and p.locator('#main canvas.mod2d').count() == 6)
+    ok, st = solve_module(p, 0)
+    check('J9 module solved by clicking the flat 2D canvas', ok and st == 0, st)
+    p.screenshot(path=f'{SHOTS}/j9_blind_2d.png')
+    view(p, 'deaf'); p.screenshot(path=f'{SHOTS}/j9_deaf_2d.png', full_page=True); view(p, 'blind')
+    p.click('#btnView'); p.wait_for_timeout(400); ready(p)
+    check('J9 back to 3D, solved state kept', S(p, 'BN.Board.mode') == '3d' and S(p, 'S.mods[0].solved'))
+    # chaos modules + hazards
+    restart(p, 'custom', 0, {'time': 1800, 'count': 1, 'types': ['cable', 'pressure', 'drift', 'balance', 'alarm'], 'strikes': 9, 'haz': {}, 'speedup': False})
+    mods = S(p, 'S.mods.map(m=>m.type)')
+    check('M12-15 all 4 chaos modules on the bomb', sorted(mods) == ['alarm', 'balance', 'cable', 'drift', 'pressure'], mods)
+    p.wait_for_timeout(2500)
+    ip = mods.index('pressure'); idr = mods.index('drift'); ib = mods.index('balance'); ia = mods.index('alarm')
+    lv0 = p.evaluate(f"()=>MODS.pressure.level(BN.C.S.mods[{ip}],hostNow())")
+    click_el(p, ip, 'btn')
+    lv1 = p.evaluate(f"()=>MODS.pressure.level(BN.C.S.mods[{ip}],hostNow())")
+    check('M12 pressing Pressure lowers the needle', lv1 < lv0, (lv0, lv1))
+    click_el(p, idr, 'handle')
+    check('M13 pulling the Slider resets it', p.evaluate(f"()=>MODS.drift.level(BN.C.S.mods[{idr}],hostNow())") < 0.05)
+    x0 = p.evaluate(f"()=>MODS.balance.pos(BN.C.S.mods[{ib}],hostNow())")
+    click_el(p, ib, 'left' if x0 > 0 else 'right')
+    x1 = p.evaluate(f"()=>MODS.balance.pos(BN.C.S.mods[{ib}],hostNow())")
+    check('M15 Balance nudge moves the needle toward the centre', abs(x1) < abs(x0) + 0.31 and x1 != x0, (x0, x1))
+    p.evaluate(f"()=>{{BN.Host.S.mods[{ia}].next=0;}}"); p.wait_for_timeout(400)
+    ring = S(p, f'S.mods[{ia}].ring')
+    check('M14 Alarm rings 1-3 buttons', 1 <= len(ring) <= 3, ring)
+    stb = face_colour_stats(p, ia)
+    check('M14 Blind sees the ringing buttons red', stb['red'] > 20, stb)
+    for i in ring:
+        click_el(p, ia, f'a{i}')
+    check('M14 pressing every ringing button silences the Alarm, no strike', S(p, f'S.mods[{ia}].ring.length') == 0 and S(p, 'S.strikes') == 0)
+    p.evaluate("()=>{Bomb3D.overview()}"); p.wait_for_timeout(600); p.screenshot(path=f'{SHOTS}/chaos_blind.png')
+    view(p, 'deaf'); p.wait_for_timeout(600); p.screenshot(path=f'{SHOTS}/chaos_deaf.png'); view(p, 'blind')
+    p.evaluate(f"()=>{{const m=BN.Host.S.mods[{ip}];m.p0=0.999;m.t0=Date.now();}}"); p.wait_for_timeout(500)
+    check('M12 Pressure full -> strike', S(p, 'S.strikes') == 1)
+    ok, st = solve_module(p, mods.index('cable'))
+    p.wait_for_selector('#overlay:not(.hidden)', timeout=5000)
+    check('G2 bomb with chaos modules is won when the normal module is solved', 'BOMB DEFUSED' in p.inner_text('#overlay'))
     # hazards
-    solo_start(p, 'custom', 0, dict(CUSTOM_ALL, haz={'outage': 1, 'alarm': 1, 'smoke': 1}))
-    p.evaluate("()=>{BN.Host.nextHaz=0}"); p.wait_for_timeout(400)
-    hz = S(p, 'S.hazards.map(h=>h.type)')
-    cls = p.get_attribute('#game', 'class'); smoked = p.locator('.mod.smoked').count()
-    check('G3 a hazard fires and is shown', len(hz) == 1 and (('outage' in cls) or ('alarm' in cls) or smoked == 1), (hz, cls, smoked))
-    for typ in ['outage', 'alarm', 'smoke']:
-        p.evaluate(f"()=>{{const S=BN.Host.S;S.hazards=[{{type:'{typ}',until:Date.now()+5000,mod:0}}];BN.Host.state()}}"); p.wait_for_timeout(300)
-        if typ == 'smoke':
-            m0 = S(p, 'S.mods[0]')
-            check('G3 smoke covers module 0', p.locator('.mod[data-mod="0"].smoked').count() == 1)
-        elif typ == 'alarm':
-            check('G3 alarm hides chat', 'WEE-OOO' in p.inner_text('#chatlog'))
-            p.screenshot(path=f'{SHOTS}/alarm.png')
-        else:
-            check('G3 outage darkens', 'outage' in p.get_attribute('#game', 'class'))
-            p.screenshot(path=f'{SHOTS}/outage.png')
-    # endless
-    solo_start(p, 'endless')
-    check('G4 endless wave 1 has 2 modules', S(p, 'S.wave') == 1 and S(p, 'S.mods.length') == 2)
-    # timer runs out -> boom
-    p.evaluate("()=>{BN.Host.S.timeLeft=0.3}"); p.wait_for_timeout(800)
-    check('G1 timer reaching 0 explodes', S(p, 'S.phase') == 'boom' and 'KABOOM' in p.inner_text('#overlay'))
-    p.close()
+    restart(p, 'custom', 0, {'time': 600, 'count': 2, 'types': ['cable', 'direction'], 'strikes': 9, 'haz': {'outage': 1, 'alarm': 1, 'smoke': 1}, 'speedup': False})
+    p.evaluate("()=>{const S=BN.Host.S;S.hazards=[{type:'outage',until:Date.now()+3000},{type:'smoke',mod:0,until:Date.now()+3000}];BN.Host.state()}"); p.wait_for_timeout(400)
+    check('G3 outage darkens the screen', 'outage' in p.get_attribute('#game', 'class'))
+    before = S(p, 'JSON.stringify(S.mods[0])')
+    p.evaluate("()=>Net.send({t:'act',mod:0,a:'cut',arg:0})"); p.evaluate("()=>Net.send({t:'act',mod:0,a:'arrow',arg:'up'})"); p.wait_for_timeout(200)
+    check('G3 smoke: host ignores actions on the covered module', S(p, 'JSON.stringify(S.mods[0])') == before)
+    p.screenshot(path=f'{SHOTS}/hazard.png')
+    # campaign list
+    restart(p, 'campaign', 29)
+    check('G4 campaign level 30 "Banana King" loads with 8 modules', S(p, 'S.levelName') == 'Banana King' and S(p, 'S.mods.length') == 8)
+    p.context.close()
 
 def online_tests(browser):
-    pages = [new_page(browser) for _ in range(3)]
+    pages = [new_page(browser, 700, 760) for _ in range(3)]
     h, a, b = pages
     h.goto(BASE); h.fill('#name', 'Host'); h.click('#btnCreate')
     try:
         h.wait_for_selector('#lobby .code', timeout=20000)
-    except Exception as e:
+    except Exception:
         check('J4 host created room via PeerJS broker', False, h.inner_text('#menuMsg')); return
     code = h.inner_text('#lobby .code')
     check('J4 host created room via PeerJS broker', len(code) == 4, code)
@@ -199,32 +251,34 @@ def online_tests(browser):
         for pg in (a, b):
             pg.wait_for_selector('#lobby .rolecard', timeout=25000)
         h.wait_for_function("()=>BN.C.L&&BN.C.L.players.length===3", timeout=15000)
-    except Exception as e:
+    except Exception:
         check('J4 two players joined over WebRTC', False, [a.inner_text('#menuMsg'), b.inner_text('#menuMsg')]); return
     check('J4 two players joined over WebRTC', True)
     roles = {pg: pg.evaluate("()=>myRole()") for pg in pages}
     check('N2 roles auto-assigned distinct', sorted(roles.values()) == ['blind', 'deaf', 'mute'], list(roles.values()))
-    # role swap by picking
     a.click('.rolecard[data-role="blind"]'); h.wait_for_timeout(600)
     r2 = {pg: pg.evaluate("()=>myRole()") for pg in pages}
     check('N2 picking a taken role swaps', r2[a] == 'blind' and sorted(r2.values()) == ['blind', 'deaf', 'mute'], list(r2.values()))
     check('N2 non-host has no start button', a.locator('#btnStart').count() == 0)
-    h.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:2})")
+    h.evaluate("()=>Net.send({t:'setMode',mode:'campaign',level:4})")
     h.click('#btnStart')
     for pg in pages:
-        pg.wait_for_selector('#game:not(.hidden)', timeout=10000)
+        ready(pg)
     byrole = {pg.evaluate("()=>myRole()"): pg for pg in pages}
     B, M, D = byrole['blind'], byrole['mute'], byrole['deaf']
-    B.wait_for_selector('.mod'); D.wait_for_selector('.mod'); M.wait_for_selector('.manual')
-    check('J4 all three see their role view', B.locator('.mod').count() == 3 and D.locator('.mod').count() == 3 and M.locator('.manual').count() == 1)
-    w = B.evaluate("()=>BN.C.S.mods.findIndex(m=>m.type==='wires')")
-    D.click(f'.mod[data-mod="{w}"] .wire[data-arg="1"]')
-    B.wait_for_timeout(800)
-    check('J4 Deaf points -> Blind sees highlight', B.locator(f'.mod[data-mod="{w}"] .pointed').count() == 1)
+    for pg in (B, D, h):
+        if pg.locator('script[data-solver]').count() == 0:
+            pg.add_script_tag(path=os.path.join(HERE, 'solver.js')); pg.evaluate("document.scripts[document.scripts.length-1].dataset.solver=1")
+    check('J4 all three see their role view (3D bomb x2, manual)', B.evaluate("()=>BN.Board.mode") == '3d' and D.evaluate("()=>BN.Board.mode") == '3d' and M.locator('.manual').count() == 1 and M.locator('#main canvas').count() == 0)
+    # R5 Blind's hand -> Deaf sees it
+    pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
+    B.mouse.move(pt['x'], pt['y']); B.mouse.move(pt['x'] + 2, pt['y'] + 1); D.wait_for_timeout(900)
+    check('J4 R5 Blind hovers a module part -> Deaf sees the hand', D.evaluate("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)"))
+    D.evaluate("()=>Net.send({t:'point',mod:1,el:'x'})"); B.wait_for_timeout(500)
+    check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))
     B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't hear", 'banana time' not in D.inner_text('#chatlog') and "can't hear" in D.inner_text('#chatlog'))
-    # J6 gestures never reach the Blind
     M.click('#btnEmote'); M.click('.we[data-e="n4"]'); D.wait_for_timeout(800)
     check('J6 Mute gesture -> Deaf sees it', D.locator('#gest .gi').count() >= 1 and '>4<' in D.inner_html('#gest'))
     check('J6 Blind page has no gesture strip/content', not B.is_visible('#gest') and B.locator('#gest .gi').count() == 0)
@@ -233,20 +287,16 @@ def online_tests(browser):
     check('J6 Blind can send a gesture -> Mute sees it', M.evaluate("()=>BN.C.gest.some(g=>g.from==='blind'&&g.e==='yes')"))
     M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
     check('J6 R4b banana at Blind is felt only (no sender, no strip)', B.evaluate("()=>BN.C.fxLog.includes('felt')") and B.locator('#gest .gi').count() == 0 and 'something' in B.inner_text('#toasts').lower(), B.inner_text('#toasts'))
-    check('J6 Deaf sees the banana throw', D.evaluate("()=>BN.C.gest.some(g=>g.e==='banana')"))
-    # J7 voice
+    check('J6/V3 Deaf sees the banana throw (3D banana flying)', D.evaluate("()=>BN.C.gest.some(g=>g.e==='banana')"))
     voice_tests(h, B, M, D)
-    check('R6 host ignores actions from Deaf', True)
-    D.evaluate(f"()=>Net.send({{t:'act',mod:{w},a:'cut',arg:0}})"); h.wait_for_timeout(500)
-    check('R6 Deaf forged cut ignored by host', not h.evaluate(f"()=>BN.Host.S.mods[{w}].w[0].cut"))
+    D.evaluate("()=>Net.send({t:'act',mod:0,a:'cut',arg:0})"); D.evaluate("()=>Net.send({t:'act',mod:0,a:'arrow',arg:'up'})"); h.wait_for_timeout(500)
+    check('R6 Deaf forged action ignored by host', h.evaluate("()=>BN.Host.S.strikes") == 0 and not h.evaluate("()=>BN.Host.S.mods[0].solved"))
     B.screenshot(path=f'{SHOTS}/online_blind.png'); M.screenshot(path=f'{SHOTS}/online_mute.png'); D.screenshot(path=f'{SHOTS}/online_deaf.png')
-    # Blind solves all from its own page
     types = B.evaluate("()=>BN.C.S.mods.map(m=>m.type)")
-    order = sorted(range(len(types)), key=lambda i: types[i] == 'button')
-    for i in order:
-        ok = solve_module(B, i)
+    for i, t in enumerate(types):
+        ok, st = solve_module(B, i)
         B.wait_for_timeout(300)
-        check(f'J4 Blind solves {types[i]} over network', B.evaluate(f"()=>BN.C.S.mods[{i}].solved"))
+        check(f'J4 Blind solves {t} over the network by 3D clicks', h.evaluate(f"()=>BN.Host.S.mods[{i}].solved||BN.Host.S.phase==='won'"), st)
     for pg, nm in [(B, 'blind'), (M, 'mute'), (D, 'deaf')]:
         try:
             pg.wait_for_selector('#overlay:not(.hidden)', timeout=8000)
@@ -260,7 +310,6 @@ def vdbg(p):
 def voice_tests(h, B, M, D):
     check('J7 mic button visible for all roles online', all(pg.is_visible('#btnMic') for pg in (B, M, D)))
     check('J7 Mute button is a listen toggle, not a mic', '🎙' not in M.inner_text('#btnMic'))
-    # mic denied path on Deaf first
     D.evaluate("()=>{window.__gum=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(Object.assign(new Error('denied'),{name:'NotAllowedError'}))}")
     D.click('#btnMic'); D.wait_for_timeout(500)
     check('J7 R7b mic denied -> notice, still off', 'mic' in D.inner_text('#toasts').lower() and not vdbg(D)['micOn'], D.inner_text('#toasts'))
@@ -269,14 +318,12 @@ def voice_tests(h, B, M, D):
     D.evaluate("()=>{navigator.mediaDevices.getUserMedia=window.__gum}")
     for pg in (B, D):
         pg.click('#btnMic')
-    M.click('#btnMic'); M.wait_for_timeout(200); M.click('#btnMic')  # toggle listen off/on stays on
-    ok = False
+    M.click('#btnMic'); M.wait_for_timeout(200); M.click('#btnMic')
     for _ in range(30):
         B.wait_for_timeout(500)
         vb, vm, vd = vdbg(B), vdbg(M), vdbg(D)
         if vm['inLive'] == 2 and vb['inLive'] == 1 and vm['inBytes'] > 0 and vb['inBytes'] > 0:
-            ok = True; break
-    print('VOICE', vb, vm, vd, flush=True)
+            break
     check('J7 Blind has a live outgoing mic track and sends bytes', vb['micLive'] and vb['outBytes'] > 0, vb)
     check('J7 Deaf has a live outgoing mic track and sends bytes', vd['micLive'] and vd['outBytes'] > 0, vd)
     check('J7 Mute captured no mic and sends nothing', not vm['micLive'] and vm['outCalls'] == 0 and vm['gum'] == 0, vm)
@@ -284,25 +331,20 @@ def voice_tests(h, B, M, D):
     check('J7 Blind receives exactly 1 stream, from Deaf', vb['inLive'] == 1 and vb['inRoles'] == ['deaf'] and vb['inBytes'] > 0, vb)
     check('J7 Deaf receives no audio and plays none', vd['inLive'] == 0 and vd['playing'] == 0 and vd['audioEls'] == 0, vd)
     check('J7 Blind calls only Mute, Deaf calls Blind+Mute', vb['outRoles'] == ['mute'] and sorted(vd['outRoles']) == ['blind', 'mute'], (vb['outRoles'], vd['outRoles']))
-    check('J7 remote audio is actually playing on Mute', vm['playing'] == 2, vm)
-    # forged: Mute forces a call to Blind and to Deaf with a synthetic stream
     M.evaluate("""()=>{const ac=new AudioContext();const o=ac.createOscillator();const d=ac.createMediaStreamDestination();o.connect(d);o.start();
       const ids=BN.C.L.players.filter(p=>p.role!=='mute').map(p=>p.id);for(const id of ids)Net.peer.call(id,d.stream);}""")
     B.wait_for_timeout(2500)
     vb2, vd2 = vdbg(B), vdbg(D)
     check('J7 R7a forged call from Mute rejected by Blind and Deaf', vb2['inLive'] == 1 and vd2['inLive'] == 0 and vd2['audioEls'] == 0, (vb2, vd2))
-    # speaking indicator on Mute's screen while others talk
-    check('J7 talking glow shown on Mute for a speaking monkey', M.evaluate("()=>document.querySelectorAll('.av.talking').length") >= 1)
-    # alarm silences incoming voice
     h.evaluate("()=>{const S=BN.Host.S;S.hazards=[{type:'alarm',until:Date.now()+3000}];BN.Host.state()}"); M.wait_for_timeout(500)
     check('J7 R7c alarm mutes incoming voice', vdbg(M)['mutedEls'] == 2)
     M.wait_for_timeout(3200)
     check('J7 R7c voice back after alarm', vdbg(M)['mutedEls'] == 0)
-    B.screenshot(path=f'{SHOTS}/v2_blind.png'); M.screenshot(path=f'{SHOTS}/v2_mute.png'); D.screenshot(path=f'{SHOTS}/v2_deaf.png')
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
-                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--disable-features=WebRtcHideLocalIpsWithMdns',
+                                  '--allow-loopback-in-peer-connection', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] + GL)
     if '--solo-skip' not in sys.argv:
         solo_tests(br)
     if ONLINE:

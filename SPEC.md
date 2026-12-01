@@ -1,48 +1,89 @@
-# BOMBANANA fan replica – spec
+# BOMBANANA fan replica – spec (v2: real-game modules + 3D)
 
-Unofficial browser fan replica of a 3-player co-op bomb defusal game. Original code and art.
-Static site (no build step), WebRTC P2P via PeerJS public broker, host-authoritative.
+Unofficial browser fan replica of BOMBANANA! (Lefto Studio, Steam app 4656000), a 3-player co-op bomb defusal game.
+Original code and art, no assets from the real game. Static site (no build step), WebRTC P2P via PeerJS, host-authoritative.
+Mechanics researched from the fan wiki bombanana.cc (guide, roles, 19 module pages, v1.1.0 "MAYDAY") on 1 Dec 2026.
 
-## Roles (R)
-- R1 🙈 Blind: only role that can act on the bomb (cut, press, hold, move). Sees shapes/positions; all bomb colors are one grey, no text, no digits (serial/labels/timer/module names scribbled; numbers shown as dots).
-- R2 🙊 Mute: sees only the manual (rules generated per bomb), timer and strikes. Can read chat. Cannot type (no chat input).
-- R3 🙉 Deaf: sees bomb in full color/text, cannot act; tapping a bomb element sends a pointer highlight to everyone. Can type chat, but sees other roles' chat as "can't hear".
-- R4 Everyone can send gestures (emote wheel: gestures, actions, numbers, color cards, banana throw/slap at a target). Only Mute and Deaf SEE gestures.
-- R4a Blind sees NO gestures: no gesture strip, no gesture bubbles, no gesture content anywhere on its screen. Enforced twice: the host never forwards emote content to a Blind peer (online), and the client never renders gestures while its role is Blind (also in Solo test view-as-Blind).
-- R4b A banana/slap aimed at the Blind is still FELT: the host sends Blind only `{k:'felt',e:'banana'|'slap'}` (no sender, no other content) → screen shake + "something hit you" toast.
-- R5 Blind can toggle point mode to point instead of act.
-- R7 Voice chat (WebRTC audio via PeerJS media calls), following the monkeys: 🙈 Blind talks + hears, 🙊 Mute hears only (mic is never captured or sent), 🙉 Deaf talks but hears nobody (receives no audio). Effective links: Blind→Mute, Deaf→Blind, Deaf→Mute.
-- R7a The host computes the links from the roles at game start (`S.voice=[{from,to}]` by peer id, recomputed if a player joins/leaves mid-game). Speakers call only their listed listeners with a one-way mic stream; listeners answer receive-only and REJECT any call that is not in `S.voice` or arrives while their own role can't hear.
-- R7b Mic starts OFF; the 🎙️ button (user gesture) asks for permission. Denied/unsupported mic → short notice, text chat keeps working. Mute's button toggles listening (🔈/🔇) instead. Remote audio playback is (re)started on taps for mobile autoplay rules. Avatars glow while that monkey is talking (only for streams you actually receive, plus your own mic).
-- R7c Alarm hazard (G3) also silences incoming voice for its 7 s on every listener ("nobody can hear anything").
-- R7d Voice only runs during a game (not lobby, not solo test). Routing follows roles as fixed at game start.
-- R6 Host rejects actions/chat/points from roles that are not allowed (server-side check).
+## Roles (R) – as in the real game
+- R1 🙈 Blind: the ONLY one who touches the bomb. Sees every module as white outlines on black: no colours, no screens, no timer digits.
+  Reads Braille (numbers only Blind can read: shown to Blind as dots + the digit). Hears module sounds (Soundboard, Symbol, Morse beeps;
+  shown to Blind only as ♪ cues + WebAudio). Sees things only touch reveals: the red dot (Maze), the heated part (Monkey-Says, red), the ringing
+  buttons (Alarm). Talks (chat + voice). Sees NO gestures (R4a).
+- R2 🙊 Mute: sees ONLY the manual (pages regenerated per bomb), timer and strikes; never the bomb. Hears (reads chat, hears voice). Can't talk:
+  gesture wheel + number wheel only.
+- R3 🙉 Deaf: sees the bomb in full colour (lights, screens, colours, which part Blind's hand is on), sees gestures. Can't read Braille (sees the dots,
+  never the number), can't hear (no module sounds, chat of others hidden, no voice). Can't touch the bomb. Talks (chat + voice).
+- R4 Gestures (real wheels): gesture wheel 👍 yes, 👎 no, 🫵 "name the colours one by one", 🤫 wait, 🔄 next/again, 🤔 confused, 🖕 rude,
+  directions ⬆️⬇️⬅️➡️; number wheel 1–10 (no 0; team convention 10 = 0). Plus fan extras: 🍌 banana throw and 🖐️ slap at a monkey.
+  No colour cards (in the real game Mute can't show colours: Deaf asks colour by colour, Mute answers 👍/👎).
+- R4a Blind sees NO gestures (host never forwards them; client never renders them as Blind, also in Solo view-as-Blind).
+- R4b A banana/slap aimed at Blind is only FELT: host sends `{k:'felt',e}` (no sender) → shake + toast.
+- R5 Blind's hand: Blind "feels" an element (mouse hover, or tap in ✋ Feel mode on phones) → Deaf sees Blind's hand on that part (🖐 marker),
+  Blind hears that element's sound if it is the sounding one. Feeling never changes the bomb. Deaf can no longer point for Blind (not in the real game).
+- R6 Host rejects bomb actions from anyone but Blind, chat from Mute, feel from anyone but Blind.
+- R7 Voice chat (from v1, unchanged): Blind talks + hears, Mute hears only, Deaf talks but hears nobody → links Blind→Mute, Deaf→Blind, Deaf→Mute.
+  R7a host computes `S.voice` links at game start; listeners reject calls not in it. R7b mic off until 🎙️ tapped; denied mic → notice. R7c alarm
+  hazard silences voice. R7d voice only during online games.
 
-## Modules (M) – rules regenerated per bomb from a seed
-- M1 Wires (3–6): first matching rule picks the wire; wrong cut = strike.
-- M2 Button: tap vs hold by rules; held strip color → release digit in timer.
-- M3 Symbol keypad: one manual column contains all 4 symbols; press in column order.
-- M4 Simon: flashed color → press color, table by serial vowel × strikes; sequence grows per stage.
-- M5 Invisible maze: 6 mazes in manual identified by 2 circle markers; wall bump = strike.
-- M6 Every generated module has exactly one valid solution reachable by following the manual (unit tested over many seeds).
+## Modules (M) – the real game's modules; manual tables are random per bomb (seeded)
+Normal modules (finish when their rule is completed), positions always counted left→right / top→bottom:
+- M1 Cable (easy): 3–4 cables + light. Manual: cable count (row) × light colour (col) → cable colour to cut (present exactly once). Wrong cut = strike.
+- M2 Calculator (easy): screen "a + b" (Deaf only), keys 0–9 with Braille digits in shuffled positions (Blind only). Stage 1: type the result
+  (checked when as many digits as the result). Then a light turns on: manual even/odd × light colour → digit; stage 2: press it.
+- M3 Direction (easy): Braille number 1–6 in the middle (Blind only), light (Deaf). Manual number × colour → arrow. 4 rounds, progress lights.
+- M4 Color Slider (easy): 4 coloured sliders with arrows at both ends. Manual: each colour → up or down. Correct → side light green (Deaf);
+  wrong → strike, slider back to the middle.
+- M5 Soundboard (medium): 3×3 coloured buttons with Braille digits 1–9; one button sounds (Blind hears it when touching it). Manual: Braille number (row)
+  × colour of the sounding button (col) → 3×3 pattern of X; press every X position (any order). Non-X press = strike. 2 stages (new sounding button).
+- M6 Symbol (medium): pointer over 4 symbols (look-alikes: filled/hollow star, sharp/round hourglass, slashed circle, ring-in-circle…), 3 coloured buttons,
+  4 stage blocks. Blind turns the pointer until the symbol sounds; Deaf describes it; manual symbol (row) × stage (col) → button colour. Wrong = strike and
+  the module resets to stage 1.
+- M7 Piano (medium): 7 keys labelled note+number (Braille, Blind only; key order reshuffled every stage), round light (Deaf). Manual number × light colour
+  (yellow, green, red, blue) → 4 notes; play them in order. Wrong note = strike, stage input restarts. 4 stages.
+- M8 Monkey-Says (hard): round button in 4 coloured parts; one part is hot (Blind sees it red). Manual hot colour (col) × stage (row) → answer colour.
+  Stage k = press the answers of stages 1..k in order. Wrong = strike, current stage input restarts (completed stages kept). 4 stages.
+- M9 Morse (hard): 4 digit boxes with ▲ above (each press +1, 9→0) and Enter. Each box's Morse code plays in turn (Blind hears; Deaf sees that box lit
+  green). Manual: digit → dot/dash pattern (random per bomb). Enter with all 4 right = solved, else strike.
+- M10 Maze (hard): 6×6 pegs, red dot (Blind only), green light (Deaf only), Braille maze number (Blind only), 4-way button. Manual: 6 numbered mazes
+  with walls. Walking into a wall = strike. Dot on the green light = solved.
+- M11 Switch (hard): 4 switches with Braille numbers 0–9 (Blind), 4 lights in a colour order (Deaf), Enter. Manual: one table per colour sequence;
+  per switch column, first matching condition (odd/even, digit list, >5/<5, > or < the number under a coloured light) gives up/down. Enter = check.
+Chaos modules (never "solved"; need attention until the bomb is defused; a failure = strike, then they reset):
+- M12 Pressure: needle rises; Blind presses the big button to lower it. Full = strike.
+- M13 Slider: handle drifts to the red end; Blind pulls it back. Red end = strike.
+- M14 Alarm: now and then 1–3 of 9 buttons ring (red, Blind only); Blind presses all within 10 s or strike. Deaf sees only the green screen.
+- M15 Balance: needle drifts; Blind nudges it left/right. Edge = strike.
+- M16 Every generated module is solvable by following only the manual + what the roles can see (unit-tested over many seeds by a solver that uses
+  `plan()` built from the manual tables); chaos modules are deterministic in time (`p0 + rate·(t−t0)`), so clients animate without extra traffic.
+- Not replicated: the 4 MAYDAY v1.1.0 modules (Buttons, Hot Buttons, Rotation, Lock): the wiki only publishes one-line goals, not their manual tables.
 
 ## Game (G)
-- G1 Timer counts down; strikes speed it up (+25%/strike, optional in custom). 0:00 → boom.
-- G2 Strikes ≥ limit → boom. All modules solved → won.
-- G3 Hazards: outage (dark screens 9 s), alarm (chat hidden/disabled 7 s), smoke (one module covered and unclickable 11 s).
-- G4 Modes: Campaign 10 levels (progress in localStorage), Endless waves (auto next wave, best score), Custom (timer, module count, types, strikes, simon length, hazards, speed-up).
+- G1 Timer counts down; optional speed-up per strike (+25%). 0:00 → boom. G2 strikes ≥ limit → boom; all normal modules solved → won.
+- G3 Hazards: 🌑 power outage (screens dark 9 s; real game), fan extras 🚨 siren (chat + voice off 7 s) and 💨 smoke (one module covered 11 s).
+- G4 Modes: Campaign 30 levels like the real game (modules introduced easy → medium → hard → chaos; progress in localStorage), Endless waves,
+  Custom (timer, module count, module types incl. chaos, strikes, hazards, speed-up).
+
+## Views (V)
+- V1 3D (default when WebGL works): Three.js (vendored ES module, no build) low-poly bomb on a table, modules mounted on the front and back faces,
+  timer + strike lights on top. Drag rotates, wheel/pinch zooms, ⟲ flips to the back. Taps hit modules by raycasting (uv → module hit regions).
+- V2 Blind's 3D is a "white outline" world: black background, grey/white edges only, no colour anywhere, module faces drawn as outlines.
+- V3 The other two monkeys sit at the table as low-poly avatars (blindfold / taped mouth / ear muffs); gestures pop above them (not for Blind);
+  bananas fly in 3D.
+- V4 2D fallback (toggle 🧊/🟦, auto when WebGL is missing): the same module faces drawn flat on canvases with the same hit regions, so 2D and 3D share
+  one drawing + input path. Light for weak phones.
+- V5 Mute's screen is the manual (DOM pages per module present on the bomb), as in the real game.
+- V6 Hidden fan easter eggs exist (Hearts2Hearts photos). Not documented here on purpose.
 
 ## Multiplayer (N)
-- N1 Host creates a 4-letter room; share link `?room=CODE` prefills join.
-- N2 Max 3 players; role pick (swap) or random; start only with 3 distinct roles.
-- N3 Solo test: one device, switch between the 3 views mid-game.
+- N1 Host creates a 4-letter room; `?room=CODE` link. N2 max 3 players, distinct roles to start. N3 Solo test: switch views mid-game.
 
-## User journeys validated by e2e (tests/e2e.py)
-- J1 Solo: campaign L1 → cut correct wire as Blind → "BOMB DEFUSED".
-- J2 Solo: custom 1 strike → wrong action → "KABOOM".
-- J3 Solo: each role's restrictions (Blind has no colors/text, Mute has manual + no chat input, Deaf can't act).
-- J4 Online: 3 pages, host creates, 2 join via PeerJS, pick roles, start, Deaf points → Blind sees highlight, Blind chat → Mute reads / Deaf can't, emote arrives, Blind solves → all see win.
-- J6 Online: Mute sends a gesture → Deaf sees it; Blind's page has no gesture strip/content and its client never received the emote; a banana at Blind arrives only as a 'felt' hit.
-- J7 Online voice (fake mic): Blind and Deaf have a live outgoing mic track with bytes flowing; Mute captured no mic and sends nothing; Mute receives 2 streams, Blind 1 (from Deaf), Deaf 0 and plays no remote audio; a forged call from Mute is rejected; mic-denied shows a notice and chat still works.
-- J8 Solo: view-as-Blind shows no gestures (strip hidden, no content), switching back to Mute shows them again.
-- J5 Solve every module type through the UI (wires, button tap/hold, keypad, simon, maze).
+## User journeys validated by e2e (tests/e2e.py; real mouse clicks at projected positions)
+- J1 Solo: campaign L1 (Cable) → Blind cuts the right cable by clicking it in 3D → "BOMB DEFUSED"; next level loads L2.
+- J2 Solo: custom 1 strike → wrong input → "KABOOM".
+- J3 Solo: role views: Blind 3D has no colour pixels on module faces and no timer digits; Deaf sees colours; Mute sees manual only, no chat input.
+- J5 Solo: every normal module type solved through clicks in 3D, and chaos modules serviced (pressure/slider/balance/alarm) without strikes.
+- J9 2D fallback: the same bomb solvable by clicking flat canvases; toggling 3D↔2D keeps the game state.
+- J4 Online: 3 browsers via PeerJS: create/join, roles, start, Blind feels → Deaf sees hand marker, Blind chat → Mute reads / Deaf can't, gesture → Deaf
+  sees, Blind solves → all see the win.
+- J6/J7/J8 from v1 (gestures hidden from Blind, voice routing, solo view-as-Blind) keep passing.
+- J10 Phone (touch, 390×844): tap-to-act in 3D, drag rotates without acting, feel mode tap doesn't act.

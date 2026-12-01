@@ -1,78 +1,136 @@
-// node tests/core.test.js  – unit tests for rule generation & host actions (spec M6, G1, G2)
+// node tests/core.test.js  – unit tests for the real-game modules (SPEC M1-M16, G1-G4) and senses routing (R4a/R4b/R7)
 const assert=require('assert');
 const C=require('../core.js');
+const Mo=require('../modules.js');
+const {solve}=require('./solver.js');
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok -',name);};
+const NORMAL=Mo.NORMAL_TYPES,CHAOS=Mo.CHAOS_TYPES;
+function mkState(cfg,seed){const c=C.mkCfg(cfg);const b=C.newBomb(c,seed);const S={phase:'play',rules:b.rules,mods:b.mods,strikes:0,timeLeft:300,rate:1,cfg:c};C.startBomb(S,1000);return S;}
+// run actions like the host does; returns the results
+function run(S,m,acts,now){return acts.map(([a,arg])=>{const r=C.ACT[m.type](m,a,arg,S,now||5000);if(r==='solve')m.solved=true;if(r==='strike')S.strikes++;return r;});}
 
-t('every wires module solution is a valid uncut index',()=>{
-  for(let s=1;s<500;s++){const b=C.newBomb(C.mkCfg({count:4,types:['wires']}),s);
-    for(const m of b.mods){assert(m.sol>=0&&m.sol<m.w.length,'seed '+s);}}
+t('M: the 11 normal + 4 chaos modules of the real game exist',()=>{
+  assert.deepStrictEqual(NORMAL.slice().sort(),['cable','calculator','colorslider','direction','maze','monkey','morse','piano','soundboard','switch','symbol']);
+  assert.deepStrictEqual(CHAOS.slice().sort(),['alarm','balance','drift','pressure']);
 });
-t('keypad: exactly one manual column contains all 4 symbols, order follows it',()=>{
-  for(let s=1;s<500;s++){const b=C.newBomb(C.mkCfg({count:2,types:['keypad']}),s);
-    for(const m of b.mods){const cols=b.rules.keypad.cols.filter(c=>m.syms.every(x=>c.includes(x)));
-      assert.strictEqual(cols.length,1,'seed '+s);
-      const exp=m.syms.slice().sort((a,b)=>cols[0].indexOf(a)-cols[0].indexOf(b));assert.deepStrictEqual(m.order,exp);}}
-});
-t('maze: goal reachable, markers unique per maze',()=>{
-  for(let s=1;s<300;s++){const b=C.newBomb(C.mkCfg({count:1,types:['maze']}),s);const m=b.mods[0];
-    const firsts=b.rules.maze.mazes.map(z=>z.m[0]);assert.strictEqual(new Set(firsts).size,6);
-    const cells=b.rules.maze.mazes[m.mz].cells;const seen=new Set([m.me]);const q=[m.me];
-    while(q.length){const c=q.shift();for(const [d,[dx,dy,bit]] of Object.entries({up:[0,-1,1],right:[1,0,2],down:[0,1,4],left:[-1,0,8]})){if(cells[c]&bit){const nn=c+dx+dy*6;if(!seen.has(nn)){seen.add(nn);q.push(nn);}}}}
-    assert(seen.has(m.goal),'seed '+s);}
-});
-function mkState(cfg,seed){const b=C.newBomb(C.mkCfg(cfg),seed);return {phase:'play',edge:b.edge,rules:b.rules,mods:b.mods,strikes:0,timeLeft:300,rate:1,cfg:C.mkCfg(cfg)};}
-t('wires: right cut solves, wrong cut strikes',()=>{
-  const S=mkState({count:1,types:['wires']},5);const m=S.mods[0];
-  const wrong=m.sol===0?1:0;assert.strictEqual(C.ACT.wires(m,'cut',wrong,S),'strike');
-  assert.strictEqual(C.ACT.wires(m,'cut',wrong,S),null,'already cut');
-  assert.strictEqual(C.ACT.wires(m,'cut',m.sol,S),'solve');
-});
-t('keypad: correct order solves, wrong strikes',()=>{
-  const S=mkState({count:1,types:['keypad']},9);const m=S.mods[0];
-  const idx=s=>m.syms.indexOf(s);
-  assert.strictEqual(C.ACT.keypad(m,'press',idx(m.order[1]),S),'strike');
-  for(let i=0;i<3;i++)assert.strictEqual(C.ACT.keypad(m,'press',idx(m.order[i]),S),'ok');
-  assert.strictEqual(C.ACT.keypad(m,'press',idx(m.order[3]),S),'solve');
-});
-t('simon: following the manual table solves; table depends on strikes',()=>{
-  for(let s=1;s<60;s++){const S=mkState({count:1,types:['simon'],simonLen:4},s);const m=S.mods[0];
-    const tbl=S.rules.simon[C.edgeVowel(S.edge)?'v':'n'][0];const posOf=c=>Object.keys(m.pos).find(p=>m.pos[p]===c);let res;
-    for(let st=1;st<=m.seq.length;st++)for(let i=0;i<st;i++)res=C.ACT.simon(m,'press',posOf(tbl[m.seq[i]]),S);
-    assert.strictEqual(res,'solve','seed '+s);}
-});
-t('maze: wall bump strikes, path solves',()=>{
-  const S=mkState({count:1,types:['maze']},3);const m=S.mods[0];const cells=S.rules.maze.mazes[m.mz].cells;
-  const D={up:[0,-1,1],right:[1,0,2],down:[0,1,4],left:[-1,0,8]};
-  const blocked=Object.keys(D).find(d=>!(cells[m.me]&D[d][2]));
-  if(blocked){const before=m.me;assert.strictEqual(C.ACT.maze(m,'move',blocked,S),'strike');assert.strictEqual(m.me,before);}
-  // BFS path
-  const prev={[m.me]:null};const q=[m.me];while(q.length){const c=q.shift();for(const d in D){if(cells[c]&D[d][2]){const nn=c+D[d][0]+D[d][1]*6;if(!(nn in prev)){prev[nn]=[c,d];q.push(nn);}}}}
-  const path=[];let c=m.goal;while(prev[c]){path.unshift(prev[c][1]);c=prev[c][0];}
-  let r;for(const d of path)r=C.ACT.maze(m,'move',d,S);assert.strictEqual(r,'solve');
-});
-t('button: tap solves for tap; hold needs right digit',()=>{
-  let found=0;
-  for(let s=1;s<200&&found<3;s++){const S=mkState({count:1,types:['button']},s);const m=S.mods[0];
-    if(m.sol==='tap'){C.ACT.button(m,'down',null,S,1000);assert.strictEqual(C.ACT.button(m,'up',null,S,1300),'solve');found|=1;}
-    else{C.ACT.button(m,'down',null,S,1000);const R=S.rules.button.strip;const d=R[m.strip]!==undefined?R[m.strip]:R.other;
-      S.timeLeft=d*10+0.5; // e.g. "0:41" contains d? use m:ss
-      S.timeLeft=60+d; // "1:0d"
-      assert.strictEqual(C.ACT.button(m,'up',null,S,3000),'solve');
-      C.ACT.button(m,'down',null,S,4000);assert.strictEqual(C.ACT.button(m,'up',null,S,4100),'strike','tap on hold = strike');found|=2;}
+t('M16 every normal module is solved by following the manual only (300 seeds each, no strikes)',()=>{
+  for(const type of NORMAL)for(let s=1;s<=300;s++){
+    const S=mkState({mods:[type,type]},s);
+    for(const m of S.mods){const res=run(S,m,solve(m,S));
+      assert(res.length>0,type+' seed '+s+' empty plan');
+      assert(!res.includes('strike')&&!res.includes(null),type+' seed '+s+' '+res.join(','));
+      assert.strictEqual(res[res.length-1],'solve',type+' seed '+s);assert.strictEqual(res.filter(x=>x==='solve').length,1);}
   }
-  assert.strictEqual(found,3);
 });
-t('manual never repeats the same condition twice',()=>{
-  for(let s=1;s<300;s++){const R=C.genRules(require('../core.js').RNG(s));
-    for(const n of [3,4,5,6]){const k=R.wires[n].cl.map(c=>JSON.stringify(c.cond));assert.strictEqual(new Set(k).size,k.length);}
-    const b=R.button.cl.map(c=>JSON.stringify(c.cond));assert.strictEqual(new Set(b).size,b.length);}
+t('M1 cable: answer colour present exactly once, 3-4 cables; wrong cut = strike, cut twice = ignored',()=>{
+  for(let s=1;s<400;s++){const S=mkState({mods:['cable']},s);const m=S.mods[0];const c=S.rules.cable[m.cables.length][m.light];
+    assert(m.cables.length===3||m.cables.length===4);assert.strictEqual(m.cables.filter(x=>x===c).length,1,'seed '+s);}
+  const S=mkState({mods:['cable']},3);const m=S.mods[0];const ans=solve(m,S)[0][1];const wrong=ans===0?1:0;
+  assert.deepStrictEqual(run(S,m,[['cut',wrong],['cut',wrong]]),['strike',null]);assert.deepStrictEqual(run(S,m,[['cut',ans]]),['solve']);
 });
-t('campaign has 10 levels with rising module counts',()=>{
-  assert.strictEqual(C.CAMPAIGN.length,10);
-  for(let i=1;i<10;i++)assert(C.CAMPAIGN[i].count>=C.CAMPAIGN[i-1].count);
+t('M2 calculator: 2-digit sum; wrong entry = strike and entry resets; wrong lookup digit = strike',()=>{
+  for(let s=1;s<200;s++){const m=mkState({mods:['calculator']},s).mods[0];assert(m.a+m.b>=10&&m.a+m.b<=99);}
+  const S=mkState({mods:['calculator']},4);const m=S.mods[0];const sum=String(m.a+m.b);const bad=(+sum[1]+1)%10;
+  assert.deepStrictEqual(run(S,m,[['key',m.keys.indexOf(+sum[0])],['key',m.keys.indexOf(bad)]]),['ok','strike']);assert.strictEqual(m.entry,'');assert.strictEqual(m.stage,1);
+  const plan=solve(m,S);run(S,m,plan.slice(0,2));assert.strictEqual(m.stage,2);
+  const want=S.rules.calculator[(m.a+m.b)%2?'odd':'even'][m.light];assert.deepStrictEqual(run(S,m,[['key',m.keys.indexOf((want+1)%10)]]),['strike']);
 });
-t('fmtTime',()=>{assert.strictEqual(C.fmtTime(61),'1:01');assert.strictEqual(C.fmtTime(0.2),'0:01');assert.strictEqual(C.fmtTime(-3),'0:00');});
-
+t('M3 direction: 4 rounds, wrong arrow = strike and round stays',()=>{
+  const S=mkState({mods:['direction']},5);const m=S.mods[0];const right=S.rules.direction[m.nums[0]][m.lights[0]];
+  const wrong=['up','right','down','left'].find(d=>d!==right);assert.deepStrictEqual(run(S,m,[['arrow',wrong]]),['strike']);assert.strictEqual(m.round,0);
+  assert.deepStrictEqual(run(S,m,solve(m,S)),['ok','ok','ok','solve']);
+});
+t('M4 color slider: wrong way = strike and slider stays in the middle',()=>{
+  const S=mkState({mods:['colorslider']},6);const m=S.mods[0];const w=S.rules.colorslider[m.cols[0]]==='up'?'down':'up';
+  assert.deepStrictEqual(run(S,m,[[w,0]]),['strike']);assert.strictEqual(m.pos[0],'mid');
+});
+t('M5 soundboard: 2 stages, sounding button moves, non-X press = strike',()=>{
+  for(let s=1;s<200;s++){const S=mkState({mods:['soundboard']},s);const m=S.mods[0];assert.notStrictEqual(m.snd[0],m.snd[1]);
+    for(const st of [0,1]){const k=m.snd[st];const pat=S.rules.soundboard[m.nums[k]][m.cols[k]];const x=pat.filter(Boolean).length;assert(x>=2&&x<=4);}}
+  const S=mkState({mods:['soundboard']},8);const m=S.mods[0];const k=m.snd[0];const pat=S.rules.soundboard[m.nums[k]][m.cols[k]];
+  assert.deepStrictEqual(run(S,m,[['press',pat.indexOf(false)]]),['strike']);
+});
+t('M6 symbol: turning moves the pointer, wrong button = strike and back to stage 1',()=>{
+  const S=mkState({mods:['symbol']},9);const m=S.mods[0];const p0=m.ptr;run(S,m,[['turn',0]]);assert.strictEqual(m.ptr,(p0+1)%4);
+  const plan=solve(m,S);run(S,m,plan.slice(0,2));assert.strictEqual(m.stage,2);
+  const want=S.rules.symbol[m.syms[m.snd[2]]][2];assert.deepStrictEqual(run(S,m,[['press',m.btns.findIndex(c=>c!==want)]]),['strike']);assert.strictEqual(m.stage,0);
+});
+t('M7 piano: wrong note = strike, the 4-note input restarts, stage kept',()=>{
+  const S=mkState({mods:['piano']},10);const m=S.mods[0];const plan=solve(m,S);run(S,m,plan.slice(0,5));assert.strictEqual(m.stage,1);assert.strictEqual(m.input,1);
+  const want=S.rules.piano[m.nums[1]][m.lights[1]][1];assert.deepStrictEqual(run(S,m,[['key',m.orders[1].findIndex(x=>x!==want)]]),['strike']);
+  assert.strictEqual(m.stage,1);assert.strictEqual(m.input,0);
+});
+t('M8 monkey-says: stage k replays answers 1..k; wrong = strike, completed stages kept',()=>{
+  const S=mkState({mods:['monkey']},11);const m=S.mods[0];const plan=solve(m,S);assert.strictEqual(plan.length,10);
+  run(S,m,plan.slice(0,3));assert.strictEqual(m.stage,2);
+  const ans=[0,1,2,3].map(k=>S.rules.monkey[k+1][m.cols[m.hot[k]]]);
+  assert.deepStrictEqual(run(S,m,[['press',m.cols.findIndex(c=>c!==ans[0])]]),['strike']);assert.strictEqual(m.stage,2);
+});
+t('M9 morse: patterns distinct, wrong ENTER = strike; loop visits all 4 boxes',()=>{
+  for(let s=1;s<100;s++){const R=C.genRules(C.RNG(s)).morse;assert.strictEqual(new Set(Object.values(R)).size,10);}
+  const S=mkState({mods:['morse']},12);const m=S.mods[0];assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);
+  const seen=new Set();for(let tt=0;tt<120000;tt+=50)seen.add(Mo.morseAt(m,S,tt).pos);assert.deepStrictEqual([...seen].sort(),[0,1,2,3]);
+});
+t('M10 maze: goal reachable, wall = strike and the dot stays',()=>{
+  for(let s=1;s<300;s++){const S=mkState({mods:['maze']},s);const m=S.mods[0];assert(solve(m,S).length>=5,'seed '+s);}
+  const S=mkState({mods:['maze']},13);const m=S.mods[0];const cells=S.rules.maze.mazes[m.mz];
+  const D={up:1,right:2,down:4,left:8};const blocked=Object.keys(D).find(d=>!(cells[m.me]&D[d]));const before=m.me;
+  assert.deepStrictEqual(run(S,m,[['move',blocked]]),['strike']);assert.strictEqual(m.me,before);
+});
+t('M11 switch: exactly one manual table matches the lights; wrong ENTER = strike',()=>{
+  for(let s=1;s<300;s++){const S=mkState({mods:['switch']},s);const m=S.mods[0];
+    assert.strictEqual(S.rules.switch.tables.filter(t=>t.seq.join()===m.lights.join()).length,1);}
+  const S=mkState({mods:['switch']},14);const m=S.mods[0];const plan=solve(m,S);
+  const flip=plan.find(x=>x[0]==='flip');if(flip){assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);}
+  else{run(S,m,[['flip',0]]);assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);}
+});
+t('M12 pressure: rises, press lowers, full = strike and resets',()=>{
+  const S=mkState({mods:['cable','pressure']},15);const m=S.mods.find(x=>x.type==='pressure');const P=Mo.MODS.pressure;
+  assert(P.level(m,1000)===0&&P.level(m,20000)>0.4);assert.deepStrictEqual(run(S,m,[['press',0]],20000),['ok']);assert(P.level(m,20000)<0.3);
+  assert.strictEqual(P.tick(m,S,20000+60000),'strike');assert(P.level(m,80000)<0.5);
+});
+t('M13 slider: drifts to red, pull resets, red end = strike',()=>{
+  const S=mkState({mods:['cable','drift']},16);const m=S.mods.find(x=>x.type==='drift');const D=Mo.MODS.drift;
+  assert.strictEqual(D.tick(m,S,10000),null);run(S,m,[['pull',0]],20000);assert.strictEqual(D.level(m,20000),0);assert.strictEqual(D.tick(m,S,20000+40000),'strike');
+});
+t('M14 alarm: rings 1-3 buttons, pressing all clears; 10 s timeout = strike',()=>{
+  const S=mkState({mods:['cable','alarm']},17);const m=S.mods.find(x=>x.type==='alarm');const A=Mo.MODS.alarm;
+  assert.strictEqual(A.tick(m,S,2000),null);assert.strictEqual(A.tick(m,S,1000+40000),'ok');assert(m.ring.length>=1&&m.ring.length<=3);
+  const ring=m.ring.slice();assert.strictEqual(run(S,m,[['press',[0,1,2,3,4,5,6,7,8].find(i=>!ring.includes(i))]],41500)[0],null);
+  run(S,m,ring.map(i=>['press',i]),42000);assert.strictEqual(m.ring.length,0);
+  m.next=0;A.tick(m,S,50000);assert(m.ring.length>0);assert.strictEqual(A.tick(m,S,50000+10500),'strike');assert.strictEqual(m.ring.length,0);
+});
+t('M15 balance: drifts, nudges move it, edge = strike and recentres',()=>{
+  const S=mkState({mods:['cable','balance']},18);const m=S.mods.find(x=>x.type==='balance');const B=Mo.MODS.balance;
+  assert.strictEqual(B.pos(m,1000),0);const x1=B.pos(m,5000);assert(x1!==0);run(S,m,[[x1>0?'left':'right',0]],5000);assert(Math.abs(B.pos(m,5000))<Math.abs(x1)+0.31);
+  assert.strictEqual(B.tick(m,S,5000+60000),'strike');assert.strictEqual(B.pos(m,65000),0);
+});
+t('G2 bomb is won when every NORMAL module is solved (chaos never solves)',()=>{
+  const S=mkState({mods:['cable','pressure','alarm']},19);assert.strictEqual(C.allSolved(S),false);
+  const m=S.mods.find(x=>x.type==='cable');run(S,m,solve(m,S));assert.strictEqual(C.allSolved(S),true);
+});
+t('G4 campaign: 30 levels, every module type appears, each level has a normal module, outage in later levels',()=>{
+  assert.strictEqual(C.CAMPAIGN.length,30);const used=new Set();
+  for(const L of C.CAMPAIGN){assert(L.mods.some(x=>!C.isChaos(x)),L.name);L.mods.forEach(x=>{assert(Mo.MODS[x],x);used.add(x);});}
+  assert.strictEqual(used.size,15);assert(C.CAMPAIGN.slice(18).some(L=>L.haz&&L.haz.outage));
+  const b=C.newBomb(C.mkCfg(C.CAMPAIGN[29]),5);assert.strictEqual(b.mods.length,C.CAMPAIGN[29].mods.length);
+});
+t('G4 custom/endless: chaos-only selection still gets a normal module; endless grows',()=>{
+  const b=C.newBomb(C.mkCfg({count:2,types:['pressure']}),3);assert(b.mods.some(m=>!m.chaos));
+  assert(C.endlessCfg(8).count>C.endlessCfg(1).count);
+});
+// fake canvas: records nothing, lets draw() run in node to collect hit regions
+const fakeCtx=new Proxy({},{get:(o,k)=>k in o?o[k]:(k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
+t('V4 every solver action has a clickable region; region centres hit their own region (both roles)',()=>{
+  for(const type of NORMAL.concat(CHAOS))for(let s=1;s<=40;s++){
+    const S=mkState({mods:[type==='pressure'||C.isChaos(type)?'cable':type,type]},s);const m=S.mods.find(x=>x.type===type);
+    for(const role of ['blind','deaf']){
+      const regs=Mo.drawModule(fakeCtx,m,role,S,3000,{});
+      for(const r of regs){const [x,y]=Mo.regionCenter(r);const h=Mo.hitTest(regs,x,y);assert(h&&h.id===r.id,type+' '+r.id+' centre hits '+(h&&h.id));}
+      if(!m.chaos)for(const [a,arg] of solve(m,S))assert(regs.some(r=>r.a===a&&String(r.arg)===String(arg)),type+' no region for '+a+' '+arg);
+    }
+  }
+});
 // ---- R4a/R4b/R7: senses routing ----
 t('R4a gestures: everyone may send, only Mute and Deaf may see',()=>{
   for(const r of ['blind','mute','deaf'])assert.strictEqual(C.SENSES.canSendGesture(r),true,r);

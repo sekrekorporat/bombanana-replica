@@ -197,3 +197,19 @@ details{text-align:left;margin:8px 0}
 .av.talking{box-shadow:0 0 0 2px #7CFC00,0 0 14px #7CFC00aa}
 .av.talking .avn::after{content:' 🔊'}
 #gest.hidden{display:none}
+/* ---- v2: 3D board + 2D canvas fallback (SPEC V1/V4) ---- */
+#main.m3d{overflow:hidden}
+.b3d{position:absolute;inset:0;border-radius:14px;overflow:hidden;background:#000}
+.b3d canvas.c3d{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.b3ui{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:6px;align-items:center;pointer-events:none}
+.b3ui button{pointer-events:auto;padding:6px 10px;font-size:14px;background:#000a;color:#fff;border:1px solid #fff4;border-radius:10px}
+.b3hint{margin-left:auto;font-size:11px;color:#fffa;background:#0006;padding:2px 6px;border-radius:8px}
+.b2d{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44vw,250px),1fr));gap:8px;padding:4px}
+.b2d canvas.mod2d{width:100%;aspect-ratio:1/1;border-radius:10px;touch-action:manipulation;display:block}
+
+.stbl td,.stbl th{text-align:center}
+.mini3{display:inline-grid;grid-template-columns:repeat(3,12px);gap:1px}
+.mini3 i{width:12px;height:12px;background:#eee;border:1px solid #999;font-size:9px;line-height:11px;font-style:normal;color:#c62828;font-weight:700}
+.symimg{width:26px;height:26px;vertical-align:middle;background:#fff;border-radius:4px}
+.morse{font-size:18px;letter-spacing:2px}
+.mazes{display:flex;flex-wrap:wrap;gap:10px}

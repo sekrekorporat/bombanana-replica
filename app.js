@@ -8,7 +8,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
   init(code,solo){
     this.solo=solo;this.players={};
     let cleared=[];try{cleared=JSON.parse(localStorage.getItem('bnr_cleared')||'[]');}catch(e){}
-    this.L={code,solo,mode:'campaign',level:0,cleared,custom:{time:300,count:4,types:ALL_TYPES.slice(),strikes:3,haz:{outage:1,alarm:1,smoke:1},simonLen:3,speedup:true}};
+    this.L={code,solo,mode:'campaign',level:0,cleared,custom:{time:420,count:4,types:ALL_TYPES.filter(t=>!isChaos(t)).concat(['pressure']),strikes:3,haz:{outage:1},speedup:false}};
     Net.onHost=(id,m)=>this.handle(id,m);
     clearInterval(this.loop);this.loop=setInterval(()=>this.tick(),100);
   },
@@ -44,13 +44,13 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
         const S=this.S;if(!S||S.phase!=='play'||this.roleOf(id)!=='blind')return;
         const md=S.mods[m.mod];if(!md||md.solved)return;
         const now=Date.now();
-        if(S.hazards.some(h=>h.type==='smoke'&&h.mod===m.mod&&h.until>now)&&m.a!=='up')return;
-        const res=ACT[md.type](md,m.a,m.arg,S,now);
-        if(res==='strike')this.strike(m.mod);
-        else if(res==='solve'){md.solved=true;this.fx({k:'solve',mod:m.mod});if(S.mods.every(x=>x.solved)){this.end('won');return;}}
+        if(S.hazards.some(h=>h.type==='smoke'&&h.mod===m.mod&&h.until>now))return;
+        if(!ACT[md.type])return;const res=ACT[md.type](md,m.a,m.arg,S,now);
+        if(res==='strike'){this.strike(m.mod);if(S.phase!=='play')return;}
+        else if(res==='solve'){md.solved=true;this.fx({k:'solve',mod:m.mod});if(allSolved(S)){this.end('won');return;}}
         if(res)this.state();
         return;}
-      case 'point':{const r=this.roleOf(id);if(r!=='deaf'&&r!=='blind')return;this.fx({k:'point',from:r,mod:m.mod,el:String(m.el).slice(0,12)});return;}
+      case 'point':{const r=this.roleOf(id);if(r!=='blind'||!this.S||this.S.phase!=='play')return;this.fx({k:'point',from:r,mod:+m.mod,el:String(m.el).slice(0,12)});return;} // R5: Blind's hand
       case 'emote':{const r=this.roleOf(id);if(!r)return;const fx={t:'fx',k:'emote',from:r,e:String(m.e).slice(0,12),target:ROLE_KEYS.includes(m.target)?m.target:null,now:Date.now()};
         if(this.solo){Net.broadcast(fx);return;} // solo: one device plays all 3 views, the client filters per view
         for(const pid in this.players){const out=emoteFor(this.players[pid].role,fx);if(out)Net.sendTo(pid,out);}
@@ -62,15 +62,15 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     const L=this.L;
     if(L.mode==='campaign')return mkCfg(CAMPAIGN[L.level]);
     if(L.mode==='endless')return endlessCfg(wave);
-    const c=L.custom;return mkCfg({count:Math.max(1,Math.min(12,+c.count||4)),types:c.types.length?c.types:ALL_TYPES,time:Math.max(30,Math.min(3600,+c.time||300)),strikes:Math.max(1,Math.min(9,+c.strikes||3)),haz:c.haz,simonLen:+c.simonLen||3,speedup:!!c.speedup});
+    const c=L.custom;return mkCfg({count:Math.max(1,Math.min(8,+c.count||4)),types:c.types&&c.types.length?c.types:ALL_TYPES.filter(t=>!isChaos(t)),time:Math.max(30,Math.min(3600,+c.time||420)),strikes:Math.max(1,Math.min(9,+c.strikes||3)),haz:c.haz,speedup:!!c.speedup});
   },
   start(wave){
     clearTimeout(this.waveTimer);
     const cfg=this.cfgFor(wave);const seed=(Math.random()*2**31)>>>0;const b=newBomb(cfg,seed);
     const L=this.L;
     this.S={phase:'play',mode:L.mode,level:L.level,levelName:L.mode==='campaign'?CAMPAIGN[L.level].name:(L.mode==='endless'?'Wave '+wave:'Custom bomb'),
-      wave,cfg,seed,edge:b.edge,rules:b.rules,mods:b.mods,timeLeft:cfg.time,rate:1,strikes:0,maxStrikes:cfg.strikes,hazards:[],end:null,voice:this.voiceLinks()};
-    this.last=Date.now();this.nextHaz=Date.now()+(20000+Math.random()*20000)/(cfg.hazFreq||1);
+      wave,cfg,seed,rules:b.rules,mods:b.mods,timeLeft:cfg.time,rate:1,strikes:0,maxStrikes:cfg.strikes,hazards:[],end:null,voice:this.voiceLinks()};
+    startBomb(this.S,Date.now());this.last=Date.now();this.nextHaz=Date.now()+(20000+Math.random()*20000)/(cfg.hazFreq||1);
     this.state();this.fx({k:'start'});
   },
   strike(mod){
@@ -99,6 +99,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
       S.hazards.push(h);changed=true;this.fx({k:'hazard',h});
       this.nextHaz=now+(22000+Math.random()*26000)/(S.cfg.hazFreq||1);
     }
+    for(const [mid,r] of tickBomb(S,now)){if(r==='strike'){this.strike(mid);if(S.phase!=='play')return;}changed=true;} // chaos modules
     if(changed)this.state();
     else if(now-this.lastBeat>1000){this.lastBeat=now;Net.broadcast({t:'time',tl:S.timeLeft,rate:S.rate,now});}
   }
@@ -107,7 +108,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
 /* ===================== CLIENT ===================== */
 const C={fxLog:[],id:null,L:null,S:null,base:null,offset:0,role:null,page:'intro',pointMode:false,chat:[],gest:[],points:[],holding:null,
   lastSec:null,haz:new Set(),bombKey:null};
-window.BN={C,Host};
+window.BN={C,Host,get Board(){return Board;}};
 
 function myRole(){if(C.L&&C.L.solo)return C.role||'blind';const me=C.L&&C.L.players.find(p=>p.id===C.id);return me?me.role:null;}
 
@@ -148,15 +149,14 @@ function initMenu(){
 }
 function helpHTML(){
   return `<div class="help"><h2>How to play</h2>
-  <p>3 monkeys, 1 bomb. Each monkey is missing a sense:</p>
+  <p>3 monkeys, 1 bomb, like the real BOMBANANA! Each monkey is missing a sense:</p>
   ${ROLE_KEYS.map(r=>`<div class="hrole">${monkeySVG(r,48)}<div><b>${ROLES[r].emo} ${ROLES[r].name}</b><br>${ROLES[r].desc}</div></div>`).join('')}
-  <p><b>Text chat:</b> 🙈 and 🙉 can type. 🙈 and 🙊 can read it. 🙉 can't read anyone else's messages.</p>
-  <p><b>Voice</b> (🎙️ button, online only): 🙈 talks and hears, 🙉 talks but hears nobody, 🙊 only listens. So 🙈 → 🙊 and 🙉 → 🙈+🙊. The 🚨 alarm drowns out voice too.</p>
-  <p><b>Gestures</b> (🖐️ button): anyone can send them, but only 🙊 and 🙉 can see them – 🙈 is blind. Numbers, color cards, actions, 🍌 banana throws and slaps (🙈 still feels a banana or a slap).</p>
-  <p><b>Pointing:</b> 🙉 taps anything on the bomb to point at it; 🙈 sees the highlight. 🙈 can switch on 👉 point mode to ask "what is THIS?".</p>
-  <p><b>Hazards:</b> 🌑 power outage (screens go dark), 🚨 alarm (nobody can read chat), 💨 smoke (a module is covered).</p>
-  <p>Use the in-game voice (it follows the monkeys' rules), not a Discord call — that's the whole joke. Room host keeps the game going; don't close the host tab.</p>
-  <p class="muted">Unofficial fan replica inspired by BOMBANANA by Lefto Studio. Original code and art, no assets from the real game.</p></div>`;
+  <p><b>Talking:</b> 🙈 and 🙉 can type and use 🎙️ voice. 🙈 and 🙊 hear it. 🙉 hears nobody. 🙊 only has the gesture wheel (👍 👎 🫵 🤫 🔄 🤔, arrows, numbers 1–10, 10 = 0). 🙈 is blind: no gestures.</p>
+  <p><b>Braille & sounds:</b> only 🙈 can read the Braille numbers and hear the modules (Soundboard, Symbol, Morse). On a computer just hover; on a phone switch on <b>✋ Feel</b> to touch without pressing. 🙉 sees where 🙈's hand is (🖐).</p>
+  <p><b>3D:</b> drag to turn the bomb, ⟲ flips it, tap a module to zoom in, tap again to press. 🟦 2D switches to a light flat view.</p>
+  <p><b>Modules:</b> Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch, plus chaos modules (Pressure, Slider, Alarm, Balance) that never finish: keep them under control. 🌑 Power outages turn the lights off for a few seconds.</p>
+  <p>Room host keeps the game going; don't close the host tab.</p>
+  <p class="muted">Unofficial fan replica inspired by BOMBANANA! by Lefto Studio. Original code and art, no assets from the real game.</p></div>`;
 }
 
 /* ---------- lobby ---------- */
@@ -176,16 +176,15 @@ function renderLobby(){
   h+='<div class="modebox">';
   if(isHost){
     h+=`<div class="tabs">${['campaign','endless','custom'].map(m=>`<button class="mode ${L.mode===m?'on':''}" data-mode="${m}">${m==='campaign'?'🗺️ Campaign':m==='endless'?'♾️ Endless':'🛠️ Custom'}</button>`).join('')}</div>`;
-    if(L.mode==='campaign')h+='<div class="levels">'+CAMPAIGN.map((c,i)=>`<button class="lvl ${L.level===i?'on':''}" data-lvl="${i}">${L.cleared.includes(i)?'⭐':''}${i+1}. ${c.name}<span class="small">${c.count} mod · ${fmtTime(c.time)} · ${c.strikes}✖${Object.keys(c.haz||{}).length?' · hazards':''}</span></button>`).join('')+'</div>';
-    else if(L.mode==='endless')h+=`<p>Waves of random bombs, each one bigger and faster. Hazards from wave 3. Best: <b>${localStorage.getItem('bnr_best')||0}</b> waves.</p>`;
+    if(L.mode==='campaign')h+='<div class="levels">'+CAMPAIGN.map((c,i)=>`<button class="lvl ${L.level===i?'on':''}" data-lvl="${i}">${L.cleared.includes(i)?'⭐':''}${i+1}. ${c.name}<span class="small">${c.mods.map(t=>TYPE_NAMES[t].replace(' (chaos)','⚡')).join(', ')} · ${fmtTime(c.time)} · ${c.strikes}✖${Object.keys(c.haz||{}).length?' · 🌑':''}</span></button>`).join('')+'</div>';
+    else if(L.mode==='endless')h+=`<p>Waves of random bombs, each one bigger. Chaos modules from wave 3, power outages from wave 4. Best: <b>${localStorage.getItem('bnr_best')||0}</b> waves.</p>`;
     else{const c=L.custom;
       h+=`<div class="custom">
         <label>Timer (sec) <input type="number" id="cTime" min="30" max="3600" value="${c.time}"></label>
-        <label>Modules <input type="number" id="cCount" min="1" max="12" value="${c.count}"></label>
+        <label>Modules <input type="number" id="cCount" min="1" max="8" value="${c.count}"></label>
         <label>Strikes until 💥 <input type="number" id="cStrikes" min="1" max="9" value="${c.strikes}"></label>
-        <label>Simon length <input type="number" id="cSimon" min="2" max="6" value="${c.simonLen}"></label>
         <div class="checks">${ALL_TYPES.map(t=>`<label><input type="checkbox" class="cType" value="${t}" ${c.types.includes(t)?'checked':''}> ${TYPE_NAMES[t]}</label>`).join('')}</div>
-        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Alarm</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label></div></div>`;}
+        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Siren (fan extra)</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke (fan extra)</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label></div></div>`;}
     const ready=L.solo||(L.players.length===3&&ROLE_KEYS.every(r=>L.players.some(p=>p.role===r)));
     h+=`<div class="row">${L.solo?'':'<button id="btnRand">🎲 Random roles</button>'}<button id="btnStart" class="big go" ${ready?'':'disabled'}>💣 START</button></div>`;
     if(!ready)h+='<p class="small muted">Need 3 monkeys with 3 different roles to start.</p>';
@@ -200,7 +199,7 @@ function renderLobby(){
   for(const el of document.querySelectorAll('.rolecard'))el.onclick=()=>Net.send({t:'pickRole',role:el.dataset.role});
   for(const el of document.querySelectorAll('.mode'))el.onclick=()=>Net.send({t:'setMode',mode:el.dataset.mode});
   for(const el of document.querySelectorAll('.lvl'))el.onclick=()=>Net.send({t:'setMode',level:+el.dataset.lvl});
-  const cust=$('.custom');if(cust)cust.onchange=()=>{const c={time:+$('#cTime').value,count:+$('#cCount').value,strikes:+$('#cStrikes').value,simonLen:+$('#cSimon').value,
+  const cust=$('.custom');if(cust)cust.onchange=()=>{const c={time:+$('#cTime').value,count:+$('#cCount').value,strikes:+$('#cStrikes').value,
     types:[...document.querySelectorAll('.cType:checked')].map(x=>x.value),haz:{outage:$('#hOut').checked?1:0,alarm:$('#hAl').checked?1:0,smoke:$('#hSm').checked?1:0},speedup:$('#cSpeed').checked};Net.send({t:'setMode',custom:c});};
   const r=$('#btnRand');if(r)r.onclick=()=>Net.send({t:'randomRoles'});
   const s=$('#btnStart');if(s)s.onclick=()=>{SFX.init();Net.send({t:'start'});};
@@ -222,25 +221,14 @@ function renderGame(){
   $('#strikes').innerHTML=strikesHTML(S);
   $('#lvlname').innerHTML=role==='blind'?'<span class="scribble">▒▒▒▒▒</span>':esc(S.levelName);
   if(role==='mute'){
-    const key=S.seed+':manual';
-    if(C.bombKey!==key||!$('#main .manual')){$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
-  }else{
-    const key=S.seed+':bomb:'+role;const cur=document.querySelectorAll('#main .mod');
-    if(C.bombKey===key&&cur.length===S.mods.length){
-      // patch module by module; never replace the module being held (keeps touch/pointer capture on phones)
-      S.mods.forEach((m,i)=>{
-        if(i===C.holding){const el=cur[i];const btn=el.querySelector('.bigbtn'),st=el.querySelector('.strip');
-          if(st){st.classList.toggle('lit',m.held);st.style.setProperty('--sc',m.held?(role==='blind'?'#d9d9d9':(COLORS[m.strip]||'#fff')):'#333');}
-          if(btn)btn.classList.toggle('held',m.held||C.holding===i);el.classList.toggle('solved',m.solved);return;}
-        const tmp=document.createElement('div');tmp.innerHTML=modHTML(m,role,i,S);cur[i].replaceWith(tmp.firstElementChild);
-      });
-    }else{const sc=$('#main').scrollTop;$('#main').innerHTML='<div class="bomb">'+bombHTML(S,role)+'</div>';$('#main').scrollTop=sc;C.bombKey=key;}
-  }
+    Board.unmount();const key=S.seed+':manual';
+    if(C.bombKey!==key||!$('#main .manual')){$('#main').classList.remove('m3d');$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
+  }else{C.bombKey=null;Board.show(S,role);}
   applyPoints();applyHazards(true);
   // chat input rights
   const canType=role==='blind'||role==='deaf';
   $('#chatform').classList.toggle('hidden',!canType);$('#mutenote').classList.toggle('hidden',canType);
-  $('#btnPoint').classList.toggle('hidden',role!=='blind');$('#btnPoint').classList.toggle('on',C.pointMode);
+  $('#btnPoint').classList.toggle('hidden',role!=='blind');$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';
   $('#solobar').classList.toggle('hidden',!(C.L&&C.L.solo));
   for(const b of document.querySelectorAll('#solobar button'))b.classList.toggle('on',b.dataset.role===role);
   renderChat();renderGest();Voice.ui();
@@ -269,8 +257,8 @@ function renderGest(){
 function onFx(m){
   const role=myRole();C.fxLog.push(m.k);if(C.fxLog.length>200)C.fxLog.shift();
   switch(m.k){
-    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
-    case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);{const el=document.querySelector(`.mod[data-mod="${m.mod}"]`);if(el){el.classList.add('shake');setTimeout(()=>el.classList.remove('shake'),600);}}break;
+    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
+    case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);Board.strikeFx(m.mod);break;
     case 'solve':SFX.solve();break;
     case 'won':SFX.win();break;
     case 'boom':SFX.boom();flash('boom');vibrate([500]);break;
@@ -285,28 +273,22 @@ function onFx(m){
         if(m.target===role&&(m.e==='banana'||m.e==='slap'))onFx({k:'felt',e:m.e});
         break;}
       C.gest.push(m);renderGest();bubble(m.from,emoteFace(m.e,role)+(m.target?' → '+ROLES[m.target].emo:''),true);SFX.pop();
+      if(Board.is3d()){if(m.e==='banana')Bomb3D.throwBanana(m.from===role?'me':m.from,m.target===role?'me':m.target);else if(m.from!==role)Bomb3D.bubble(m.from,emoteText(m.e));}
       if(m.e==='banana'&&m.target===role){SFX.banana();bananaHit(m.from);}
       if(m.e==='slap'&&m.target===role){SFX.slap();slapped(m.from);}
       break;}
     case 'felt': // R4b: Blind feels the hit, nothing else
       if(m.e==='banana'){SFX.banana();bananaHit(null);}else{SFX.slap();slapped(null);}
       break;
-    case 'point':
-      C.points.push({mod:m.mod,el:m.el,from:m.from,until:Date.now()+3500});applyPoints();setTimeout(applyPoints,3600);
-      if(m.from!==role)SFX.click();break;
+    case 'point': // R5: Blind's hand on a module part; Deaf sees it (drawn by Board)
+      C.points=C.points.filter(p=>p.until>Date.now()&&p.mod!==m.mod);C.points.push({mod:m.mod,el:m.el,from:m.from,until:Date.now()+1600});break;
   }
 }
 function bubble(role,html,gesture){
   const b=document.querySelector(`.av[data-role="${role}"] .bubble`);if(!b)return;
   b.classList.toggle('gb',!!gesture);b.innerHTML=html;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
 }
-function applyPoints(){
-  const now=Date.now();C.points=C.points.filter(p=>p.until>now);
-  for(const el of document.querySelectorAll('.pointed'))el.classList.remove('pointed','pb','pd');
-  for(const p of C.points){
-    const el=document.querySelector(`[data-mod="${p.mod}"] [data-el="${p.el}"]`);if(el)el.classList.add('pointed',p.from==='blind'?'pb':'pd');
-  }
-}
+function applyPoints(){const now=Date.now();C.points=C.points.filter(p=>p.until>now);}
 function flash(kind){const f=$('#flash');f.className='flash '+kind;void f.offsetWidth;f.classList.add('go');}
 function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}}
 function bananaHit(from){
@@ -343,7 +325,7 @@ function showResult(){
   const S=C.S;const isHost=Net.mode!=='client';const won=S.phase==='won';
   let h=won?`<div class="res won"><div class="big-emo">🎉🍌🎉</div><h2>BOMB DEFUSED!</h2><p>${esc(S.levelName)} · ${fmtTime(S.end.timeLeft)} left · ${S.end.strikes} strike(s)</p>`
           :`<div class="res boom"><div class="big-emo boomemo">💥</div><h2>KABOOM!</h2><p>${esc(S.levelName)} · the monkeys are now banana smoothie.</p>`;
-  if(!won){h+='<details><summary>What was the answer?</summary><ul class="small">'+S.mods.map((m,i)=>`<li>${i+1}. ${TYPE_NAMES[m.type]}: ${m.solved?'✅':solutionText(m,S)}</li>`).join('')+'</ul></details>';}
+  if(!won){h+='<details><summary>What was the answer?</summary><ul class="small">'+S.mods.filter(m=>!m.chaos).map(m=>`<li>${TYPE_NAMES[m.type]}: ${m.solved?'✅':esc(MODS[m.type].answer(m,S))}</li>`).join('')+'</ul></details>';}
   if(S.mode==='endless'&&won)h+=`<p>Next wave in 5 s…</p>`;
   if(S.mode==='endless'&&!won)h+=`<p>Waves cleared: <b>${S.wave-1}</b> (best ${S.end.best||0})</p>`;
   if(isHost){
@@ -360,11 +342,6 @@ function showResult(){
   const l=$('#rLobby');if(l)l.onclick=()=>Net.send({t:'toLobby'});
   $('#rPeek').onclick=()=>closeOverlay();
 }
-function solutionText(m,S){
-  switch(m.type){case 'wires':return 'cut wire '+(m.sol+1);case 'button':return m.sol;case 'keypad':return m.order.join(' ');
-    case 'simon':{const t=S.rules.simon[edgeVowel(S.edge)?'v':'n'][Math.min(S.strikes,2)];return m.seq.map(c=>t[c]).join(', ');}
-    case 'maze':return 'maze '+(m.mz+1);}return '';
-}
 function openOverlay(h){const o=$('#overlay');o.innerHTML='<div class="ovin">'+h+'</div>';o.classList.remove('hidden');}
 function closeOverlay(){$('#overlay').classList.add('hidden');}
 window.closeOverlay=closeOverlay;
@@ -372,24 +349,14 @@ window.closeOverlay=closeOverlay;
 /* ---------- input ---------- */
 function initGameInput(){
   const main=$('#main');
-  main.addEventListener('pointerdown',e=>{
-    SFX.init();const t=e.target.closest('[data-el]');if(!t)return;const modEl=t.closest('[data-mod]');if(!modEl)return;
-    const role=myRole();const mod=+modEl.dataset.mod;
-    if(role==='deaf'||(role==='blind'&&C.pointMode)){Net.send({t:'point',mod,el:t.dataset.el});e.preventDefault();return;}
-    if(role!=='blind'||!C.S||C.S.phase!=='play')return;
-    if(t.dataset.a==='hold'){C.holding=mod;t.classList.add('held');Net.send({t:'act',mod,a:'down'});e.preventDefault();}
-  });
-  const up=()=>{if(C.holding!==null){Net.send({t:'act',mod:C.holding,a:'up'});C.holding=null;}};
-  window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
   main.addEventListener('click',e=>{
-    const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;return;}
-    const t=e.target.closest('[data-a]');if(!t||t.dataset.a==='hold')return;
-    const role=myRole();if(role!=='blind'||C.pointMode||!C.S||C.S.phase!=='play')return;
-    const modEl=t.closest('[data-mod]');SFX.click();Net.send({t:'act',mod:+modEl.dataset.mod,a:t.dataset.a,arg:t.dataset.arg});
+    const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;}
   });
   main.addEventListener('contextmenu',e=>e.preventDefault());
   $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatin');if(C.haz.has('alarm')){toast('🚨 Too loud!');return;}if(i.value.trim())Net.send({t:'chat',text:i.value});i.value='';};
-  $('#btnPoint').onclick=()=>{C.pointMode=!C.pointMode;$('#btnPoint').classList.toggle('on',C.pointMode);toast(C.pointMode?'👉 Point mode: taps point instead of touching':'✋ Hands mode');};
+  $('#btnPoint').onclick=()=>{C.pointMode=!C.pointMode;$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';toast(C.pointMode?'✋ Feel mode: taps only touch (read Braille, listen) without pressing':'👆 Press mode');};
+  $('#btnView').onclick=()=>{Board.setPref(Board.is3d()?'2d':'3d');if(C.S)renderGame();};
+  window.addEventListener('resize',()=>{if(Board.is3d())Bomb3D.resize();});
   $('#btnEmote').onclick=()=>openWheel();
   $('#btnMic').onclick=()=>{SFX.init();Voice.toggle();};
   $('#btnHear').onclick=()=>Voice.resume();
@@ -410,7 +377,7 @@ function openWheel(){
 function closeWheel(){$('#wheelbox').classList.add('hidden');}
 window.closeWheel=closeWheel;
 
-/* ---------- frame loop: timer, simon flashes, hazards ---------- */
+/* ---------- frame loop: timer, module faces (Board), hazards ---------- */
 function frame(){
   const S=C.S;
   if(S&&!$('#game').classList.contains('hidden')){
@@ -418,14 +385,7 @@ function frame(){
     const tEl=$('#timer');tEl.innerHTML=role==='blind'?'<span class="scribble">▒:▒▒</span>':fmtTime(tl);
     tEl.classList.toggle('low',tl<30&&S.phase==='play');
     if(S.phase==='play'&&sec!==C.lastSec){C.lastSec=sec;SFX.tick(tl<30);}
-    // simon
-    if(role!=='mute')for(const m of S.mods){if(m.type!=='simon')continue;
-      const el=document.querySelector(`.mod[data-mod="${m.id}"]`);if(!el)continue;
-      let lit=null;
-      if(!m.solved&&S.phase==='play'){const n=Math.min(m.stage,m.seq.length);const period=n*700+2200;const t=Date.now()%period;const i=Math.floor(t/700);if(i<n&&t%700<450)lit=m.seq[i];}
-      const lp=m.lastPress&&hostNow()-m.lastPress.t<250?m.lastPress.p:null;
-      for(const p of el.querySelectorAll('.pad'))p.classList.toggle('lit',p.dataset.color===lit||p.dataset.el==='s'+lp);
-    }
+    Board.frame();
     applyHazards(false);
     if(Voice.active()){const tk=Voice.talking();for(const a of document.querySelectorAll('.av'))a.classList.toggle('talking',tk.has(a.dataset.role));}
     if(C.points.length&&C.points[0].until<Date.now())applyPoints();
