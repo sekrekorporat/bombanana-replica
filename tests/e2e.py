@@ -13,6 +13,7 @@ SHOTS = os.path.join(HERE, '..', 'shots')
 os.makedirs(SHOTS, exist_ok=True)
 results = []
 NORMAL = ['cable', 'calculator', 'direction', 'colorslider', 'soundboard', 'symbol', 'piano', 'monkey', 'morse', 'maze', 'switch']
+MAYDAY = ['buttons', 'hotbuttons', 'rotation', 'lock']
 GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 
 def check(name, cond, info=''):
@@ -70,8 +71,13 @@ def solve_module(p, i, src=None):
     plan = src.evaluate(f"()=>Solver.solve(BN.C.S.mods[{i}],BN.C.S)")
     for a, arg in plan:
         rid = region_for(p, i, a, arg)
+        before = S(p, f'JSON.stringify(S.mods[{i}])+S.strikes+S.phase')
         if rid is None or not click_el(p, i, rid):
             return False, f'no region {a} {arg}'
+        try:  # online the host's answer arrives over WebRTC, so wait for it
+            p.wait_for_function("([i,b])=>{const S=BN.C.S;return JSON.stringify(S.mods[i])+S.strikes+S.phase!==b}", arg=[i, before], timeout=3000)
+        except Exception:
+            return False, f'click on {rid} ({a} {arg}) changed nothing: lost click'
     p.wait_for_timeout(150)
     return S(p, f'S.mods[{i}].solved') or S(p, "S.phase==='won'"), S(p, 'S.strikes')
 
@@ -99,7 +105,7 @@ def solo_tests(browser):
     ok, st = solve_module(p, 0)
     p.wait_for_selector('#overlay:not(.hidden)', timeout=5000)
     check('J1 Blind cuts the right cable by clicking it in 3D -> BOMB DEFUSED', 'BOMB DEFUSED' in p.inner_text('#overlay'), st)
-    p.click('#rNext'); ready(p)
+    p.wait_for_timeout(400); p.click('#rNext'); ready(p)
     check('J1 next level = level 2 with 2 modules', S(p, 'S.level') == 1 and S(p, 'S.mods.length') == 2)
     # J2 explosion
     restart(p, 'custom', 0, {'time': 300, 'count': 1, 'types': ['cable'], 'strikes': 1, 'haz': {}, 'speedup': False})
@@ -108,7 +114,7 @@ def solo_tests(browser):
     p.wait_for_selector('#overlay:not(.hidden)', timeout=5000)
     check('J2 wrong cable with 1 strike -> KABOOM', 'KABOOM' in p.inner_text('#overlay'))
     check('J2 result shows the answer for the Cable', 'cut the' in p.inner_text('#overlay').lower() or p.locator('#overlay details').count() == 1)
-    p.click('#rRetry'); ready(p)
+    p.wait_for_timeout(400); p.click('#rRetry'); ready(p)
     check('J2 retry restarts a fresh bomb', S(p, "S.phase") == 'play' and S(p, 'S.strikes') == 0)
     # J3 role views
     st_b = face_colour_stats(p, 0)
@@ -146,7 +152,7 @@ def solo_tests(browser):
     check('R2 Mute reads Blind chat', 'cable one' in p.inner_text('#chatlog'))
     view(p, 'blind')
     # J5 every normal module type solved through 3D clicks, 2 bombs
-    for k, types in enumerate([NORMAL[:6], NORMAL[6:] + ['cable']]):
+    for k, types in enumerate([NORMAL[:6], NORMAL[6:] + ['cable'], MAYDAY]):
         restart(p, 'custom', 0, {'time': 1800, 'count': len(types), 'types': types, 'strikes': 9, 'haz': {}, 'speedup': False})
         if k == 0:
             p.wait_for_timeout(300); p.evaluate("()=>{Bomb3D.overview();}"); p.wait_for_timeout(700); p.screenshot(path=f'{SHOTS}/j5_blind_3d.png')

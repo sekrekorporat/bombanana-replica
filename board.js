@@ -18,8 +18,8 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
     this.mode=mode;this.seed=S.seed;this.n=S.mods.length;this.keys=[];this.regions=[];this.role=null;this.cvs=[];
     const root=document.createElement('div');this.root=root;
     if(mode==='3d'){
-      root.className='b3d';root.appendChild(Bomb3D.renderer.domElement);main.appendChild(root);
-      Bomb3D.el=root;Bomb3D.setBomb(S.mods.length);Bomb3D.role=null;Bomb3D.setRole(role);Bomb3D.addEggs();Bomb3D.pose(null);
+      root.className='b3d';const box=document.createElement('div');box.className='b3c';box.appendChild(Bomb3D.renderer.domElement);root.appendChild(box);main.appendChild(root);
+      Bomb3D.el=box;Bomb3D.setBomb(S.mods.length);Bomb3D.role=null;Bomb3D.setRole(role);Bomb3D.addEggs();Bomb3D.pose(null);
       Bomb3D.onTap=(h,e)=>this.tap(h.slot,h.x,h.y,e);
       Bomb3D.onHover=h=>{if(h&&h.slot!==undefined)this.hover(h.slot,h.x,h.y);else this.hover(null);};
       Bomb3D.onFocus=i=>{const z=$('#b3back');if(z)z.classList.toggle('hidden',i<0);};
@@ -27,7 +27,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       ui.innerHTML='<button id="b3flip" title="Turn the bomb around">⟲ flip</button><button id="b3back" class="hidden" title="Back to the whole bomb">🔍 all</button><span class="b3hint">drag = rotate · tap a module = zoom in</span>';
       root.appendChild(ui);$('#b3flip').onclick=()=>Bomb3D.flip();$('#b3back').onclick=()=>Bomb3D.overview();
       Bomb3D.resize();Bomb3D.yaw=Bomb3D.tyaw=0;Bomb3D.pitch=Bomb3D.tpitch=0.18;Bomb3D.overview();Bomb3D.cam.copy(Bomb3D.tcam);Bomb3D.look.copy(Bomb3D.tlook);
-      if(this.ro)this.ro.disconnect();if(window.ResizeObserver){this.ro=new ResizeObserver(()=>{if(this.is3d())Bomb3D.resize();});this.ro.observe(root);}
+      if(this.ro)this.ro.disconnect();if(window.ResizeObserver){this.ro=new ResizeObserver(()=>{if(this.is3d())Bomb3D.resize();});this.ro.observe(box);}
     }else{
       root.className='b2d';
       S.mods.forEach((m,i)=>{const c=document.createElement('canvas');c.width=c.height=512;c.className='mod2d';c.dataset.mod=i;root.appendChild(c);this.cvs.push(c);
@@ -35,7 +35,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
         c.addEventListener('pointerup',e=>{const [x,y]=xy(e);this.tap(i,x,y,e);});
         c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){const [x,y]=xy(e);this.hover(i,x,y);}});
         c.addEventListener('pointerleave',()=>this.hover(null));
-        c.addEventListener('contextmenu',e=>e.preventDefault());});
+        c.addEventListener('contextmenu',e=>e.preventDefault());c.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false});});
       main.appendChild(root);
     }
   },

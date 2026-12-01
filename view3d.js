@@ -117,8 +117,9 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   ray:new THREE.Raycaster(),
   pick(cx,cy){const r=this.renderer.domElement.getBoundingClientRect();const v=new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
     this.ray.setFromCamera(v,this.camera);
-    const targets=this.slots.filter(s=>!s.blank).map(s=>s.mesh).concat([this.bananas],this.egg?[this.egg.obj]:[]);
-    const hits=this.ray.intersectObjects(targets,true);if(!hits.length)return null;const h=hits[0];
+    const targets=this.slots.filter(s=>!s.blank).map(s=>s.mesh).concat([this.bananas],this.egg&&this.egg.obj.visible?[this.egg.obj]:[]);
+    const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};
+    const hits=this.ray.intersectObjects(targets,true).filter(x=>vis(x.object));if(!hits.length)return null;const h=hits[0];
     if(h.object.userData.slot!==undefined){const n=h.face.normal.clone().transformDirection(h.object.matrixWorld);if(n.dot(this.ray.ray.direction)>0)return null;
       return {slot:h.object.userData.slot,x:h.uv.x*512,y:(1-h.uv.y)*512};}
     let o=h.object;while(o&&!o.userData.banana&&o!==this.bananas&&!(this.egg&&o===this.egg.obj))o=o.parent;
@@ -144,6 +145,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
     el.addEventListener('wheel',e=>{e.preventDefault();this.tzoom=Math.max(0.45,Math.min(1.8,this.tzoom*(1+e.deltaY*0.0012)));if(this.focus<0)this.overview();},{passive:false});
     el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false}); // no ghost click on whatever appears under the finger (e.g. the result screen)
   },
   tap(h,e){
     if(h&&h.bananas){this.eggClicks++;this.wiggle();if(this.eggClicks>=3){this.eggClicks=0;this.showEgg();}return;}
@@ -170,7 +172,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     st.rotation.set(0,0,0.12);st.position.set(0.9,0,0);this.under.add(st);this.stickerMesh=st;
     const frame=new THREE.Group();const ph=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.375),new THREE.MeshBasicMaterial({map:this.eggTex('assets/egg_i.jpg','IAN · SEMARANG',false)}));
     const back=new THREE.Mesh(new THREE.BoxGeometry(1.22,1.5,0.06),this.mat(0x6b3f1f));back.position.z=-0.04;frame.add(back);frame.add(ph);
-    frame.position.set(-2.15,-BH/2+0.7,1.45);frame.rotation.set(-0.15,0.45,0);frame.visible=false;this.scene.add(frame);
+    frame.position.set(-2.8,-BH/2+0.7,0.75);frame.rotation.set(-0.12,0.6,0);frame.visible=false;this.scene.add(frame);
     this.egg={obj:frame,paint:(B)=>{st.material.map=this.eggTex('assets/egg_j.jpg','JUUN · 上海',B);ph.material.map=this.eggTex('assets/egg_i.jpg','IAN · SEMARANG',B);}};
   },
   showEgg(){if(!this.egg)return;const f=this.egg.obj;f.visible=true;f.scale.setScalar(0.01);this.fx.push({t:0,dur:0.6,step:k=>f.scale.setScalar(Math.max(0.01,Math.sin(k*Math.PI/2)*(1+0.2*Math.sin(k*Math.PI))))});

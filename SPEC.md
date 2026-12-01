@@ -53,9 +53,13 @@ Chaos modules (never "solved"; need attention until the bomb is defused; a failu
 - M13 Slider: handle drifts to the red end; Blind pulls it back. Red end = strike.
 - M14 Alarm: now and then 1–3 of 9 buttons ring (red, Blind only); Blind presses all within 10 s or strike. Deaf sees only the green screen.
 - M15 Balance: needle drifts; Blind nudges it left/right. Edge = strike.
-- M16 Every generated module is solvable by following only the manual + what the roles can see (unit-tested over many seeds by a solver that uses
+- M16 Every generated module (incl. MAYDAY) is solvable by following only the manual + what the roles can see (unit-tested over many seeds by a solver that uses
   `plan()` built from the manual tables); chaos modules are deterministic in time (`p0 + rate·(t−t0)`), so clients animate without extra traffic.
-- Not replicated: the 4 MAYDAY v1.1.0 modules (Buttons, Hot Buttons, Rotation, Lock): the wiki only publishes one-line goals, not their manual tables.
+MAYDAY v1.1.0 modules (the wiki publishes only each module's goal; layout + tables reconstructed from it, labelled MAYDAY in the manual):
+- M17 Buttons: 3 screens (Deaf reads) with a lamp each; each button press +1 (9→0); manual lamp colour → target; done when all 3 match.
+- M18 Hot Buttons: screen digit (Deaf) + 4 coloured buttons, one hot (Blind feels it red); manual digit × hot colour → answer colour; wrong = strike.
+- M19 Rotation: 2 dials with arrows (tap = quarter turn) and their own Braille numbers (Blind), one lamp (Deaf); manual number × lamp → direction per dial; ENTER.
+- M20 Lock: 4 rings, each with a symbol, a lamp (Deaf) and its current digit in Braille (Blind); ▲ = +1; manual symbol × lamp → digit; ENTER.
 
 ## Game (G)
 - G1 Timer counts down; optional speed-up per strike (+25%). 0:00 → boom. G2 strikes ≥ limit → boom; all normal modules solved → won.
@@ -81,7 +85,7 @@ Chaos modules (never "solved"; need attention until the bomb is defused; a failu
 - J1 Solo: campaign L1 (Cable) → Blind cuts the right cable by clicking it in 3D → "BOMB DEFUSED"; next level loads L2.
 - J2 Solo: custom 1 strike → wrong input → "KABOOM".
 - J3 Solo: role views: Blind 3D has no colour pixels on module faces and no timer digits; Deaf sees colours; Mute sees manual only, no chat input.
-- J5 Solo: every normal module type solved through clicks in 3D, and chaos modules serviced (pressure/slider/balance/alarm) without strikes.
+- J5 Solo: all 15 normal module types (11 + 4 MAYDAY, three bombs) solved through clicks in 3D with 0 strikes; chaos modules serviced (pressure/slider/balance/alarm).
 - J9 2D fallback: the same bomb solvable by clicking flat canvases; toggling 3D↔2D keeps the game state.
 - J4 Online: 3 browsers via PeerJS: create/join, roles, start, Blind feels → Deaf sees hand marker, Blind chat → Mute reads / Deaf can't, gesture → Deaf
   sees, Blind solves → all see the win.

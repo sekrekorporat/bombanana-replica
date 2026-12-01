@@ -274,6 +274,56 @@ switch:{name:'Switch',diff:'hard',
       ${[0,1].map(k=>'<tr>'+t.cols.map(c=>'<td>'+switchCondText(c.rows[k].c)+' → '+ARROW_CH[c.rows[k].d]+'</td>').join('')+'</tr>').join('')}
       <tr>${t.cols.map(c=>'<td>otherwise → '+ARROW_CH[c.other]+'</td>').join('')}</tr></table></div>`).join('');}
 },
+/* ================= MAYDAY (v1.1.0) – the wiki only publishes each goal; tables/layout reconstructed from it ================= */
+buttons:{name:'Buttons',diff:'mayday',
+  rules(r){const o={};for(const L of LIGHTS4)o[L]=r.int(0,9);return o;},
+  gen(r,R){const lamps=[0,1,2].map(()=>r.pick(LIGHTS4));let vals;do{vals=[0,1,2].map(()=>r.int(0,9));}while(vals.every((v,i)=>v===R.buttons[lamps[i]]));return {lamps,vals};},
+  act(m,a,arg,S){if(a!=='press')return null;const i=+arg;if(!(i>=0&&i<3))return null;m.vals[i]=(m.vals[i]+1)%10;
+    return m.vals.every((v,k)=>v===S.rules.buttons[m.lamps[k]])?'solve':'ok';},
+  answer(m,S){return 'targets '+m.lamps.map(L=>S.rules.buttons[L]).join(', ');},
+  draw(P,m){for(let i=0;i<3;i++){const x=106+i*150;P.light(x,62,20,m.lamps[i],true);P.screen(x-52,110,104,120,String(m.vals[i]));
+      P.rect(x-50,290,100,100,{fill:'#c9c9c9',r:16});P.hit('p'+i,'rect',[x-50,290,100,100],'press',i);}},
+  manual(S){const R=S.rules.buttons;
+    return `<h3>🔢 Buttons <span class="small">(MAYDAY)</span></h3><p>Each screen has a lamp above it. Bring every screen to the target number for its lamp colour: each press of the button under a screen adds 1 (9 → 0). Only the 🙉 Deaf monkey can read the screens. The module finishes when all three are right.</p>
+    <table class="stbl"><tr>${LIGHTS4.map(L=>'<th>'+swatch(L)+' lamp</th>').join('')}</tr><tr>${LIGHTS4.map(L=>'<td><b>'+R[L]+'</b></td>').join('')}</tr></table>`;}
+},
+hotbuttons:{name:'Hot Buttons',diff:'mayday',
+  rules(r){const o={};for(let d=1;d<=6;d++){o[d]={};for(const L of LIGHTS4)o[d][L]=r.pick(LIGHTS4);}return o;},
+  gen(r){return {digit:r.int(1,6),cols:r.shuffle(LIGHTS4),hot:r.int(0,3)};},
+  act(m,a,arg,S){if(a!=='press')return null;const i=+arg;if(!(i>=0&&i<4))return null;return m.cols[i]===S.rules.hotbuttons[m.digit][m.cols[m.hot]]?'solve':'strike';},
+  answer(m,S){return 'press '+S.rules.hotbuttons[m.digit][m.cols[m.hot]];},
+  draw(P,m){P.screen(176,40,160,110,String(m.digit));
+    for(let i=0;i<4;i++){const x=56+i*104;P.rect(x,230,88,150,{fill:m.cols[i],r:14,hotBlind:!m.solved&&i===m.hot});P.hit('h'+i,'rect',[x,230,88,150],'press',i);}},
+  manual(S){const R=S.rules.hotbuttons;
+    return `<h3>🔥 Hot Buttons <span class="small">(MAYDAY)</span></h3><p>One button is hot (only the 🙈 Blind monkey feels it). Row = the digit on the screen (Deaf), column = the hot button's colour → press the button of the answer colour. The hot button is only a clue. Wrong = strike.</p>
+    <table class="stbl"><tr><th>digit \\ hot</th>${LIGHTS4.map(L=>'<th>'+swatch(L)+'</th>').join('')}</tr>${[1,2,3,4,5,6].map(d=>`<tr><td><b>${d}</b></td>${LIGHTS4.map(L=>'<td>'+swatch(R[d][L])+'</td>').join('')}</tr>`).join('')}</table>`;}
+},
+rotation:{name:'Rotation',diff:'mayday',
+  rules(r){const o={};for(let n=1;n<=6;n++){o[n]={};for(const L of LIGHTS4)o[n][L]=r.pick(ARROWS);}return o;},
+  gen(r){return {nums:[r.int(1,6),r.int(1,6)],lamp:r.pick(LIGHTS4),dirs:[r.pick(ARROWS),r.pick(ARROWS)]};},
+  act(m,a,arg,S){if(a==='turn'){const i=+arg;if(!(i>=0&&i<2))return null;m.dirs[i]=ARROWS[(ARROWS.indexOf(m.dirs[i])+1)%4];return 'ok';}
+    if(a==='enter')return m.dirs.every((d,i)=>d===S.rules.rotation[m.nums[i]][m.lamp])?'solve':'strike';return null;},
+  answer(m,S){return m.nums.map(n=>S.rules.rotation[n][m.lamp]).join(' + ');},
+  draw(P,m){P.light(456,56,22,m.lamp,true);
+    for(let i=0;i<2;i++){const x=140+i*232;P.circle(x,200,92,{fill:'#bdbdbd'});P.dial(x,200,74,m.dirs[i]);P.braille(x,345,m.nums[i],0.95);P.hit('d'+i,'circle',[x,200,94],'turn',i);}
+    P.rect(160,410,190,76,{fill:'#c62828',r:14});P.label(255,448,'ENTER');P.hit('enter','rect',[160,410,190,76],'enter',0);},
+  manual(S){const R=S.rules.rotation;
+    return `<h3>🔄 Rotation <span class="small">(MAYDAY)</span></h3><p>Two dials, each with an arrow and its own Braille number (only 🙈 Blind reads it); one lamp (🙉 Deaf sees it). For EACH dial: row = its number, column = lamp colour → the direction its arrow must point. Tap a dial to turn it a quarter clockwise. Set both, then ENTER. Wrong ENTER = strike.</p>
+    <table class="stbl"><tr><th>#</th>${LIGHTS4.map(L=>'<th>'+swatch(L)+'</th>').join('')}</tr>${[1,2,3,4,5,6].map(n=>`<tr><td><b>${n}</b></td>${LIGHTS4.map(L=>'<td>'+ARROW_CH[R[n][L]]+'</td>').join('')}</tr>`).join('')}</table>`;}
+},
+lock:{name:'Lock',diff:'mayday',
+  rules(r){const o={};for(const s of SYMBOLS){o[s]={};for(const L of LIGHTS4)o[s][L]=r.int(0,9);}return o;},
+  gen(r,R){const syms=r.shuffle(SYMBOLS).slice(0,4),lamps=[0,1,2,3].map(()=>r.pick(LIGHTS4));let vals;do{vals=[0,1,2,3].map(()=>r.int(0,9));}while(vals.every((v,i)=>v===R.lock[syms[i]][lamps[i]]));return {syms,lamps,vals};},
+  act(m,a,arg,S){if(a==='inc'){const i=+arg;if(!(i>=0&&i<4))return null;m.vals[i]=(m.vals[i]+1)%10;return 'ok';}
+    if(a==='enter')return m.vals.every((v,i)=>v===S.rules.lock[m.syms[i]][m.lamps[i]])?'solve':'strike';return null;},
+  answer(m,S){return 'code '+m.syms.map((s,i)=>S.rules.lock[s][m.lamps[i]]).join('');},
+  draw(P,m){for(let i=0;i<4;i++){const x=80+i*112;P.light(x,46,16,m.lamps[i],true);P.arrow(x,100,26,'up');P.hit('r'+i,'circle',[x,100,36],'inc',i);
+      P.rect(x-44,140,88,200,{fill:'#9e9e9e',r:12});P.symbol(x,195,28,m.syms[i]);P.braille(x,280,m.vals[i],0.9);}
+    P.rect(160,400,190,80,{fill:'#c62828',r:14});P.label(255,440,'ENTER');P.hit('enter','rect',[160,400,190,80],'enter',0);},
+  manual(S){const R=S.rules.lock;
+    return `<h3>🔐 Lock <span class="small">(MAYDAY)</span></h3><p>Four rings. Each ring has a symbol and a lamp above it (Deaf sees the lamp colours). Row = the ring's symbol, column = its lamp colour → the digit that ring must show. The digit currently on a ring is in Braille: only 🙈 Blind can read it. ▲ turns a ring +1 (9 → 0). Set all four, then ENTER. Wrong ENTER = strike.</p>
+    <table class="stbl"><tr><th>symbol</th>${LIGHTS4.map(L=>'<th>'+swatch(L)+'</th>').join('')}</tr>${SYMBOLS.map(s=>`<tr><td>${symbolImg(s)} <span class="small">${SYMBOL_NAMES[s]}</span></td>${LIGHTS4.map(L=>'<td><b>'+R[s][L]+'</b></td>').join('')}</tr>`).join('')}</table>`;}
+},
 /* ================= CHAOS (never solved; failure = strike, then reset) ================= */
 pressure:{name:'Pressure',diff:'chaos',chaos:true,
   rules(){return null;},gen(){return {p0:0,t0:0,rate:1/38};},start(m,now){m.t0=now;m.p0=0;},
@@ -371,6 +421,8 @@ function makePainter(ctx,role,regions){
       if(txt){ctx.fillStyle='#7dff8a';ctx.font='bold '+Math.min(64,h*0.62)+'px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x+w/2,y+h/2+2);}},
     arrow(x,y,s,d){const R={up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2}[d];ctx.save();ctx.translate(x,y);ctx.rotate(R);
       this.path(()=>{ctx.moveTo(0,-s*0.75);ctx.lineTo(s*0.7,s*0.45);ctx.lineTo(-s*0.7,s*0.45);ctx.closePath();},{fill:'#e0e0e0'});ctx.restore();},
+    dial(cx,cy,r,d){const a={up:-Math.PI/2,right:0,down:Math.PI/2,left:Math.PI}[d];ctx.save();ctx.translate(cx,cy);ctx.rotate(a);
+      this.path(()=>{ctx.moveTo(r,0);ctx.lineTo(r*0.25,-r*0.42);ctx.lineTo(r*0.25,-r*0.16);ctx.lineTo(-r*0.8,-r*0.16);ctx.lineTo(-r*0.8,r*0.16);ctx.lineTo(r*0.25,r*0.16);ctx.lineTo(r*0.25,r*0.42);ctx.closePath();},{fill:'#333'});ctx.restore();},
     pointer(cx,cy,px,py){const a=Math.atan2(py-cy,px-cx);ctx.save();ctx.translate(cx,cy);ctx.rotate(a);
       this.path(()=>{ctx.moveTo(-14,-14);ctx.lineTo(64,0);ctx.lineTo(-14,14);ctx.closePath();},{fill:'#333'});ctx.restore();},
     wedge(cx,cy,r,q,color,hot){const a0=[Math.PI,1.5*Math.PI,0.5*Math.PI,0][q];

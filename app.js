@@ -342,7 +342,7 @@ function showResult(){
   const l=$('#rLobby');if(l)l.onclick=()=>Net.send({t:'toLobby'});
   $('#rPeek').onclick=()=>closeOverlay();
 }
-function openOverlay(h){const o=$('#overlay');o.innerHTML='<div class="ovin">'+h+'</div>';o.classList.remove('hidden');}
+function openOverlay(h){const o=$('#overlay');if(o.classList.contains('hidden'))o.dataset.at=Date.now();o.innerHTML='<div class="ovin">'+h+'</div>';o.classList.remove('hidden');}
 function closeOverlay(){$('#overlay').classList.add('hidden');}
 window.closeOverlay=closeOverlay;
 
@@ -353,6 +353,8 @@ function initGameInput(){
     const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;}
   });
   main.addEventListener('contextmenu',e=>e.preventDefault());
+  // a tap that ends the game must not land on the result buttons that pop up under the finger
+  $('#overlay').addEventListener('click',e=>{if(Date.now()-(+$('#overlay').dataset.at||0)<350){e.stopPropagation();e.preventDefault();}},true);
   $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatin');if(C.haz.has('alarm')){toast('🚨 Too loud!');return;}if(i.value.trim())Net.send({t:'chat',text:i.value});i.value='';};
   $('#btnPoint').onclick=()=>{C.pointMode=!C.pointMode;$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';toast(C.pointMode?'✋ Feel mode: taps only touch (read Braille, listen) without pressing':'👆 Press mode');};
   $('#btnView').onclick=()=>{Board.setPref(Board.is3d()?'2d':'3d');if(C.S)renderGame();};

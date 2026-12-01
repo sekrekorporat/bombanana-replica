@@ -42,6 +42,8 @@ with sync_playwright() as pw:
     # 4) tap the right cable
     q = p.evaluate(f"()=>BN.Board.where(0,'c{sol}')"); p.wait_for_timeout(100); p.touchscreen.tap(q['x'], q['y']); p.wait_for_timeout(500)
     check('tap on the right cable (zoomed in) wins on a phone', 'BOMB DEFUSED' in p.inner_text('#overlay'))
+    p.wait_for_timeout(400)
+    check('the winning tap does not ghost-click the result screen (still level 1, result shown)', p.evaluate("()=>BN.C.S.level") == 0 and p.is_visible('#rLobby'))
     p.screenshot(path=f'{SHOTS}/phone_win.png')
     # 5) gestures by touch + R4a
     p.tap('#rLobby'); p.wait_for_selector('#btnStart'); p.tap('#btnStart')

@@ -14,8 +14,8 @@ The bomb is 3D: drag to rotate, ⟲ to flip, tap a module to zoom in, tap again 
 🟦 2D switches to a light flat view (same faces, same hit areas) for weak phones; no WebGL → 2D automatically.
 
 Modules (the real game's): Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch,
-plus the chaos modules Pressure, Slider, Alarm and Balance. Manual tables are random per bomb. Not replicated: the 4 MAYDAY
-(v1.1.0) modules, whose manual tables aren't public. Modes: 30-level campaign, endless waves, custom. Power outages (+ fan extras siren/smoke).
+the MAYDAY (v1.1.0) modules Buttons, Hot Buttons, Rotation and Lock (reconstructed from the wiki's goals: their tables aren't public),
+and the chaos modules Pressure, Slider, Alarm and Balance. Manual tables are random per bomb. Modes: 30-level campaign, endless waves, custom. Power outages (+ fan extras siren/smoke).
 
 In-game voice (🎙️, WebRTC) follows the roles: Blind → Mute, Deaf → Blind + Mute. No TURN server, so voice/join can fail on strict mobile NAT.
 Host creates a room → share the 4-letter code/link → 2 friends join → pick roles → START. Solo test lets one person switch views.

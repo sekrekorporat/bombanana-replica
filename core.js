@@ -41,13 +41,13 @@ const CAMPAIGN=[
   L_('Lost in the Jungle',['maze','cable']),L_('Flip It',['switch','colorslider']),L_('Hard Shell',['monkey','morse','cable']),
   L_('Slippery',['drift','maze','symbol']),L_('Wake Up!',['alarm','switch','piano']),L_('Steady Hands',['balance','soundboard','direction']),
   L_('Lights Out',['maze','morse','calculator'],{haz:{outage:1}}),L_('Monkey Business',['monkey','switch','symbol','cable']),
-  L_('Double Trouble',['pressure','drift','piano','calculator']),L_('Concert Hall',['piano','soundboard','morse','colorslider'],{haz:{outage:1}}),
-  L_('Maze Runner',['maze','maze','direction','alarm']),L_('Switcheroo',['switch','switch','cable','balance']),
-  L_('Jungle Chaos',['monkey','morse','maze','pressure','alarm'],{haz:{outage:1}}),L_('Total Recall',['symbol','monkey','piano','soundboard','drift']),
+  L_('Double Trouble',['pressure','drift','hotbuttons','calculator']),L_('Concert Hall',['piano','soundboard','morse','colorslider'],{haz:{outage:1}}),
+  L_('Maze Runner',['maze','rotation','direction','alarm']),L_('Switcheroo',['switch','lock','cable','balance']),
+  L_('Jungle Chaos',['monkey','morse','maze','pressure','alarm'],{haz:{outage:1}}),L_('Total Recall',['symbol','monkey','buttons','soundboard','drift']),
   L_('Blackout Banana',['switch','maze','calculator','colorslider','balance'],{haz:{outage:1},strikes:2}),
   L_('Monkey Panic',['monkey','morse','symbol','piano','pressure','drift'],{haz:HAZ_ALL,strikes:2}),
-  L_('Almost Ripe',['switch','maze','soundboard','monkey','direction','alarm','balance'],{haz:{outage:1},strikes:2}),
-  L_('Banana King',['morse','maze','switch','monkey','piano','symbol','pressure','alarm'],{haz:HAZ_ALL,strikes:2})
+  L_('Almost Ripe',['lock','maze','soundboard','monkey','rotation','alarm','balance'],{haz:{outage:1},strikes:2}),
+  L_('Banana King',['morse','maze','switch','monkey','piano','hotbuttons','pressure','alarm'],{haz:HAZ_ALL,strikes:2})
 ];
 function endlessCfg(wave){
   const count=Math.min(1+wave,8);const chaos=wave>=6?2:wave>=3?1:0;

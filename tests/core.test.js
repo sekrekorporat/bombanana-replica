@@ -9,8 +9,8 @@ function mkState(cfg,seed){const c=C.mkCfg(cfg);const b=C.newBomb(c,seed);const 
 // run actions like the host does; returns the results
 function run(S,m,acts,now){return acts.map(([a,arg])=>{const r=C.ACT[m.type](m,a,arg,S,now||5000);if(r==='solve')m.solved=true;if(r==='strike')S.strikes++;return r;});}
 
-t('M: the 11 normal + 4 chaos modules of the real game exist',()=>{
-  assert.deepStrictEqual(NORMAL.slice().sort(),['cable','calculator','colorslider','direction','maze','monkey','morse','piano','soundboard','switch','symbol']);
+t('M: the 11 normal + 4 MAYDAY + 4 chaos modules of the real game exist',()=>{
+  assert.deepStrictEqual(NORMAL.slice().sort(),['buttons','cable','calculator','colorslider','direction','hotbuttons','lock','maze','monkey','morse','piano','rotation','soundboard','switch','symbol']);
   assert.deepStrictEqual(CHAOS.slice().sort(),['alarm','balance','drift','pressure']);
 });
 t('M16 every normal module is solved by following the manual only (300 seeds each, no strikes)',()=>{
@@ -84,6 +84,11 @@ t('M11 switch: exactly one manual table matches the lights; wrong ENTER = strike
   const flip=plan.find(x=>x[0]==='flip');if(flip){assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);}
   else{run(S,m,[['flip',0]]);assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);}
 });
+t('M17 MAYDAY: Buttons finishes when every screen hits its lamp target; Hot Buttons wrong = strike; Rotation/Lock wrong ENTER = strike',()=>{
+  let S=mkState({mods:['buttons']},21),m=S.mods[0];const pl=solve(m,S);assert(pl.length>0);const res=run(S,m,pl);assert.strictEqual(res[res.length-1],'solve');assert(!res.slice(0,-1).includes('solve'));
+  S=mkState({mods:['hotbuttons']},22);m=S.mods[0];const want=S.rules.hotbuttons[m.digit][m.cols[m.hot]];assert.deepStrictEqual(run(S,m,[['press',m.cols.findIndex(c=>c!==want)]]),['strike']);
+  for(const ty of ['rotation','lock'])for(let s=1;s<60;s++){S=mkState({mods:[ty]},s);m=S.mods[0];const p=solve(m,S);if(p.length>1){assert.deepStrictEqual(run(S,m,[['enter',0]]),['strike']);break;}}
+});
 t('M12 pressure: rises, press lowers, full = strike and resets',()=>{
   const S=mkState({mods:['cable','pressure']},15);const m=S.mods.find(x=>x.type==='pressure');const P=Mo.MODS.pressure;
   assert(P.level(m,1000)===0&&P.level(m,20000)>0.4);assert.deepStrictEqual(run(S,m,[['press',0]],20000),['ok']);assert(P.level(m,20000)<0.3);
@@ -112,7 +117,7 @@ t('G2 bomb is won when every NORMAL module is solved (chaos never solves)',()=>{
 t('G4 campaign: 30 levels, every module type appears, each level has a normal module, outage in later levels',()=>{
   assert.strictEqual(C.CAMPAIGN.length,30);const used=new Set();
   for(const L of C.CAMPAIGN){assert(L.mods.some(x=>!C.isChaos(x)),L.name);L.mods.forEach(x=>{assert(Mo.MODS[x],x);used.add(x);});}
-  assert.strictEqual(used.size,15);assert(C.CAMPAIGN.slice(18).some(L=>L.haz&&L.haz.outage));
+  assert.strictEqual(used.size,19);assert(C.CAMPAIGN.slice(18).some(L=>L.haz&&L.haz.outage));
   const b=C.newBomb(C.mkCfg(C.CAMPAIGN[29]),5);assert.strictEqual(b.mods.length,C.CAMPAIGN[29].mods.length);
 });
 t('G4 custom/endless: chaos-only selection still gets a normal module; endless grows',()=>{
