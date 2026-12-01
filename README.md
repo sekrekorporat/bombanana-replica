@@ -54,3 +54,5 @@ hints bottom-left, one slim bar at the bottom); Mute's open binder lies on the t
 lower resolution (`?hq=1` turns that off).
 Not replicated: a 3D manual book you pick up, recorded audio (all sound is synthesised), skinned models, more environments and costumes,
 15 languages, matchmaking, host migration, the real Switch tables (ours are variants).
+
+**v9 (2 Dec):** recorded CC0 sound effects + music (Kenney, MintoDog; see CREDITS.md), Mute holds the 3D binder and pages flip over its rings, and the whole UI + manual in Bahasa Indonesia and 简体中文 (⚙️ Settings → Language).

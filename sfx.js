@@ -78,3 +78,54 @@ const SFX={ctx:null,_on:true,vol:{master:1,sfx:0.8,music:0.5},_nb:null,_tk:0,_am
       if(i%2===0)S.noise(0.035,i%4===2?0.035:0.018,7500,dl,'music',{type:'highpass'});                                      // shaker
       if(this.tense&&i%2===0)S.tone(659.3,0.06,'square',0.012,0,dl,'music');}}
 };
+/* ---------- v9 SND7: recorded CC0 clips (assets/sfx, assets/music; sources + licences in CREDITS.md) ----------
+   Kenney audio packs (CC0) for the effects, MintoDog's "Joyful Jungle" (CC0, OpenGameArt) for the music: normal loop + climax
+   loop when time runs short. The synth versions above stay as the fallback until a clip is decoded (offline, old browsers).
+   Module signals (Morse, piano, soundboard, alarm buttons) stay synthesised: they carry pitch the puzzles need.
+   Clips go through the same ctx.destination redirect (A1), so Deaf hears them muffled like everything else. */
+SFX.VER='v9';
+SFX.CLIPS=['tick','tock','beep','strike','strike2','solve','boom','boom2','win','lose','slap','banana','banana2','pop','click','cut','outage','outage2','powerup','latch','open','amb'];
+SFX.buf={};SFX._clipsLoading=false;
+SFX.loadClips=function(){if(this._clipsLoading||!this.ctx||typeof fetch!=='function')return;this._clipsLoading=true;const c=this.ctx;
+  const get=(path,name)=>fetch(path+'?v='+SFX.VER).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(a=>new Promise((ok,no)=>{const p=c.decodeAudioData(a,ok,no);if(p&&p.catch)p.catch(no);})).then(b=>{SFX.buf[name]=b;}).catch(()=>{});
+  for(const n of this.CLIPS)get('assets/sfx/'+n+'.mp3',n);get('assets/music/jungle.mp3','m_norm');get('assets/music/jungle_climax.mp3','m_tense');};
+SFX.ready=function(n){return !!this.buf[n];};
+/* play one clip: clip(name, vol, delay, kind, rate) -> false when it isn't loaded (caller falls back to synth) */
+SFX.clip=function(n,vol,delay,kind,rate){const c=this.ctx,b=this.buf[n];if(!c||!b)return false;const k=this.k(kind);if(!k)return true;
+  const s=c.createBufferSource();s.buffer=b;if(rate)s.playbackRate.value=rate;const g=c.createGain();g.gain.value=Math.max(0.0001,(vol==null?1:vol)*k);
+  s.connect(g);g.connect(c.destination);s.start(c.currentTime+(delay||0));this.count++;return true;};
+SFX.syn={};
+(function(){const S=SFX,_init=S.init;S.init=function(){_init.call(this);this.loadClips();};
+  const wrap=(name,fn)=>{S.syn[name]=S[name];S[name]=function(...a){if(!fn.apply(S,a))return S.syn[name].apply(S,a);};};
+  wrap('tick',function(fast,last10){if(!this.ready('tick')||!this.ready('tock'))return false;const tock=(this._tk++)%2;this.clip(tock?'tock':'tick',0.55);
+    if(fast)this.clip('beep',0.35,0,null,1.25);if(last10)this.clip('beep',0.35,0.5,null,1.25);return true;});
+  wrap('strike',function(){if(!this.ready('strike'))return false;this.clip('strike',0.9);this.clip('strike2',0.7);return true;});
+  wrap('solve',function(){return this.clip('solve',0.8);});
+  wrap('boom',function(){if(!this.ready('boom')||!this.ready('boom2'))return false;this.clip('boom',1);this.clip('boom2',1);this.clip('boom',0.7,0.18,null,0.7);this.clip('lose',0.45,1.6);return true;});
+  wrap('win',function(){return this.clip('win',0.75);});
+  wrap('slap',function(){return this.clip('slap',0.9);});
+  wrap('banana',function(){if(!this.ready('banana'))return false;this.clip('banana',0.8);this.clip('banana2',0.9,0.28);return true;});
+  wrap('pop',function(){return this.clip('pop',0.6);});
+  wrap('click',function(){return this.clip('click',0.7);});
+  wrap('cut',function(){return this.clip('cut',0.9);});
+  wrap('outage',function(){if(!this.ready('outage2'))return false;this.clip('outage',0.8);this.clip('outage2',0.9,0.05,null,0.8);return true;});
+  wrap('powerUp',function(){return this.clip('powerup',0.6);});
+  wrap('caseOpen',function(){if(!this.ready('latch')||!this.ready('open'))return false;this.clip('latch',0.7);this.clip('latch',0.7,0.13,null,1.1);this.clip('open',0.6,0.3);return true;});
+  /* ambience: the recorded low engine loop, low-passed, very quiet */
+  const _amb=S.amb;S.syn.amb=_amb;S.amb=function(on){const c=this.ctx;if(!c)return;if(!on||!this.buf.amb||this._amb)return _amb.call(this,on);
+    const s=c.createBufferSource();s.buffer=this.buf.amb;s.loop=true;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const g=c.createGain();g.gain.value=0;
+    s.connect(f);f.connect(g);g.connect(c.destination);s.start();g.gain.setTargetAtTime(this.k('amb')*5,c.currentTime,0.6);this._amb={s,g,l:{stop(){}},rec:true};this.count++;};
+  const _av=S.applyVol;S.applyVol=function(){_av.call(this);if(this._amb&&this._amb.rec&&this.ctx)this._amb.g.gain.setTargetAtTime(this.k('amb')*5,this.ctx.currentTime,0.1);};
+  /* music: recorded loops when decoded; the synth scheduler only runs until then. steps keeps counting either way. */
+  const M=S.music,_sched=M.sched,_stop=M.stop;M.rec=null;M.level=0.3;
+  M.sched=function(){const S=SFX,c=S.ctx;if(!this.on||!c)return;const want=this.tense?'m_tense':'m_norm';
+    if(!S.buf.m_norm||!S.buf[want])return _sched.call(this);
+    if(c.state!=='running')return;this.steps++;const lv=this.level*S.k('music');
+    if(!this.rec||this.rec.name!==want){const old=this.rec;const s=c.createBufferSource();s.buffer=S.buf[want];s.loop=true;const g=c.createGain();g.gain.value=0.0001;
+      s.connect(g);g.connect(c.destination);s.start();g.gain.setTargetAtTime(Math.max(0.0001,lv),c.currentTime,0.25);S.count++;this.rec={name:want,s,g};
+      if(old){old.g.gain.setTargetAtTime(0.0001,c.currentTime,0.25);setTimeout(()=>{try{old.s.stop();}catch(e){}},1500);}}
+    else this.rec.g.gain.setTargetAtTime(Math.max(0.0001,lv),c.currentTime,0.08);};
+  M.stop=function(){_stop.call(this);const r=this.rec,c=SFX.ctx;this.rec=null;if(r&&c){r.g.gain.setTargetAtTime(0.0001,c.currentTime,0.15);setTimeout(()=>{try{r.s.stop();}catch(e){}},900);}};
+})();
+/* SPEC B11b: page turn in Mute's binder: a short paper swish (synth, band-passed noise sweep) */
+SFX.page=function(){this.noise(0.16,0.06,1800,0,null,{type:'bandpass',q:0.8,to:5200});this.noise(0.05,0.03,6000,0.12,null,{type:'highpass'});};

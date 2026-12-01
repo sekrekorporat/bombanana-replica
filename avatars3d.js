@@ -59,7 +59,11 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       add(bk,new THREE.BoxGeometry(1.24,0.05,0.8),red,0,0,0,null,20);
       for(const s of [-1,1]){const pg=add(bk,new THREE.BoxGeometry(0.56,0.05,0.72),white,s*0.3,0.045,0,null,20);pg.rotation.z=-s*0.07;
         for(let i=0;i<4;i++)add(pg,new THREE.BoxGeometry(0.4,0.004,0.035),dark,0,0.028,-0.24+i*0.14);}
-      const cols=[0xf7d038,0x2e9e44,0x1e63d6];for(let i=0;i<3;i++){const rg=add(bk,new THREE.TorusGeometry(0.075,0.018,5,10),sm(cols[i],{roughness:.4}),0,0.06,-0.24+i*0.24);rg.rotation.y=Math.PI/2;}}
+      const cols=[0xf7d038,0x2e9e44,0x1e63d6];for(let i=0;i<3;i++){const rg=add(bk,new THREE.TorusGeometry(0.075,0.018,5,10),sm(cols[i],{roughness:.4}),0,0.06,-0.24+i*0.24);rg.rotation.y=Math.PI/2;}
+      /* SPEC B11b (v9): a loose page hinged on the rings flips over when Mute turns a page (pose field pg); the binder is picked up while a bomb is live */
+      const hinge=new THREE.Group();hinge.position.set(0,0.075,0);bk.add(hinge);const fp=add(hinge,new THREE.BoxGeometry(0.56,0.012,0.72),white,0.3,0,0,null,20);
+      for(let i=0;i<4;i++)add(fp,new THREE.BoxGeometry(0.4,0.004,0.035),dark,0,0.008,-0.24+i*0.14);hinge.visible=false;
+      g.userData.bookFlip={hinge,t0:-1,pg:0};g.userData.bookRest={y:-0.93,z:1.0,rx:-0.12};}
     const tag=V.sprite(({blind:'🙈',mute:'🙊',deaf:'🙉'})[role],0.5);tag.position.set(0,1.25,0);g.add(tag);g.userData.tag=tag;
     const lab=V.sprite(' ',0.01,'rgba(255,255,255,.92)');lab.position.set(0,2.0,0);lab.visible=false;g.add(lab);
     g.userData.rig={role,head,muzzle,arms,body,lab,labTxt:''};g.visible=false;V.scene.add(g);return g;
@@ -116,7 +120,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       const g=this.rigs[r];if(!g||!g.visible)continue;const rig=g.userData.rig;
       let R={...Gest.REST},L={...Gest.REST},head={yaw:0,pitch:0,roll:0},lean=0,label=null,hold=null;
       const isMe=r===V.role;
-      const src=isMe?{y:this.local.y,p:this.local.p,l:this.local.l,r:this.local.r}:this.remote[r]; // live pose
+      const src=isMe?{y:this.local.y,p:this.local.p,l:this.local.l,r:this.local.r,pg:this.local.pg||0}:this.remote[r]; // live pose
       if(!blindView&&src){head.yaw=src.y||0;head.pitch=src.p||0;lean=src.l?0.28:0;
         if(src.r){const aim=this.reachAngles(g,rig.arms[-1],src.r);if(aim){Object.assign(R,aim,{el:0.08,f:r==='blind'?[0.2,0.1,0.15,0.2,0.25]:[1,0,1,1,1]});}}}
       const a=this.anim[r];
@@ -125,6 +129,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
         else{R=Object.assign({},R,gp.R);L=Object.assign({},L,gp.L);head={yaw:head.yaw+gp.head.yaw,pitch:head.pitch+gp.head.pitch,roll:gp.head.roll||0};lean=Math.max(lean,gp.lean||0);label=gp.label;hold=gp.R.hold;
           if(gp.R.aim==='target'){const tp=this.targetPoint(a.target,r);if(tp){const aim=this.aimAt(g,rig.arms[-1],tp);if(aim)Object.assign(R,aim);}}
           if(gp.R.thumbDown)R.wy=Math.PI;}}
+      if(r==='mute'&&g.userData.book)this.bookPose(g,src,k,now,!a,R,L);
       this.pose(rig,-1,R,k,hold);this.pose(rig,1,L,k,null);
       rig.head.rotation.y=lerp(rig.head.rotation.y,head.yaw,k);rig.head.rotation.x=lerp(rig.head.rotation.x,-head.pitch,k);
       rig.body.rotation.x=lerp(rig.body.rotation.x,lean,k);rig.head.position.z=lerp(rig.head.position.z,lean*0.8,k);
@@ -132,6 +137,15 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       this.label(rig,blindView||(fp&&r===V.role)?null:label);
     }
   },
+  /* SPEC B11b: Mute holds its binder up in both hands while a bomb is live (lies on the felt otherwise) and flips a page on every pg change */
+  bookPose(g,src,k,now,free,R,L){const bk=g.userData.book,fl=g.userData.bookFlip,rest=g.userData.bookRest;
+    const live=!!(window.BN&&BN.C&&BN.C.S&&BN.C.S.phase==='play');const up=live&&free;
+    bk.position.y=lerp(bk.position.y,up?-0.05:rest.y,k);bk.position.z=lerp(bk.position.z,up?0.95:rest.z,k);bk.rotation.x=lerp(bk.rotation.x,up?-1.05:rest.rx,k);
+    if(up){const hold={sx:-1.05,sz:0.35,el:0.55,wy:0,wz:0,f:[0.9,0.8,0.8,0.8,0.8]};Object.assign(R,hold);Object.assign(L,hold);}
+    const pg=src&&typeof src.pg==='number'?src.pg:0;if(pg!==fl.pg){fl.pg=pg;fl.t0=now;}
+    const t=fl.t0<0?1:(now-fl.t0)/550;fl.hinge.visible=t<1;if(t<1)fl.hinge.rotation.z=Math.PI*(t<0.5?2*t*t:1-2*(1-t)*(1-t));this.flips=(this.flips||0)+(t<1?0:0);},
+  /* local page turn (Mute's tab click): counted into the pose packet so the others see the page flip */
+  turnPage(){this.local.pg=((this.local.pg||0)+1)%64;this.pageTurns=(this.pageTurns||0)+1;},
   pose(rig,side,P,k,hold){
     const a=rig.arms[side],c=a.cur;
     c.sx=lerp(c.sx,P.sx,k);c.sz=lerp(c.sz,P.sz,k);c.el=lerp(c.el,P.el,k);c.wy=lerp(c.wy,P.wy||0,k);c.wz=lerp(c.wz||0,P.wz||0,k);
@@ -177,11 +191,11 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     if(role==='blind')this.local.r=this.blindReach();
     if(role==='deaf'){if(performance.now()-this._hoverT>2500)this.local.r=null;this.local.l=V.focus>=0?1:0;}
     if(role==='mute')this.local.r=null;
-    const pkt={y:+this.local.y.toFixed(2),p:+this.local.p.toFixed(2),l:this.local.l,r:this.local.r?this.local.r.map(v=>+v.toFixed(2)):null};
+    const pkt={y:+this.local.y.toFixed(2),p:+this.local.p.toFixed(2),l:this.local.l,r:this.local.r?this.local.r.map(v=>+v.toFixed(2)):null,pg:this.local.pg||0};
     const key=JSON.stringify(pkt);const now=Date.now();
     if(typeof Net!=='undefined'&&Net.mode&&Net.mode!=='solo'&&key!==this.sent&&now-this.sentT>=100){this.sent=key;this.sentT=now;Net.send(Object.assign({t:'pose'},pkt));}
   },
-  remotePose(m){if(!m||!m.from||m.from===V.role)return;this.remote[m.from]={y:m.y,p:m.p,l:m.l,r:m.r,t:performance.now()};this.rx=(this.rx||0)+1;},
+  remotePose(m){if(!m||!m.from||m.from===V.role)return;this.remote[m.from]={y:m.y,p:m.p,l:m.l,r:m.r,pg:m.pg|0,t:performance.now()};this.rx=(this.rx||0)+1;},
 
   /* ---------- camera: seat (first person) / orbit (third person) + 👀 look pad ---------- */
   setCam(mode){this.camMode=mode;this.placeSelf();if(V.ok){V.apply();V.frame(true);}const b=document.getElementById('b3cam');if(b)b.textContent=mode==='orbit'?(V.role==='mute'?'🎥 van cam':'🎥 orbit'):'🎥 seat';},

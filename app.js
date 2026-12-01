@@ -411,7 +411,7 @@ window.closeOverlay=closeOverlay;
 function initGameInput(){
   const main=$('#main');
   main.addEventListener('click',e=>{
-    const tab=e.target.closest('.mtab');if(tab){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;}
+    const tab=e.target.closest('.mtab');if(tab&&tab.dataset.page!==C.page){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;const mp=$('#main .mpage');if(mp)mp.classList.add('flip');if(window.Avatars3D&&Avatars3D.turnPage)Avatars3D.turnPage();if(SFX.page)SFX.page();}   /* SPEC B11b page flip */
   });
   main.addEventListener('contextmenu',e=>e.preventDefault());
   // a tap that ends the game must not land on the result buttons that pop up under the finger

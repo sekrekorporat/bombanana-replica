@@ -48,6 +48,7 @@ export function openSettings(parent, opt) {
   const row = (k, label, min, max, step) => `<label>${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><span data-v="${k}">${Math.round(s[k] * 100)}%</span></label>`;
   w.innerHTML = `<div class="st"><button class="x" data-x>✖</button><h2>SETTINGS</h2>${row('master', '🔊 Master', 0, 1, .05)}${row('voice', '🎙 Voice chat', 0, 1, .05)}${row('sfx', '💥 Effects', 0, 1, .05)}${row('music', '🎵 Music', 0, 1, .05)}${row('sens', '🖱 Look speed', .2, 2, .05)}
    <div>Graphics: <span class="seg"><button data-q="3d" class="${s.quality === '3d' ? 'on' : ''}">3D</button><button data-q="2d" class="${s.quality === '2d' ? 'on' : ''}">2D (light)</button></span></div>
+   <div>🌐 Language: <span class="seg" data-noi18n><button data-lang="en" class="${(s.lang || 'en') === 'en' ? 'on' : ''}">English</button><button data-lang="id" class="${s.lang === 'id' ? 'on' : ''}">Indonesia</button><button data-lang="zh" class="${s.lang === 'zh' ? 'on' : ''}">中文</button></span></div>
    <label style="grid-template-columns:auto 1fr">Key hints<input type="checkbox" data-hints ${s.hints ? 'checked' : ''}></label>
    <label style="grid-template-columns:auto 1fr">Colour-blind letters (R G B Y on colours)<input type="checkbox" data-cb ${s.cb ? 'checked' : ''}></label>
    <label style="grid-template-columns:auto 1fr">Shadows (reload to apply)<input type="checkbox" data-shadows ${s.shadows !== false ? 'checked' : ''}></label></div>`;
@@ -55,6 +56,7 @@ export function openSettings(parent, opt) {
   const save = () => { localStorage.setItem('bnr_settings', JSON.stringify(s)); opt.onChange && opt.onChange(Object.assign({}, s)); };
   w.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { s[i.dataset.k] = +i.value; w.querySelector(`[data-v="${i.dataset.k}"]`).textContent = Math.round(+i.value * 100) + '%'; save(); });
   w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; w.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); save(); });
+  w.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { s.lang = b.dataset.lang; w.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); save(); if (globalThis.I18N) I18N.set(s.lang); });   /* SPEC I18N1 */
   w.querySelector('[data-hints]').onchange = e => { s.hints = e.target.checked; save(); };
   w.querySelector('[data-shadows]').onchange = e => { s.shadows = e.target.checked; save(); };
   w.querySelector('[data-cb]').onchange = e => { s.cb = e.target.checked; save(); };

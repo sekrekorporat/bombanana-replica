@@ -109,6 +109,7 @@ function posePacket(role,m){
   if(!role||!m)return null;const num=v=>typeof v==='number'&&isFinite(v);
   const out={t:'pose',from:role,y:rnd2(clamp(num(m.y)?m.y:0,-1.2,1.2)),p:rnd2(clamp(num(m.p)?m.p:0,-0.7,0.7)),l:m.l?1:0,r:null};
   if(Array.isArray(m.r)&&m.r.length===3&&m.r.every(num))out.r=m.r.map(v=>rnd2(clamp(v,-6,6)));
+  if(role==='mute'&&num(m.pg))out.pg=clamp(Math.round(m.pg),0,63);   /* SPEC B11b page-flip counter */
   return out;
 }
 // what a recipient with role r gets (R4a: Blind sees no body language at all)
