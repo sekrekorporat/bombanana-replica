@@ -256,10 +256,10 @@ def online_tests(browser):
     h, a, b = pages
     h.goto(BASE); h.fill('#name', 'Host'); h.click('#btnCreate')
     try:
-        h.wait_for_selector('#lobby .code', timeout=20000)
+        h.wait_for_selector('#lobby .cl-code b', timeout=20000)
     except Exception:
         check('J4 host created room via PeerJS broker', False, h.inner_text('#menuMsg')); return
-    code = h.inner_text('#lobby .code')
+    code = h.inner_text('#lobby .cl-code b').strip()
     check('J4 host created room via PeerJS broker', len(code) == 4, code)
     for pg, nm in [(a, 'Ape'), (b, 'Bonobo')]:
         pg.goto(BASE + '?room=' + code); pg.fill('#name', nm)

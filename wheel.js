@@ -42,9 +42,10 @@ export class Wheel {
     const r = this.root = document.createElement('div'); r.className = 'bw-root';
     r.innerHTML = `<div class="bw-dim"></div><div class="bw-ring"></div><div class="bw-mid" data-mid>123</div><div class="bw-hint"></div><button class="bw-more" data-more>🍌 more</button>`;
     parent.appendChild(r);
+    r.querySelector('[data-more]').addEventListener('click', e => { e.stopPropagation(); this.close(); setTimeout(() => this.opt.onMore && this.opt.onMore(), 0); });   // on click, so the tap can't land on the panel underneath
     this.ring = r.querySelector('.bw-ring'); this.mid = r.querySelector('.bw-mid'); this.hint = r.querySelector('.bw-hint');
     r.addEventListener('pointermove', e => this.aim(e.clientX, e.clientY));
-    r.addEventListener('pointerdown', e => { if (e.target.closest('[data-more]')) { e.preventDefault(); this.close(); this.opt.onMore && this.opt.onMore(); return; } if (e.target.closest('[data-mid]')) { this.toggle(); e.preventDefault(); return; } this.aim(e.clientX, e.clientY); this.down = true; });
+    r.addEventListener('pointerdown', e => { if (e.target.closest('[data-more]')) return; if (e.target.closest('[data-mid]')) { this.toggle(); e.preventDefault(); return; } this.aim(e.clientX, e.clientY); this.down = true; });
     r.addEventListener('pointerup', e => { if (e.target.closest('[data-mid],[data-more]')) return; if (this.down) { this.down = false; this.pick(); } });
     window.addEventListener('keydown', e => { if (!this.isOpen) return; if (e.key === 'Tab') { e.preventDefault(); this.toggle(); } if (e.key === 'Escape') this.close();
       const n = '1234567890'.indexOf(e.key); if (n >= 0 && this.mode === 'number') { this.hot = n; this.pick(); } });
