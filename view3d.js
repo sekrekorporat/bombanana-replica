@@ -2,8 +2,8 @@
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
 import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v8';
-import {buildBriefcase} from './briefcase.js?v=v8';
+import {buildVan} from './van.js?v=v9';
+import {buildBriefcase} from './briefcase.js?v=v9';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;

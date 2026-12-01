@@ -307,3 +307,13 @@ details{text-align:left;margin:8px 0}
  #game.o3d #solobar{grid-area:3/1/4/3;background:#0b1030;padding:0 0 4px}
  #game.o3d .keyhints{top:auto;bottom:calc(var(--barh) + 52px);left:14px}
 }
+/* ---------- v9 SPEC B11b: Mute's manual is a ring binder: punched holes + rings down the left edge, pages flip over the rings ---------- */
+.manual .mpage{position:relative;margin-left:26px;box-shadow:-3px 0 0 #e6e1cf,-6px 0 0 #d9d3bd,0 6px 12px rgba(0,0,0,.18);transform-origin:0 50%}
+.manual .mpage::before{content:"";position:absolute;left:-30px;top:14px;bottom:14px;width:26px;pointer-events:none;
+  background:radial-gradient(circle at 15px 50%,#5b5b66 0 5px,#c7c9d2 6px 8px,transparent 9px) 0 0/26px 58px repeat-y}
+.manual .mpage.flip{animation:mflip .55s cubic-bezier(.3,.7,.3,1) both}
+@keyframes mflip{0%{transform:perspective(1400px) rotateY(-100deg);opacity:.15}55%{opacity:1}100%{transform:perspective(1400px) rotateY(0)}}
+/* phones / reduced motion: readable flat page, quick fade instead of the 3D flip */
+@media (max-width:600px),(prefers-reduced-motion:reduce){.manual .mpage{margin-left:16px}.manual .mpage::before{left:-19px;width:16px;background-size:16px 46px;background-image:radial-gradient(circle at 9px 50%,#5b5b66 0 3px,#c7c9d2 4px 5px,transparent 6px)}
+  .manual .mpage.flip{animation:mfade .25s ease both}}
+@keyframes mfade{from{opacity:.2}to{opacity:1}}

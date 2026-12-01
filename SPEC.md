@@ -263,3 +263,21 @@ Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
 - Journey J30 (tests/e2e_new.py): at 1280×800 the 3D view covers ≥ 80 % of the window for Deaf, floating chat/gesture panels take no
   pointer events, a module tap still works under the floating chat log, Mute keeps the stacked layout, the binder is part of Mute's rig.
 - GFX1a Software renderers (SwiftShader, llvmpipe) draw the 3D view at no more than ~0.48 megapixels (lower pixel ratio); `?hq=1` turns that off.
+
+## v9 (2 Dec 2026): recorded CC0 sound, the binder in 3D, Indonesian + Chinese (William msg 33531 "yes implement everything")
+- SND7 Effects and music are recorded clips now, all CC0 (Kenney Interface/Impact/Sci-fi Sounds + Music Jingles; "Joyful Jungle" by
+  MintoDog on OpenGameArt, normal loop + climax loop under 30 s). Source file + URL per clip in CREDITS.md; nothing from the real game.
+  sfx.js keeps the synth versions as the fallback until a clip is decoded (offline, decode failure). Module signals (Morse, piano,
+  soundboard, alarms) stay synthesised because the puzzles need their pitch. Clips also end in ctx.destination (A1 role bus, Deaf muffled).
+- B11b Mute's binder is a real prop: while a bomb is live the Mute monkey holds it up in both hands (lies on the felt otherwise), and every
+  time Mute turns a page a loose page swings over the rings for everyone who can see Mute (pose packet field `pg`, a 0–63 counter, Mute only,
+  never to Blind). Mute's own reading page is the ring-binder page in the DOM (punched holes + rings on the left, the new page swings in
+  over the rings in 3D with a paper swish); phones (≤600 px) and reduced-motion get a flat page with a quick fade. Known difference: the
+  text is not drawn into the 3D book (readability on phones), so Mute reads the binder page below the van view.
+- I18N1 Settings → 🌐 Language: English (default), Bahasa Indonesia, 中文 (Simplified). Saved in bnr_settings.lang, `?lang=id|zh` overrides.
+  I18N2 i18n.js translates the rendered DOM (MutationObserver: text nodes, placeholder/title/aria-label) from one dictionary
+  (exact strings first, then patterns for numbered/listed strings); the English original is kept per node, so switching is instant and
+  the game code stays English. I18N3 the manual pages are translated too (module names, rules, tables). I18N4 not translated: text drawn
+  on the bomb's canvases (ENTER, digits, notes) and the logo. Translations are ours.
+- Journeys J31 (SND7 clips decoded + routed, synth fallback), J32 (B11b pg counter over the net + binder held), J33 (I18N language switch,
+  manual in zh) in tests/e2e_new.py.
