@@ -262,15 +262,16 @@ def v7(browser):
     sq = abs(q['tl'][1] - q['tr'][1]) < 6 and abs(q['tl'][0] - q['bl'][0]) < 6 and q['tr'][0] - q['tl'][0] > q['h'] * 0.5 and q['bl'][1] - q['tl'][1] > q['h'] * 0.5
     check('J27 B14 leaning in from the side still shows the module upright, square and large', sq and q['tl'][0] > -2 and q['br'][0] < q['w'] + 2, q)
     p.evaluate("()=>Bomb3D.overview()"); settle(p)
-    # J29 colour-blind letters
-    def faces(role):
+    # J29 colour-blind letters (counted at the canvas API: module faces animate, so pixels can't be compared)
+    p.evaluate("""()=>{window.__cbN=0;const o=CanvasRenderingContext2D.prototype.strokeText;CanvasRenderingContext2D.prototype.strokeText=function(t,...a){if(/^[RBYGWKPO]$/.test(String(t)))window.__cbN++;return o.call(this,t,...a);};}""")
+    def letters(role, on):
         p.click(f'#solobar button[data-role="{role}"]'); p.wait_for_function("(r)=>Bomb3D.role===r", arg=role, timeout=8000)
-        p.wait_for_function("()=>BN.Board.keys.length>=BN.C.S.mods.length&&BN.Board.keys.every(k=>k&&(!!globalThis.BN_CB)===k.endsWith('|cb'))", timeout=8000); p.wait_for_timeout(200)
-        return p.evaluate("()=>Bomb3D.slots.filter(s=>!s.blank).map(s=>{const d=s.ctx.getImageData(0,0,512,512).data;let h=0;for(let i=0;i<d.length;i+=16)h=(h*31+d[i]+d[i+1]*3+d[i+2]*7)>>>0;return h;})")
-    d0 = faces('deaf'); b0 = faces('blind')
-    p.evaluate("()=>{globalThis.BN_CB=true;}"); d1 = faces('deaf'); b1 = faces('blind')
-    p.evaluate("()=>{globalThis.BN_CB=false;}"); d2 = faces('deaf')
-    check('J29 X2a colour-blind letters change the coloured faces for Deaf, never for Blind, and switch off again', sum(a != b for a, b in zip(d0, d1)) >= 2 and b0 == b1 and d2 == d0, (sum(a != b for a, b in zip(d0, d1)), b0 == b1, d2 == d0))
+        p.evaluate("(on)=>{globalThis.BN_CB=on;BN.Board.keys=[];window.__cbN=0;}", on)
+        p.wait_for_function("()=>BN.Board.keys.length>=BN.C.S.mods.length&&BN.Board.keys.every(k=>k&&(!!globalThis.BN_CB)===k.endsWith('|cb'))", timeout=8000); p.wait_for_timeout(250)
+        return p.evaluate("()=>window.__cbN")
+    n = (letters('deaf', False), letters('deaf', True), letters('blind', True), letters('mute', True) if False else 0)
+    p.evaluate("()=>{globalThis.BN_CB=false;BN.Board.keys=[];}")
+    check('J29 X2a colour-blind letters are drawn on the coloured parts for Deaf, never for Blind, not when off', n[0] == 0 and n[1] >= 8 and n[2] == 0, n)
     ok = p.evaluate("()=>{Parts.openSettings(document.body,{});const c=document.querySelector('[data-cb]');const r=!!c;if(c){c.checked=true;c.onchange({target:c});}const s=Parts.loadSettings();document.querySelector('.st-dim').remove();s2=Object.assign({},s);s2.cb=false;localStorage.setItem('bnr_settings',JSON.stringify(s2));return r&&s.cb===true;}")
     check('J29 X2a the setting is in the Settings screen and is saved', ok)
     p.context.close()
