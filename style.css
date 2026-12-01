@@ -358,3 +358,8 @@ details{text-align:left;margin:8px 0}
  #game.role-mute #main:has(#mute3d){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
  #game.role-mute #main:has(#mute3d) .mute3d{height:calc(100dvh - 300px);min-height:240px;max-height:none;margin:0;align-self:start}
 }
+
+/* UI1: phone control row: no wrapped button labels ("🖐️ / Gesture" on two lines in Blind's 5-button row) */
+@media (max-width:420px){#controls{gap:4px}#controls button{white-space:nowrap;padding-left:9px;padding-right:9px}}
+/* UI1h: in the Mute van cam the 🎥/👀 controls sit bottom-LEFT: bottom-right covered a monkey */
+.mute3d .avui{right:auto;left:8px;align-items:flex-start}
