@@ -75,7 +75,7 @@ def solo(browser):
     p.evaluate("()=>Bomb3D.home()"); settle(p)
     # ---------- C7a own hands in first person
     p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]')
-    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=2000, polling=50)   # wait for the hand, not for a number of frames
+    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=6000, polling=30)   # wait for the hand, not for a number of frames
     except Exception: pass
     hnd = p.evaluate("()=>{const g=Avatars3D.rigs.deaf,rg=g.userData.rig;const w=rg.arms[-1].wr.getWorldPosition(Bomb3D.cam.clone());w.project(Bomb3D.camera);return {vis:g.visible,head:rg.head.visible,body:rg.body.visible,x:+w.x.toFixed(2),y:+w.y.toFixed(2),anim:Avatars3D.anim.deaf&&Avatars3D.anim.deaf.e};}")
     check('C7a first person: your own gloved hand comes into view while you gesture (no head/body)', hnd['vis'] and not hnd['head'] and not hnd['body'] and abs(hnd['x']) < 1 and -1.05 < hnd['y'] < 0.6 and hnd['anim'] == 'yes', hnd)
@@ -305,7 +305,8 @@ def v8(browser):
 def v9(browser):
     """SPEC v9: J31 recorded CC0 clips, J32 Mute's binder (held + page flip counter), J33 languages."""
     p = new_page(browser, 1280, 800); solo_start(p)
-    p.wait_for_function("()=>SFX.ctx&&Object.keys(SFX.buf).length>=10", timeout=20000)
+    try: p.wait_for_function("()=>SFX.ctx&&Object.keys(SFX.buf).length>=SFX.CLIPS.length+1&&!!SFX.buf.m_norm&&!!SFX.buf.m_tense", timeout=45000)   # big music files decode slowly on a busy machine
+    except Exception: pass
     st = p.evaluate("()=>({n:Object.keys(SFX.buf).length,want:SFX.CLIPS.length+2,music:!!SFX.buf.m_norm&&!!SFX.buf.m_tense,ok:SFX.ready('strike')})")
     check('J31 SND7 the recorded CC0 clips are decoded (effects + both music loops)', st['n'] >= st['want'] - 1 and st['music'] and st['ok'], st)
     c = p.evaluate("()=>{const a=SFX.count;SFX.strike();SFX.solve();SFX.click();return SFX.count-a;}")
