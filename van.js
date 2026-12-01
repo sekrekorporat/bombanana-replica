@@ -134,7 +134,7 @@ export function buildVan(THREE, o) {
     c.fillStyle = '#222'; c.beginPath(); c.arc(128, 150, 14, 0, 7); c.fill(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; c.beginPath(); c.moveTo(128, 150); c.arc(128, 150, 52, a - .5, a + .5); c.closePath(); c.fill(); } });
   const sign = add(new THREE.PlaneGeometry(2.2, 1.9), new THREE.MeshBasicMaterial({ map: signTex, transparent: true }), -X + 0.12, 3.9, 4.2); sign.rotation.y = Math.PI / 2;
   const posTex = canvasTex(384, 128, (c, w, h) => { c.fillStyle = '#ffd34d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1b3478'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#e4382b'; c.font = 'bold 52px sans-serif'; c.fillText('NO PEELING', 30, 82); });
-  const poster = add(new THREE.PlaneGeometry(3.4, 1.15), new THREE.MeshBasicMaterial({ map: posTex }), -2.5, 4.3, ZF + 0.25); poster.rotation.z = -0.06;
+  const poster = add(new THREE.PlaneGeometry(3.4, 1.15), new THREE.MeshBasicMaterial({ map: posTex }), -0.9, 2.75, ZF - 1.3); poster.rotation.z = -0.05; poster.scale.setScalar(0.8);
   // dynamite crate, right-back
   const crate = new THREE.Group(); crate.position.set(6.5, FLOOR, 8.5); g.add(crate);
   add(new THREE.BoxGeometry(2.4, 1.2, 1.8), mat(0xd9852c), 0, 0.6, 0, crate);

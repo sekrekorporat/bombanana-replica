@@ -284,11 +284,11 @@ window.addEventListener('parts-ready',()=>{if(C.L&&(!C.S||C.S.phase!=='play'))re
 /* ---------- game view ---------- */
 function renderTop(){
   const S=C.S;if(!S)return;const L=C.L;const me=myRole();
-  const av=ROLE_KEYS.map(r=>{const p=L&&L.players.find(x=>x.role===r);const name=L&&L.solo?(r===me?'you':'(you)'):(p?p.name:'empty');
+  const av=ROLE_KEYS.map(r=>{const p=L&&L.players.find(x=>x.role===r);const name=L&&L.solo?(r===me?ROLES[r].short+' · you':ROLES[r].short):(p?p.name:'empty');
     return `<div class="av ${r===me?'me':''}" data-role="${r}">${monkeySVG(r,42)}<span class="avn">${ROLES[r].emo} ${esc(name)}</span><div class="bubble"></div></div>`;}).join('');
   $('#avatars').innerHTML=av;
 }
-function strikesHTML(S){let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x ${i<S.strikes?'on':''}">✖</i>`;return h;}
+function strikesHTML(S){if(S.maxStrikes>4)return `<i class="x ${S.strikes?'on':''}">✖</i><b class="sn">${S.strikes}/${S.maxStrikes}</b>`;let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x ${i<S.strikes?'on':''}">✖</i>`;return h;}
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
@@ -320,6 +320,8 @@ function renderChat(){
     h+=`<div class="cl">${ROLES[c.from].emo} <b>${esc(c.name)}</b>: ${canRead?esc(c.text):'<span class="mumble">🗯️ *mouth moving* (muffled, no words)</span>'}</div>`;
   }
   const log=$('#chatlog');log.innerHTML=h||'<div class="cl sys">'+(role==='deaf'?'You can type. The others only sound muffled to you – no words.':'Chat is empty.')+'</div>';log.scrollTop=log.scrollHeight;
+  log.classList.toggle('empty',!h);if(h!==C._chatH){C._chatH=h;C._chatT=Date.now();}ovIdle();
+  const ci=$('#chatin');if(ci){const ph=role==='deaf'&&matchMedia('(min-width:900px)').matches?'Say something… (the others sound muffled to you)':'Say something…';if(ci.dataset.ph!==ph){ci.dataset.ph=ph;ci.placeholder=ph;}}
 }
 function renderGest(){
   const role=myRole();
@@ -327,7 +329,11 @@ function renderGest(){
   if(blind){$('#gest').innerHTML='';for(const b of document.querySelectorAll('.bubble.gb')){b.innerHTML='';b.classList.remove('pop','gb');}return;} // R4a
   $('#gest').innerHTML=C.gest.slice(-10).map(g=>`<span class="gi">${ROLES[g.from].emo}${g.target?'→'+ROLES[g.target].emo:''} ${emoteFace(g.e,role)}</span>`).join('')||'<span class="muted small">Gestures show up here</span>';
   $('#gest').scrollLeft=1e6;
+  const gh=C.gest.length?C.gest[C.gest.length-1]:null;$('#gest').classList.toggle('empty',!gh);if(gh!==C._gestL){C._gestL=gh;C._gestT=Date.now();}ovIdle();
 }
+/* v10 UI1: the floating chat log / gesture strip of the desktop 3D HUD fade out 15 s after their last new line (they come back on the next one) */
+function ovIdle(){const n=Date.now(),lg=$('#chatlog'),gs=$('#gest');if(lg)lg.classList.toggle('idle',n-(C._chatT||0)>15000);if(gs)gs.classList.toggle('idle',n-(C._gestT||0)>15000);}
+setInterval(ovIdle,1000);
 
 /* ---------- fx from host ---------- */
 function onFx(m){
@@ -459,10 +465,10 @@ function initGameInput(){
   $('#btnSound').onclick=()=>{SFX.init();SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';if(SFX.on&&C.S&&C.S.phase==='play'){SFX.music.start();SFX.amb(true);}else{SFX.music.stop();SFX.amb(false);}};
 }
 /* SPEC L3: settings apply live (volumes, look speed, key hints) */
-function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);
+function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);
   if(window.Voice){Voice.vol=s.voice==null?1:Math.max(0,Math.min(1,+s.voice));if(Voice.applyMute)Voice.applyMute();}}
 function openSettings(){if(window.Parts)Parts.openSettings(document.body,{onChange:applySettings});}
-window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);}catch(e){}});
+window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);}catch(e){}});
 function openWheel(){   // SPEC C7: radial gesture wheel; '🍌 more' opens the full panel (arrows, wave, banana, slap)
   if(window.Parts){Parts.wheel({onPick:id=>Net.send({t:'emote',e:id,target:null}),onMore:()=>openPanel()}).open('gesture');return;}
   openPanel();

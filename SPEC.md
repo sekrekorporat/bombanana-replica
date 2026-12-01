@@ -302,3 +302,16 @@ Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
 - J35 (e2e_new.py) NET5: host + 2 clients start a bomb; the host tab closes; client 1 becomes host (same code, phase play, roles kept)
   and client 2 is reconnected to it with its old role.
 - J36 NET3: the Metered endpoint answers with turn: URLs and a relay-only RTCPeerConnection gathers a relay candidate (skipped offline).
+
+### v10 UI1 – no overlapping HUD (William, 2 Dec 03:01, msg 33731)
+- UI1a The INTERACT / ZOOM / EMOTE legend sits in the slim bar under the 3D view (next to ⟲ flip), never over modules or monkeys; hidden on touch / narrow screens and by Settings → hints.
+- UI1b Desktop 3D HUD: no empty placeholder boxes ("Gestures show up here", "Chat is empty") over the scene; the floating chat log and gesture strip appear with a new line and fade out 15 s later. Deaf's "others sound muffled" note moves into the chat input placeholder (desktop).
+- UI1c With 5+ allowed strikes the HUD shows "✖ n/max" instead of a row of crosses, so it never runs out of the timer card.
+- UI1d Solo test: the player chips name the role (🙈 Blind, 🙊 Mute, 🙉 Deaf · you); only the viewed role says "you".
+- UI1e 2D board scales so every module fits on screen (cells ≥150 px), otherwise it scrolls (phones).
+- UI1f Deaf sees Blind's hand as a dashed ring + small glove at its edge, so the part's label stays readable.
+- UI1g The NO PEELING poster hangs on the windscreen, clear of the floating HUD and the curtains, from every seat.
+- UI1h Desktop Mute: van cam and manual side by side.
+- NET5a The host beats every 2 s; a client that hears nothing for 12 s treats the host as gone (a closed tab can leave the WebRTC channel "open" for 30 s+), so host migration starts.
+- G1 textured monkeys stay opt-in (?skin=fur): role props float above the textured heads and the gloves don't sit on its hands yet.
+- Every release: tests/… plus /work/bombanana_research/shot_eye.py (desktop + 390x844, every view, crops) and LOOK at each shot.

@@ -81,7 +81,7 @@ const Net={relay:RELAY,relayP:null,
       const to=setTimeout(()=>fail(new Error('timeout')),again?9000:20000);this._rej=fail;
       const go=()=>{const c=this.peer.connect(PEER_PREFIX+this.code,{reliable:true,serialization:'json'});this.conn=c;
         c.on('open',()=>{if(!done){done=true;clearTimeout(to);this._rej=null;res();}});
-        c.on('data',d=>{try{this.onMsg&&this.onMsg(typeof d==='string'?JSON.parse(d):d);}catch(e){console.error(e);}});
+        c.on('data',d=>{try{const m=typeof d==='string'?JSON.parse(d):d;if(this.conn===c){this._rx=Date.now();if(m&&m.t==='mig')this._hb=true;}this.onMsg&&this.onMsg(m);}catch(e){console.error(e);}});
         c.on('close',()=>{if(this.conn===c)this.dropped();});c.on('error',()=>{});};
       if(this.peer&&!this.peer.destroyed&&this.peer.open&&!this.peer.disconnected){go();return;}
       if(this.peer){try{this.peer.destroy();}catch(e){}}
@@ -97,6 +97,9 @@ const Net={relay:RELAY,relayP:null,
     const attempt=()=>{if(this.left)return;n++;this.onDrop&&this.onDrop('retry',n);
       this.link(true).then(()=>{this.recon=false;this.onRejoin&&this.onRejoin();},()=>{if(n<8)setTimeout(attempt,1200+n*400);else{this.recon=false;this.onDrop&&this.onDrop('dead',n);}});};
     setTimeout(attempt,500);},
+  /* SPEC NET5a: a closed host tab often leaves the WebRTC channel 'open' for 30 s+; the host beats every 2 s ('mig'), so 12 s of silence = host gone */
+  watchdog(){if(this.mode!=='client'||!this._hb||!this.conn||this.recon||this.left)return;if(Date.now()-(this._rx||Date.now())<12000)return;
+    const c=this.conn;this._hb=false;try{c.close();}catch(e){}if(this.conn===c)this.dropped();},
   leave(){this.left=true;try{if(this.mode==='client'&&this.conn&&this.conn.open)this.conn.send({t:'bye',left:1});}catch(e){}},
   // client -> host
   send(msg){if(this.mode==='client'){if(this.conn&&this.conn.open)this.conn.send(msg);}else{this.onHost&&this.onHost(this.myId,msg);}},
@@ -104,3 +107,4 @@ const Net={relay:RELAY,relayP:null,
   broadcast(msg){if(this.mode==='host'){for(const k in this.conns){const c=this.conns[k];if(c.open)c.send(msg);}}this.onMsg&&this.onMsg(msg);},
   sendTo(id,msg){if(id===this.myId){this.onMsg&&this.onMsg(msg);return;}const c=this.conns[id];if(c&&c.open)c.send(msg);}
 };
+setInterval(()=>{try{Net.watchdog();}catch(e){}},1000);   /* SPEC NET5a */

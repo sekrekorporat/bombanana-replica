@@ -34,7 +34,7 @@ const D={
 '🖐️ Gesture':['🖐️ Gestur','🖐️ 手势'],'✋ Feel':['✋ Raba','✋ 触摸'],'2D (light)':['2D (ringan)','2D（轻量）'],'⟲ flip':['⟲ balik','⟲ 翻转'],'🔍 all':['🔍 semua','🔍 全部'],
 '🎥 seat':['🎥 kursi','🎥 座位'],'🐒 your seat · 🎥 = see yourself':['🐒 kursimu · 🎥 = lihat dirimu','🐒 你的座位 · 🎥 = 看到自己'],
 'Chat is empty.':['Chat masih kosong.','聊天为空。'],'Gestures show up here':['Gestur muncul di sini','手势会显示在这里'],
-'Say something…':['Ketik sesuatu…','说点什么…'],'Voice':['Suara','语音'],'Voice: you can only listen':['Suara: kamu cuma bisa mendengar','语音：你只能听'],
+'Say something…':['Ketik sesuatu…','说点什么…'],'Say something… (the others sound muffled to you)':['Ketik sesuatu… (yang lain terdengar teredam)','说点什么…（其他人的声音对你来说是模糊的）'],'you':['kamu','你'],'Voice':['Suara','语音'],'Voice: you can only listen':['Suara: kamu cuma bisa mendengar','语音：你只能听'],
 'Mic off – tap to talk':['Mic mati – ketuk untuk bicara','麦克风关闭 – 点击说话'],'Monyet':['Monyet','猴子'],
 'Back to the whole bomb':['Kembali ke seluruh bom','回到整颗炸弹'],'Turn the bomb around':['Putar bomnya','转动炸弹'],'Look around (drag)':['Lihat sekeliling (seret)','环顾四周（拖动）'],
 'Seat view / orbit view (see your own monkey)':['Tampilan kursi / orbit (lihat monyetmu sendiri)','座位视角 / 环绕视角（看到自己的猴子）'],

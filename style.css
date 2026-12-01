@@ -329,3 +329,32 @@ details{text-align:left;margin:8px 0}
 #menu .pubrooms .pr.full{opacity:.55}
 #menu .pubrooms .pr button{padding:6px 12px;font-size:14px}
 #menu .pubrooms .pm{text-align:center;opacity:.85}
+
+/* ---------- v10 UI1 (William msg 33731: overlapping UI) ---------- */
+/* the old floating key legend sat on top of modules / monkeys: it now lives in the slim bar under the 3D view (.b3keys) */
+#keyhints{display:none!important}
+.b3keys{display:flex;gap:12px;align-items:center;font:800 11px/1 system-ui;color:#fff;white-space:nowrap;pointer-events:none;margin-left:6px}
+.b3keys span{display:flex;align-items:center;gap:5px}
+.b3keys kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:5px;background:#f7d038;color:#1b2a6b;border:2px solid #1b2a6b;font:900 10px system-ui}
+.b3keys kbd.m{background:#9ad7e6}
+.nohints .b3keys{display:none}
+#game.role-mute .b3keys{display:none}
+@media (pointer:coarse),(max-width:700px){.b3keys{display:none}}
+.b3hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* strikes: 5+ allowed strikes show as "✖ 2/9" so the row never runs out of the timer card */
+#strikes{white-space:nowrap}#strikes .sn{font:700 13px/1 system-ui;color:#ffb199;margin-left:3px}
+/* desktop 3D HUD: no empty placeholder boxes over the scene; chat + gestures fade 15 s after the last new line */
+@media (min-width:900px) and (min-height:540px){
+ #game.o3d #gest.empty,#game.o3d #chatlog.empty{display:none}
+ #game.o3d #gest,#game.o3d #chatlog{transition:opacity .8s}
+ #game.o3d #gest.idle,#game.o3d #chatlog.idle{opacity:0}
+ #game.o3d #gest.empty~#chat #chatlog,#game.o3d #gest.hidden~#chat #chatlog{top:8px}
+}
+/* 2D board: fit every module on screen when that keeps them big enough (board.js fit2d sets the columns) */
+.b2d.fit{grid-template-columns:repeat(var(--cols),var(--cell));justify-content:center;align-content:start}
+.b3ui button{white-space:nowrap;flex:none}
+/* v10 UI1: desktop Mute: van cam and the manual side by side (stacked, the manual only had ~80 px left) */
+@media (min-width:900px) and (min-height:540px){
+ #game.role-mute #main:has(#mute3d){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+ #game.role-mute #main:has(#mute3d) .mute3d{height:calc(100dvh - 300px);min-height:240px;max-height:none;margin:0;align-self:start}
+}
