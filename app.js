@@ -55,6 +55,8 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
         if(this.solo){Net.broadcast(fx);return;} // solo: one device plays all 3 views, the client filters per view
         for(const pid in this.players){const out=emoteFor(this.players[pid].role,fx);if(out)Net.sendTo(pid,out);}
         return;}
+      case 'pose':{const r=this.roleOf(id);if(!r||!this.S||this.S.phase!=='play')return;const pk=posePacket(r,m); // SPEC P2: relay, never to Blind
+        for(const pid in this.players){if(pid===id)continue;const o=poseFor(this.players[pid].role,pk);if(o)Net.sendTo(pid,o);}return;}
       case 'chat':{const r=this.roleOf(id);if(r!=='blind'&&r!=='deaf')return;const text=String(m.text||'').trim().slice(0,140);if(!text)return;this.fx({k:'chat',from:r,name:p.name,text});return;}
     }
   },
@@ -123,6 +125,7 @@ Net.onMsg=m=>{
       C.base={tl:m.S.timeLeft,rate:m.S.rate,now:m.now};renderGame();Voice.sync();break;
     case 'time':C.offset=m.now-Date.now();if(C.S){C.S.timeLeft=m.tl;C.S.rate=m.rate;C.base={tl:m.tl,rate:m.rate,now:m.now};}break;
     case 'fx':onFx(m);break;
+    case 'pose':if(window.Avatars3D&&myRole()!=='blind')Avatars3D.remotePose(m);break;
   }
 };
 Net.onDrop=()=>{toast('📡 Lost connection to the host!',6000);};
@@ -151,7 +154,7 @@ function helpHTML(){
   return `<div class="help"><h2>How to play</h2>
   <p>3 monkeys, 1 bomb, like the real BOMBANANA! Each monkey is missing a sense:</p>
   ${ROLE_KEYS.map(r=>`<div class="hrole">${monkeySVG(r,48)}<div><b>${ROLES[r].emo} ${ROLES[r].name}</b><br>${ROLES[r].desc}</div></div>`).join('')}
-  <p><b>Talking:</b> 🙈 and 🙉 can type and use 🎙️ voice. 🙈 and 🙊 hear it. 🙉 hears nobody. 🙊 only has the gesture wheel (👍 👎 🫵 🤫 🔄 🤔, arrows, numbers 1–10, 10 = 0). 🙈 is blind: no gestures.</p>
+  <p><b>Talking:</b> 🙈 and 🙉 can type and use 🎙️ voice. 🙈 and 🙊 hear it clearly. 🙉 hears everything (voice, ticking, alarms) only muffled – no words. 🙊 only has the gesture wheel (👍 👎 🫵 🤫 🔄 🤔, arrows, numbers 1–10, 10 = 0). 🙈 is blind: no gestures. Your monkey acts out every gesture in 3D; 👀 pad = look around, 🎥 = seat/orbit view.</p>
   <p><b>Braille & sounds:</b> only 🙈 can read the Braille numbers and hear the modules (Soundboard, Symbol, Morse). On a computer just hover; on a phone switch on <b>✋ Feel</b> to touch without pressing. 🙉 sees where 🙈's hand is (🖐).</p>
   <p><b>3D:</b> drag to turn the bomb, ⟲ flips it, tap a module to zoom in, tap again to press. 🟦 2D switches to a light flat view.</p>
   <p><b>Modules:</b> Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch, plus chaos modules (Pressure, Slider, Alarm, Balance) that never finish: keep them under control. 🌑 Power outages turn the lights off for a few seconds.</p>
@@ -217,12 +220,13 @@ function strikesHTML(S){let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x 
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
-  renderTop();
+  renderTop();if(window.ABus)ABus.setRole(role); // A2: Deaf hears everything through the muffle filter
   $('#strikes').innerHTML=strikesHTML(S);
   $('#lvlname').innerHTML=role==='blind'?'<span class="scribble">▒▒▒▒▒</span>':esc(S.levelName);
   if(role==='mute'){
     Board.unmount();const key=S.seed+':manual';
     if(C.bombKey!==key||!$('#main .manual')){$('#main').classList.remove('m3d');$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
+    if(window.Avatars3D&&Board.pref()!=='2d')Avatars3D.mountMute($('#main')); // van cam: Mute sees the monkeys' gestures, not the bomb
   }else{C.bombKey=null;Board.show(S,role);}
   applyPoints();applyHazards(true);
   // chat input rights
@@ -241,9 +245,9 @@ function renderChat(){
   else for(const c of C.chat.slice(-30)){
     if(c.sys){h+=`<div class="cl sys">${esc(c.text)}</div>`;continue;}
     const canRead=role!=='deaf'||c.from==='deaf';
-    h+=`<div class="cl">${ROLES[c.from].emo} <b>${esc(c.name)}</b>: ${canRead?esc(c.text):'<span class="mumble">🗯️ *mouth moving* (you can\'t hear)</span>'}</div>`;
+    h+=`<div class="cl">${ROLES[c.from].emo} <b>${esc(c.name)}</b>: ${canRead?esc(c.text):'<span class="mumble">🗯️ *mouth moving* (muffled, no words)</span>'}</div>`;
   }
-  const log=$('#chatlog');log.innerHTML=h||'<div class="cl sys">'+(role==='deaf'?'You can type, but you can\'t hear the others.':'Chat is empty.')+'</div>';log.scrollTop=log.scrollHeight;
+  const log=$('#chatlog');log.innerHTML=h||'<div class="cl sys">'+(role==='deaf'?'You can type. The others only sound muffled to you – no words.':'Chat is empty.')+'</div>';log.scrollTop=log.scrollHeight;
 }
 function renderGest(){
   const role=myRole();
@@ -273,7 +277,8 @@ function onFx(m){
         if(m.target===role&&(m.e==='banana'||m.e==='slap'))onFx({k:'felt',e:m.e});
         break;}
       C.gest.push(m);renderGest();bubble(m.from,emoteFace(m.e,role)+(m.target?' → '+ROLES[m.target].emo:''),true);SFX.pop();
-      if(Board.is3d()){if(m.e==='banana')Bomb3D.throwBanana(m.from===role?'me':m.from,m.target===role?'me':m.target);else if(m.from!==role)Bomb3D.bubble(m.from,emoteText(m.e));}
+      if(window.Avatars3D&&Avatars3D.installed&&(Board.is3d()||role==='mute'))Avatars3D.gesture(m.from,m.e,m.target,role); // G3D: the sender's monkey acts it out
+      else if(Board.is3d()){if(m.e==='banana')Bomb3D.throwBanana(m.from===role?'me':m.from,m.target===role?'me':m.target);else if(m.from!==role)Bomb3D.bubble(m.from,emoteText(m.e));}
       if(m.e==='banana'&&m.target===role){SFX.banana();bananaHit(m.from);}
       if(m.e==='slap'&&m.target===role){SFX.slap();slapped(m.from);}
       break;}
@@ -388,6 +393,7 @@ function frame(){
     tEl.classList.toggle('low',tl<30&&S.phase==='play');
     if(S.phase==='play'&&sec!==C.lastSec){C.lastSec=sec;SFX.tick(tl<30);}
     Board.frame();
+    if(role==='mute'&&window.Avatars3D&&Avatars3D.installed&&Board.pref()!=='2d'){if(!document.getElementById('mute3d'))Avatars3D.mountMute($('#main'));Avatars3D.muteFrame();}
     applyHazards(false);
     if(Voice.active()){const tk=Voice.talking();for(const a of document.querySelectorAll('.av'))a.classList.toggle('talking',tk.has(a.dataset.role));}
     if(C.points.length&&C.points[0].until<Date.now())applyPoints();

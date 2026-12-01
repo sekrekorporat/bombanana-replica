@@ -82,7 +82,8 @@ const SENSES={
   canSendGesture:r=>!!r,
   canSeeGesture:r=>r==='mute'||r==='deaf',   // Blind can't see
   canSpeak:r=>r==='blind'||r==='deaf',       // Mute can't speak
-  canHear:r=>r==='blind'||r==='mute'         // Deaf can't hear
+  canHear:r=>!!r,                            // A3: everybody receives audio...
+  hearsClearly:r=>r==='blind'||r==='mute'     // ...but Deaf only through the muffle filter (audiobus.js)
 };
 // what the host forwards to a recipient with role r for an emote fx (null = nothing)
 function emoteFor(r,fx){
@@ -102,4 +103,14 @@ function callAllowed(links,from,to,myRole){
   if(!links||!SENSES.canHear(myRole))return false;
   return links.some(l=>l.from===from&&l.to===to);
 }
-if(typeof module!=='undefined')module.exports={SENSES,emoteFor,voiceLinks,callAllowed,RNG,newBomb,startBomb,tickBomb,allSolved,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,TYPE_NAMES,isChaos,genRules,MM};
+/* ---- avatar pose sync (SPEC P1–P4): small, clamped, host-relayed, never to Blind ---- */
+const rnd2=v=>Math.round(v*100)/100,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function posePacket(role,m){
+  if(!role||!m)return null;const num=v=>typeof v==='number'&&isFinite(v);
+  const out={t:'pose',from:role,y:rnd2(clamp(num(m.y)?m.y:0,-1.2,1.2)),p:rnd2(clamp(num(m.p)?m.p:0,-0.7,0.7)),l:m.l?1:0,r:null};
+  if(Array.isArray(m.r)&&m.r.length===3&&m.r.every(num))out.r=m.r.map(v=>rnd2(clamp(v,-6,6)));
+  return out;
+}
+// what a recipient with role r gets (R4a: Blind sees no body language at all)
+function poseFor(r,pkt){if(!r||!pkt||r==='blind'||r===pkt.from)return null;return pkt;}
+if(typeof module!=='undefined')module.exports={SENSES,posePacket,poseFor,emoteFor,voiceLinks,callAllowed,RNG,newBomb,startBomb,tickBomb,allSolved,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,TYPE_NAMES,isChaos,genRules,MM};

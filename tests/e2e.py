@@ -130,7 +130,8 @@ def solo_tests(browser):
     check('J3 Deaf has chat input', p.is_visible('#chatin'))
     p.screenshot(path=f'{SHOTS}/j3_deaf.png')
     view(p, 'mute')
-    check('J3/V5 Mute sees manual only: no bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('#main canvas').count() == 0 and not p.is_visible('#chatin'))
+    check('J3/V5 Mute sees the manual + van cam, never the bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('#main canvas').count() == p.locator('#mute3d canvas').count() == 1
+          and p.evaluate("()=>!Bomb3D.bomb.visible&&Avatars3D.cloth.visible") and not p.is_visible('#chatin'))
     p.click('.mtab[data-page="cable"]')
     check('J3 Manual Cable page shows the lookup table', 'cables' in p.inner_text('.mpage') and p.locator('.mpage table').count() == 1)
     # gestures (R4/J8)
@@ -147,7 +148,7 @@ def solo_tests(browser):
     check('J8 solo has no voice button', not p.is_visible('#btnMic'))
     p.fill('#chatin', 'what colour is cable one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
     view(p, 'deaf')
-    check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'cable one' not in p.inner_text('#chatlog'))
+    check('R3 Deaf cannot read Blind chat', 'muffled' in p.inner_text('#chatlog') and 'cable one' not in p.inner_text('#chatlog'))
     view(p, 'mute')
     check('R2 Mute reads Blind chat', 'cable one' in p.inner_text('#chatlog'))
     view(p, 'blind')
@@ -275,7 +276,7 @@ def online_tests(browser):
     for pg in (B, D, h):
         if pg.locator('script[data-solver]').count() == 0:
             pg.add_script_tag(path=os.path.join(HERE, 'solver.js')); pg.evaluate("document.scripts[document.scripts.length-1].dataset.solver=1")
-    check('J4 all three see their role view (3D bomb x2, manual)', B.evaluate("()=>BN.Board.mode") == '3d' and D.evaluate("()=>BN.Board.mode") == '3d' and M.locator('.manual').count() == 1 and M.locator('#main canvas').count() == 0)
+    check('J4 all three see their role view (3D bomb x2, manual)', B.evaluate("()=>BN.Board.mode") == '3d' and D.evaluate("()=>BN.Board.mode") == '3d' and M.locator('.manual').count() == 1 and M.evaluate("()=>!Bomb3D.bomb.visible"))
     # R5 Blind's hand -> Deaf sees it
     pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
     B.mouse.move(pt['x'], pt['y']); B.mouse.move(pt['x'] + 2, pt['y'] + 1); D.wait_for_timeout(900)
@@ -284,7 +285,7 @@ def online_tests(browser):
     check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))
     B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
-    check("J4 Blind chat -> Deaf can't hear", 'banana time' not in D.inner_text('#chatlog') and "can't hear" in D.inner_text('#chatlog'))
+    check("J4 Blind chat -> Deaf can't read it", 'banana time' not in D.inner_text('#chatlog') and 'muffled' in D.inner_text('#chatlog'))
     M.click('#btnEmote'); M.click('.we[data-e="n4"]'); D.wait_for_timeout(800)
     check('J6 Mute gesture -> Deaf sees it', D.locator('#gest .gi').count() >= 1 and '>4<' in D.inner_html('#gest'))
     check('J6 Blind page has no gesture strip/content', not B.is_visible('#gest') and B.locator('#gest .gi').count() == 0)
@@ -294,6 +295,7 @@ def online_tests(browser):
     M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
     check('J6 R4b banana at Blind is felt only (no sender, no strip)', B.evaluate("()=>BN.C.fxLog.includes('felt')") and B.locator('#gest .gi').count() == 0 and 'something' in B.inner_text('#toasts').lower(), B.inner_text('#toasts'))
     check('J6/V3 Deaf sees the banana throw (3D banana flying)', D.evaluate("()=>BN.C.gest.some(g=>g.e==='banana')"))
+    pose_tests(h, B, M, D)
     voice_tests(h, B, M, D)
     D.evaluate("()=>Net.send({t:'act',mod:0,a:'cut',arg:0})"); D.evaluate("()=>Net.send({t:'act',mod:0,a:'arrow',arg:'up'})"); h.wait_for_timeout(500)
     check('R6 Deaf forged action ignored by host', h.evaluate("()=>BN.Host.S.strikes") == 0 and not h.evaluate("()=>BN.Host.S.mods[0].solved"))
@@ -309,6 +311,36 @@ def online_tests(browser):
             check(f'J4 {nm} sees BOMB DEFUSED', 'BOMB DEFUSED' in pg.inner_text('#overlay'))
         except Exception:
             check(f'J4 {nm} sees BOMB DEFUSED', False)
+
+def adbg(p):
+    return p.evaluate("()=>Avatars3D.debug()")
+
+def pose_tests(h, B, M, D):
+    # J15 P1-P4: avatar poses sync over PeerJS, host-relayed, never to Blind
+    pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
+    for k in range(6):
+        B.mouse.move(pt['x'] + k, pt['y'] + (k % 2)); B.wait_for_timeout(120)
+    D.wait_for_timeout(700)
+    dd = adbg(D)
+    check('J15 P1 Blind feels a part -> Deaf gets Blind\'s pose with a reach point', 'blind' in dd['remote'] and dd['rx'] > 0, dd['remote'])
+    rb = D.evaluate("()=>{const r=Avatars3D.remote.blind;return r&&r.r}")
+    check('J15 R5 Blind\'s 3D arm reaches into the bomb on Deaf\'s screen (stretched toward the module)', rb is not None and dd['rigs']['blind']['stretch'] > 1.2, (rb, dd['rigs']['blind']))
+    M.mouse.move(350, 120); M.mouse.move(120, 140); M.wait_for_timeout(500)
+    dm = adbg(D)
+    check('J15 P1 Mute turns its head (pointer) -> Deaf sees the head turn', 'mute' in dm['remote'] and abs(dm['rigs']['mute']['head'][0]) > 0.1, dm['rigs']['mute'])
+    M.click('#btnEmote'); M.click('.we[data-e="yes"]'); D.wait_for_timeout(900)
+    dd = adbg(D)
+    check('J12 G3D Mute 👍 -> Deaf sees Mute\'s 3D monkey do a thumbs up (thumb straight, fist)', dd['rigs']['mute']['anim'] == 'yes' and dd['rigs']['mute']['R']['f'][0] < 0.3 and min(dd['rigs']['mute']['R']['f'][1:]) > 0.7, dd['rigs']['mute'])
+    D.screenshot(path=f'{SHOTS}/online_deaf_sees_thumbsup.png')
+    M.click('#btnEmote'); M.click('.we[data-e="n7"]'); M.wait_for_timeout(900)
+    mm = adbg(M)
+    check('J12 G3D Mute sees its own monkey count 7 on two hands in the van cam', mm['rigs']['mute']['anim'] == 'n7' and mm['rigs']['mute']['visible'], mm['rigs']['mute'])
+    M.screenshot(path=f'{SHOTS}/online_mute_n7.png')
+    bb = adbg(B)
+    check('J15 P3/R4a Blind got no pose packets and its monkeys never gesture', bb['rx'] == 0 and all(v['anim'] is None for v in bb['rigs'].values()) and bb['remote'] == [], bb)
+    pose_msgs = h.evaluate("()=>BN.Host.poseRelayed||0")
+    sent = B.evaluate("()=>Avatars3D.sent")
+    check('J15 P4 pose messages are small (< 90 bytes) and sent', 0 < len(sent) < 90, sent)
 
 def vdbg(p):
     return p.evaluate("()=>Voice.debug()")
@@ -328,20 +360,24 @@ def voice_tests(h, B, M, D):
     for _ in range(30):
         B.wait_for_timeout(500)
         vb, vm, vd = vdbg(B), vdbg(M), vdbg(D)
-        if vm['inLive'] == 2 and vb['inLive'] == 1 and vm['inBytes'] > 0 and vb['inBytes'] > 0:
+        if vm['inLive'] == 2 and vb['inLive'] == 1 and vd['inLive'] == 1 and vm['inBytes'] > 0 and vb['inBytes'] > 0 and vd['inBytes'] > 0:
             break
     check('J7 Blind has a live outgoing mic track and sends bytes', vb['micLive'] and vb['outBytes'] > 0, vb)
     check('J7 Deaf has a live outgoing mic track and sends bytes', vd['micLive'] and vd['outBytes'] > 0, vd)
     check('J7 Mute captured no mic and sends nothing', not vm['micLive'] and vm['outCalls'] == 0 and vm['gum'] == 0, vm)
     check('J7 Mute receives 2 live streams (Blind + Deaf) with audio bytes', vm['inLive'] == 2 and vm['inBytes'] > 0 and sorted(vm['inRoles']) == ['blind', 'deaf'], vm)
     check('J7 Blind receives exactly 1 stream, from Deaf', vb['inLive'] == 1 and vb['inRoles'] == ['deaf'] and vb['inBytes'] > 0, vb)
-    check('J7 Deaf receives no audio and plays none', vd['inLive'] == 0 and vd['playing'] == 0 and vd['audioEls'] == 0, vd)
-    check('J7 Blind calls only Mute, Deaf calls Blind+Mute', vb['outRoles'] == ['mute'] and sorted(vd['outRoles']) == ['blind', 'mute'], (vb['outRoles'], vd['outRoles']))
+    check('J13 A3 Deaf receives Blind\'s voice (1 stream, bytes)', vd['inLive'] == 1 and vd['inRoles'] == ['blind'] and vd['inBytes'] > 0, vd)
+    check('J13 A3 Deaf: every voice stream goes through the bus, <audio> elements muted', vd['viaBus'] == 1 and vd['elsMuted'] == vd['audioEls'] == 1, vd)
+    check('J13 A2 Deaf bus is muffled (lowpass <= 400 Hz), Blind/Mute clear, no bypass', vd['bus']['muffled'] and vd['bus']['lowpassHz'] <= 400 and not vb['bus']['muffled'] and not vm['bus']['muffled']
+          and vd['bus']['bypass'] == vb['bus']['bypass'] == vm['bus']['bypass'] == 0, (vd['bus'], vb['bus'], vm['bus']))
+    check('J7 Mute and Blind voice also goes through the bus (clear chain)', vm['viaBus'] == 2 and vb['viaBus'] == 1, (vm, vb))
+    check('J7 Blind calls Mute+Deaf, Deaf calls Blind+Mute', sorted(vb['outRoles']) == ['deaf', 'mute'] and sorted(vd['outRoles']) == ['blind', 'mute'], (vb['outRoles'], vd['outRoles']))
     M.evaluate("""()=>{const ac=new AudioContext();const o=ac.createOscillator();const d=ac.createMediaStreamDestination();o.connect(d);o.start();
       const ids=BN.C.L.players.filter(p=>p.role!=='mute').map(p=>p.id);for(const id of ids)Net.peer.call(id,d.stream);}""")
     B.wait_for_timeout(2500)
     vb2, vd2 = vdbg(B), vdbg(D)
-    check('J7 R7a forged call from Mute rejected by Blind and Deaf', vb2['inLive'] == 1 and vd2['inLive'] == 0 and vd2['audioEls'] == 0, (vb2, vd2))
+    check('J7 R7a forged call from Mute rejected by Blind and Deaf', vb2['inLive'] == 1 and vd2['inLive'] == 1 and vd2['audioEls'] == 1, (vb2, vd2))
     h.evaluate("()=>{const S=BN.Host.S;S.hazards=[{type:'alarm',until:Date.now()+3000}];BN.Host.state()}"); M.wait_for_timeout(500)
     check('J7 R7c alarm mutes incoming voice', vdbg(M)['mutedEls'] == 2)
     M.wait_for_timeout(3200)

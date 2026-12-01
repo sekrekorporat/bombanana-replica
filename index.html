@@ -7,7 +7,7 @@
 <title>BOMBANANA – fan replica</title>
 <meta name="description" content="Unofficial browser fan replica of a 3-monkey co-op bomb defusal game. Blind, Mute and Deaf monkey.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍌</text></svg>">
-<link rel="stylesheet" href="style.css?v=3d2">
+<link rel="stylesheet" href="style.css?v=3d3">
 </head>
 <body>
 <section id="menu" class="screen">
@@ -36,7 +36,7 @@
     <div id="chatlog"></div>
     <form id="chatform" autocomplete="off"><input id="chatin" maxlength="140" placeholder="Say something…"><button>➤</button></form>
     <div id="mutenote" class="small muted hidden">🤐 You can't talk. Use gestures!</div>
-    <div id="voicenote" class="small muted hidden">🙉 Your voice goes to 🙈 and 🙊 – you can't hear them.</div>
+    <div id="voicenote" class="small muted hidden">🙉 You talk to 🙈 and 🙊. You hear everything muffled – no words.</div>
   </div>
   <div id="controls">
     <button id="btnEmote" class="big">🖐️ Gesture</button>
@@ -54,15 +54,18 @@
 </section>
 <div id="overlay" class="hidden"></div>
 <div id="toasts"></div>
-<script src="peerjs.min.js?v=3d2"></script>
-<script src="modules.js?v=3d2"></script>
-<script src="core.js?v=3d2"></script>
-<script src="sfx.js?v=3d2"></script>
-<script src="net.js?v=3d2"></script>
-<script src="voice.js?v=3d2"></script>
-<script src="view.js?v=3d2"></script>
-<script src="board.js?v=3d2"></script>
-<script src="app.js?v=3d2"></script>
-<script type="module" src="view3d.js?v=3d2"></script>
+<script src="audiobus.js?v=3d3"></script>
+<script src="peerjs.min.js?v=3d3"></script>
+<script src="gestures.js?v=3d3"></script>
+<script src="modules.js?v=3d3"></script>
+<script src="core.js?v=3d3"></script>
+<script src="sfx.js?v=3d3"></script>
+<script src="net.js?v=3d3"></script>
+<script src="voice.js?v=3d3"></script>
+<script src="view.js?v=3d3"></script>
+<script src="board.js?v=3d3"></script>
+<script src="app.js?v=3d3"></script>
+<script type="module" src="view3d.js?v=3d3"></script>
+<script type="module" src="avatars3d.js?v=3d3"></script>
 </body>
 </html>

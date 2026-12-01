@@ -21,7 +21,7 @@ Mechanics researched from the fan wiki bombanana.cc (guide, roles, 19 module pag
 - R5 Blind's hand: Blind "feels" an element (mouse hover, or tap in ✋ Feel mode on phones) → Deaf sees Blind's hand on that part (🖐 marker),
   Blind hears that element's sound if it is the sounding one. Feeling never changes the bomb. Deaf can no longer point for Blind (not in the real game).
 - R6 Host rejects bomb actions from anyone but Blind, chat from Mute, feel from anyone but Blind.
-- R7 Voice chat (from v1, unchanged): Blind talks + hears, Mute hears only, Deaf talks but hears nobody → links Blind→Mute, Deaf→Blind, Deaf→Mute.
+- R7 Voice chat: Blind talks + hears, Mute hears only, Deaf talks and hears everything ONLY muffled (A2/A3) → links Blind→Mute, Blind→Deaf, Deaf→Blind, Deaf→Mute.
   R7a host computes `S.voice` links at game start; listeners reject calls not in it. R7b mic off until 🎙️ tapped; denied mic → notice. R7c alarm
   hazard silences voice. R7d voice only during online games.
 
@@ -91,3 +91,46 @@ MAYDAY v1.1.0 modules (the wiki publishes only each module's goal; layout + tabl
   sees, Blind solves → all see the win.
 - J6/J7/J8 from v1 (gestures hidden from Blind, voice routing, solo view-as-Blind) keep passing.
 - J10 Phone (touch, 390×844): tap-to-act in 3D, drag rotates without acting, feel mode tap doesn't act.
+
+## Sound (A) – sean, 1 Dec 2026: "the deaf can only hear muffled unintelligible sounds, this includes the ticking"
+- A1 One master bus (audiobus.js): one shared AudioContext; `new AudioContext()` returns it and every `connect(destination)` is redirected
+  into `ABus.input`, so no sound can bypass the role filter (counted: `ABus.debug().bypass` must stay 0).
+- A2 Deaf chain: 2× lowpass 340 Hz (24 dB/oct) → ×0.45 gain + short room reverb + faint low rumble. You can tell that someone talks, a tick,
+  an alarm or a boom happens, but not make out words. Blind and Mute get a clear pass-through. Applies to EVERY sound: timer ticks, strikes,
+  boom, win, alarms, outage, module sounds, banana/slap, chat pops, voice.
+- A3 Voice: remote streams go stream → MediaStreamSource → gain (alarm/listen) → ABus → speakers; the `<audio>` element only keeps the
+  WebRTC stream flowing (Chrome quirk) and is always muted. Deaf now receives Blind's voice, muffled on its side. Chat text from others stays
+  hidden for Deaf (🗯️ "muffled, no words").
+- A4 Mute still never captures a mic; the alarm hazard still silences incoming voice (gain 0).
+
+## 3D gestures (G3D) – "the gestures should be in 3D too"
+- G3D1 Every gesture is acted out by the SENDER's 3D monkey (gestures.js keyframes on a rig with head, 2 arms, elbows, wrists, 5 fingers):
+  👍 fist + thumb up (nod), 👎 thumb down (head shake), 🫵 points at the viewer/target, 🤫 index finger on the lips, 🔄 circling finger,
+  🤔 scratches head, 🖕, 👋 wave, ⬆️⬇️⬅️➡️ arm points that way, 🍌 wind-up throw (banana in hand, then flies), 🖐️ slap swing.
+- G3D2 Numbers 1–10 are finger counts on raised hands (6–10 = two hands) + a small number card above the head.
+- G3D3 Visible to Mute (van cam) and Deaf (3D bomb view). R4a: NEVER rendered for Blind – host sends Blind no gestures and no poses,
+  and the Blind client refuses to animate (also in Solo view-as-Blind).
+- G3D4 The gesture strip / bubbles stay as a 2D fallback.
+
+## Player-controlled avatars (P) and camera (CAM)
+- P1 Each player drives their own monkey: head follows the pointer (desktop) or the 👀 look pad (phones); Blind's arm reaches to the module
+  part it feels (cartoon-stretched arm), Deaf points at what it hovers/taps and leans in when zoomed, Mute's hands play the gestures.
+- P2 Pose packets `{t:'pose',y,p,l,r}` (head yaw/pitch, lean, bomb-local reach point) go to the host ≤10 Hz, only when changed; the host
+  clamps/rounds them (`posePacket`) and relays to the other players (`poseFor`: never to Blind, never echoed). Each packet < 90 bytes.
+- P3 Remote poses are applied in bomb-local coordinates, so the reaching arm hits the right module on every screen (each player rotates
+  their own bomb).
+- CAM1 🎥 seat = first-person view from your seat (default); 🎥 orbit = third-person view of the whole van incl. your own monkey.
+  A tapped module still zooms in, so the bomb is playable in both. The 👀 pad turns the head/camera (seat) or orbits (orbit).
+- CAM2 Mute gets a "van cam" above the manual: the three monkeys and their gestures, the bomb hidden under a cloth (Mute never sees it).
+- Fan easter eggs (V6) unchanged: Juun/Ian only as hidden photos, no 3D models of real people.
+
+## Journeys (new)
+- J11 Solo audio: shared context; Deaf chain on; every SFX routed, 0 bypass; a 1.7 kHz tone ≥30 dB quieter for Deaf than Blind, 200 Hz
+  still audible; Mute clear (tests/e2e_avatars.py).
+- J12 Solo gestures: Deaf sees Mute's 👍 (thumb straight, fist), 🤫, 8 fingers, every wheel gesture animates the sender, banana in hand;
+  Blind never sees any (e2e_avatars.py) – online: Mute 👍 → Deaf's copy of Mute does it, Mute sees itself count 7 (e2e.py J12/J15).
+- J13 Mute van cam (bomb hidden, own monkey gestures), survives manual page switches. Online: Deaf receives Blind's voice only through
+  the bus, `<audio>` muted, muffled; Blind/Mute clear, 0 bypass (e2e.py).
+- J14 Controls: 👀 drag turns the camera/head, 🎥 orbit shows your own monkey, Blind can still cut a cable in orbit.
+- J15 Online poses: Blind's reach shows as a stretched arm on Deaf's screen, Mute's head turn reaches Deaf, Blind gets 0 pose packets.
+- J16 Phone 390×844: look pad on screen, touch-drag looks without acting, 🎥 tap, Mute van cam ≤36% of the height.
