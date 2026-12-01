@@ -79,7 +79,10 @@ def run(br):
     view(p, 'deaf')
     a = A(p)
     check('J14 rigs installed: 3 articulated monkeys (arms, head)', a['installed'] and set(a['rigs']) == {'blind', 'mute', 'deaf'}, a['installed'])
-    p.evaluate("()=>Avatars3D.gesture('mute','yes',null,'deaf')"); p.wait_for_timeout(900)
+    p.evaluate("()=>Avatars3D.gesture('mute','yes',null,'deaf')")
+    try: p.wait_for_function("()=>Avatars3D.rigs.mute.userData.rig.arms[-1].cur.sx<-1.0", timeout=6000)   # wait for the pose, not for a number of frames
+    except Exception: pass
+    p.wait_for_timeout(250)
     a = A(p)['rigs']['mute']
     check('J12 Deaf sees Mute\'s monkey do 👍 (fist + straight thumb, arm raised)', a['anim'] == 'yes' and a['R']['f'][0] < 0.3 and min(a['R']['f'][1:]) > 0.7 and a['R']['sx'] < -1.0, a)
     p.evaluate("()=>{Bomb3D.overview();}"); p.wait_for_timeout(400)
