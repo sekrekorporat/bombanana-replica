@@ -10,26 +10,33 @@ const V=window.Bomb3D;
 const ROLES3=['blind','mute','deaf'];
 const UPPER=0.52,FORE=0.48,FINGER=0.15;
 const FRONT=[0,-0.55,4.6];
-const SIDE=[[-2.95,-0.75,0.95],[2.95,-0.75,0.95]]; // beside the bomb, turned half toward the viewer so gestures read
+const SIDE=[[-3.75,-0.75,-0.6],[3.75,-0.75,-0.6]]; // beside the bomb, turned half toward the viewer so gestures read
 const lerp=(a,b,k)=>a+(b-a)*k;
 const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},camMode:'seat',sent:'',sentT:0,lastR:{},
   _hover:null,_hoverT:0,_t:performance.now(),log:[],
 
   /* ---------- rig ---------- */
   build(role){
-    const g=new THREE.Group();const fur=V.mat(0x8b5a2b),skin=V.mat(0xf1c27d),dark=V.mat(0x111111);
-    const add=(parent,geo,m,x,y,z,s)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,30);return o;};
-    const body=add(g,new THREE.CylinderGeometry(0.45,0.7,1.3,7),fur,0,-0.9,0);         // children[0]
+    /* SPEC B7: rounder cartoon monkeys (smooth shading) with white gloves; Blind = red blindfold, Mute = red X tape, Deaf = red headphones. Original shapes. */
+    const g=new THREE.Group();const sm=(c,o)=>V.mat(c,Object.assign({flatShading:false,roughness:.85,metalness:0},o||{}));
+    const fur=sm(0x8a4a1f),furD=sm(0x6b3513),skin=sm(0xf0b77a),belly=sm(0xf6cf9a),dark=sm(0x15110f,{roughness:.3}),red=sm(0xe0322e,{roughness:.6}),glove=sm(0xfafafa,{roughness:.7}),white=sm(0xffffff,{roughness:.2});
+    const add=(parent,geo,m,x,y,z,s,thr)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,thr||30);return o;};
+    const body=add(g,new THREE.CylinderGeometry(0.45,0.7,1.3,12),fur,0,-0.9,0,null,20);         // children[0]
+    add(body,new THREE.IcosahedronGeometry(0.5,2),belly,0,-0.05,0.3,[0.8,1.05,0.55],14);
     const head=new THREE.Group();head.position.set(0,0.25,0);g.add(head);                // children[1] (view3d wobbles rotation.z)
     const mouthDummy=new THREE.Object3D();g.add(mouthDummy);                             // children[2] (view3d scales it when talking)
-    add(head,new THREE.IcosahedronGeometry(0.62,1),fur,0,0,0);
-    const muzzle=add(head,new THREE.IcosahedronGeometry(0.42,1),skin,0,-0.13,0.4,[1,0.8,0.6]);
-    for(const s of [-1,1]){add(head,new THREE.IcosahedronGeometry(0.2,0),fur,s*0.66,0.07,0);add(head,new THREE.IcosahedronGeometry(0.11,0),skin,s*0.7,0.07,0.06);
-      if(role!=='blind')add(head,new THREE.IcosahedronGeometry(0.075,0),dark,s*0.2,0.13,0.52);}
-    if(role==='blind')add(head,new THREE.BoxGeometry(1.36,0.2,0.2),V.mat(0x2b2b38),0,0.13,0.42);
-    if(role==='mute'){const a=add(head,new THREE.BoxGeometry(0.5,0.1,0.05),V.mat(0xeeeeee),0,-0.23,0.66);a.rotation.z=0.35;const b=add(head,new THREE.BoxGeometry(0.5,0.1,0.05),V.mat(0xeeeeee),0,-0.23,0.66);b.rotation.z=-0.35;}
-    if(role==='deaf'){for(const s of [-1,1])add(head,new THREE.SphereGeometry(0.24,8,6),V.mat(0xd33a3a),s*0.68,0.07,0.02);
-      add(head,new THREE.TorusGeometry(0.7,0.05,5,12,Math.PI),V.mat(0xd33a3a),0,0.07,0.02);}
+    add(head,new THREE.IcosahedronGeometry(0.62,2),fur,0,0,0,null,14);
+    add(head,new THREE.IcosahedronGeometry(0.47,2),skin,0,0.08,0.26,[1.02,0.8,0.62],14);                 // face mask
+    const muzzle=add(head,new THREE.IcosahedronGeometry(0.42,2),skin,0,-0.15,0.4,[1,0.8,0.6],14);
+    add(head,new THREE.IcosahedronGeometry(0.06,1),furD,0,-0.03,0.66,[1.3,0.7,0.6]);                      // nose
+    for(let i=-1;i<=1;i++){const t=add(head,new THREE.ConeGeometry(0.11,0.3,6),furD,i*0.1,0.66-Math.abs(i)*0.04,0.04);t.rotation.z=-i*0.45;t.rotation.x=0.25;}   // hair tuft
+    for(const s of [-1,1]){add(head,new THREE.IcosahedronGeometry(0.24,1),fur,s*0.66,0.07,0,[0.7,1,1]);add(head,new THREE.IcosahedronGeometry(0.14,1),skin,s*0.71,0.07,0.07,[0.6,1,0.8]);
+      if(role!=='blind'){add(head,new THREE.IcosahedronGeometry(0.105,2),dark,s*0.2,0.14,0.5,[1,1.25,0.8],14);add(head,new THREE.IcosahedronGeometry(0.03,1),white,s*0.2+0.03,0.2,0.585);}}
+    if(role==='blind'){const band=add(head,new THREE.TorusGeometry(0.585,0.13,6,18),red,0,0.15,0.03,[1,1.06,1]);band.rotation.x=Math.PI/2;
+      for(const s of [-1,1]){const k=add(head,new THREE.BoxGeometry(0.14,0.34,0.05),red,s*0.1,-0.02,-0.66);k.rotation.z=s*0.35;}}
+    if(role==='mute'){const a=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.665);a.rotation.z=0.5;const b=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.667);b.rotation.z=-0.5;}
+    if(role==='deaf'){for(const s of [-1,1]){add(head,new THREE.SphereGeometry(0.27,10,8),red,s*0.69,0.07,0.02,[0.7,1,1]);add(head,new THREE.CylinderGeometry(0.2,0.2,0.08,10),dark,s*0.78,0.07,0.02).rotation.z=Math.PI/2;}
+      add(head,new THREE.TorusGeometry(0.72,0.055,5,14,Math.PI),dark,0,0.07,0.02);}
     const arms={};
     for(const side of [-1,1]){ // -1 = right arm (-x), +1 = left arm
       const sh=new THREE.Group();sh.position.set(side*0.52,-0.42,0.05);g.add(sh);
@@ -37,12 +44,12 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       const el=new THREE.Group();el.position.y=-UPPER;sh.add(el);
       add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);
       const wr=new THREE.Group();wr.position.y=-FORE;wr.scale.setScalar(1.45);el.add(wr);
-      add(wr,new THREE.BoxGeometry(0.26,0.22,0.12),skin,0,-0.1,0);
+      add(wr,new THREE.BoxGeometry(0.26,0.22,0.13),glove,0,-0.1,0);add(wr,new THREE.CylinderGeometry(0.1,0.1,0.06,8),glove,0,0.01,0);
       const fingers=[];
       for(let i=0;i<5;i++){
         const p=new THREE.Group();
         if(i===0){p.position.set(-side*0.15,-0.05,0.03);}else p.position.set(-0.1+(i-1)*0.066,-0.21,0);
-        add(p,new THREE.BoxGeometry(i===0?0.07:0.055,i===0?0.13:(i===2?FINGER*1.15:FINGER),i===0?0.07:0.055),skin,0,-(i===0?0.065:FINGER/2),0);
+        add(p,new THREE.BoxGeometry(i===0?0.07:0.055,i===0?0.13:(i===2?FINGER*1.15:FINGER),i===0?0.07:0.055),glove,0,-(i===0?0.065:FINGER/2),0);
         wr.add(p);fingers.push(p);}
       const held=V.bananaMesh();held.scale.setScalar(0.55);held.position.set(0,-0.28,0.1);held.visible=false;wr.add(held);
       arms[side]={sh,el,wr,fingers,held,up,cur:{sx:-0.35,sz:0.18,el:0.9,wy:0,wz:0,f:[0.55,0.6,0.6,0.6,0.6]},stretch:1};
@@ -55,7 +62,12 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
-    const cloth=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.1,1.8),V.mat(0x6d5a8a,{roughness:1}));cloth.position.y=-0.98;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
+    // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
+    const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
+    {const rm=V.mat(0xd9281e,{roughness:.6});const rb=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),rm);o.position.set(x,y,z);cloth.add(o);V.outline(o,30);return o;};
+      rb(0.5,2.04,2.54,0,0,0);rb(3.84,2.04,0.5,0,0,0);
+      for(const s of [-1,1]){const l=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.14,6,12),rm);l.position.set(s*0.5,1.3,0);l.rotation.set(0,0,s*0.5);l.scale.set(1.25,0.75,1);cloth.add(l);V.outline(l,30);}
+      const k=new THREE.Mesh(new THREE.IcosahedronGeometry(0.22,1),rm);k.position.set(0,1.12,0);cloth.add(k);}
     const ap=V.apply.bind(V);V.apply=()=>{ap();this.camAdjust();};
     const fr=V.frame.bind(V);V.frame=(d)=>{this.tickLocal();this.update();return fr(d||this.busy());};
     const fo=V.focusOn.bind(V);V.focusOn=(i,inst)=>{const ui=V.el&&V.el.querySelector&&V.el.querySelector('.avui');if(ui)ui.classList.add('hidden');return fo(i,inst);};
@@ -66,7 +78,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const role=V.role;if(!role)return;const me=this.rigs[role];if(!me)return;
     const mute=role==='mute';V.bomb.visible=!mute;this.cloth.visible=mute;
     me.position.set(FRONT[0],FRONT[1],FRONT[2]);me.lookAt(0,FRONT[1],0);me.userData.y0=FRONT[1];
-    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:3.2);V.seatOf[r]=g;}
+    let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:2.4);V.seatOf[r]=g;}
     me.visible=this.camMode==='orbit'||mute;
     for(const r of ROLES3)this.rigs[r].userData.tag.visible=role!=='blind';
   },
@@ -79,7 +91,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     return true;
   },
   busy(){const now=performance.now();for(const r in this.anim)if(now-this.anim[r].t0<Gest.DUR*1000+400)return true;
-    for(const r in this.remote)if(now-this.remote[r].t<1500)return true;return now-(this._lookT||0)<800;},
+    for(const r in this.remote)if(now-this.remote[r].t<1500)return true;return now-(this._lookT||0)<800||now-(V.lookT||0)<800;},
 
   /* ---------- per-frame pose solve ---------- */
   update(){
@@ -135,7 +147,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   pointer(e,down){
     const rect=V.renderer.domElement.getBoundingClientRect();if(!rect.width)return;
     const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
-    this.local.y=Math.max(-1.2,Math.min(1.2,-(x-0.5)*1.3+this.look.y));this.local.p=Math.max(-0.7,Math.min(0.7,-(y-0.5)*0.9+this.look.p));
+    this.local.y=Math.max(-1.2,Math.min(1.2,-(x-0.5)*(V.lookYaw?0.3:1.3)+this.look.y+(V.lookYaw||0)));this.local.p=Math.max(-0.7,Math.min(0.7,-(y-0.5)*(V.lookPitch?0.2:0.9)+this.look.p+(V.lookPitch||0)));   // head follows where you look (CAM2)
     if(V.role==='deaf'&&(e.pointerType==='mouse'||down)){ // Deaf points where it looks
       const v=new THREE.Vector2(x*2-1,-(y*2-1));V.ray.setFromCamera(v,V.camera);const h=V.ray.intersectObject(V.bomb,true)[0];
       this.local.r=h?this.toBomb(h.point):null;this._hoverT=performance.now();}
@@ -160,12 +172,12 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   /* ---------- camera: seat (first person) / orbit (third person) + 👀 look pad ---------- */
   setCam(mode){this.camMode=mode;this.placeSelf();if(V.ok){V.apply();V.frame(true);}const b=document.getElementById('b3cam');if(b)b.textContent=mode==='orbit'?'🎥 orbit':'🎥 seat';},
   camAdjust(){
-    const c=V.camera;const ly=this.look.y,lp=this.look.p;
+    const c=V.camera;const seat=!(V.role==='mute'||(this.camMode==='orbit'&&V.focus<0));const ly=this.look.y+(seat?0:(V.lookYaw||0)*0.5),lp=this.look.p+(seat?0:(V.lookPitch||0)*0.5);
     if(V.role==='mute'){ // van cam: in front of Mute, looking back at Mute and the covered bomb
       const a=ly*1.3,R=8.2;c.position.set(Math.sin(a)*R,3.3+lp*3,-Math.cos(a)*R+0.8);c.lookAt(0,-0.5,2.6);c.updateMatrixWorld();return;}
     if(this.camMode==='orbit'&&V.focus<0){const a=ly*2.2+0.55,R=11.5*(V.tzoom||1); // a tapped module still zooms in, so play works in orbit too
       c.position.set(Math.sin(a)*R,3.6+lp*4,Math.cos(a)*R);c.lookAt(0,-0.2,0);c.updateMatrixWorld();return;}
-    if(ly||lp){const t=V.look.clone().add(new THREE.Vector3(-ly*3,lp*2.5,0));c.lookAt(t);c.updateMatrixWorld();}
+    /* seat view: view3d.apply() turns the camera (pad + drag-look) */
   },
   ui(root){
     if(!root||root.querySelector('.avui'))return;

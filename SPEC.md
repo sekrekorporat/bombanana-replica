@@ -156,3 +156,64 @@ Checklist + scoring: /work/bombanana_research/CHECKLIST.md (checklist.py). Origi
   all ready (host-checked). Changing roles, random roles or the mode clears everyone's READY.
 - L3 Comic title screen (CSS) + ⚙️ Settings (master/voice/effects volume, look speed, 3D/2D, key hints; localStorage).
 - J11 e2e: online lobby shows 3 cards, START hidden until ready, all READY → START → game; gestures sent through the radial wheel.
+
+## Seat, sound, physics, saves, reconnect (v4, 1–2 Dec 2026; William msg 32809: "implement the missing things, really replicate the real game")
+Research added: bombanana-wiki.de module pages for the MAYDAY modules (drafts from players' manual screenshots, not verified in-game).
+- CAM1 First-person seat (replaces the old bomb-fills-the-screen overview): the case lies back on the felt (TILT −0.85 rad) with its lid
+  standing up (LCD + dynamite in view); the camera sits on your stool above the table edge and sees the table, both other monkeys and the van.
+  Tapping a module leans in over it (camera moves along the face normal; the case stays on the table). `Bomb3D.home()` = rest pose.
+- CAM2 Look around: dragging the VAN (anything that is not the case) turns your head (yaw ±2.7, pitch −0.75…1.0 rad, scaled by the
+  look-speed setting); dragging the CASE turns the bomb as before; double-click/tap or ⟲ flip looks back at the bomb; zooming re-centres.
+  The 👀 pad still works (added on top). Your monkey's head follows your look (pose packets, P1–P3). Mute/orbit cams take the drag as a pan.
+- PAD1 Controller (Gamepad API): right stick = look, left stick/D-pad = cursor ✛, A = interact at the cursor, B = back/re-centre, X = flip, Y = gestures.
+- PHY1 Light physics: on KABOOM the loose props (bottle, banana box, table bananas, banana bundle) plus spawned bananas and dynamite sticks fly,
+  bounce on table/floor/walls and settle; smoke puffs rise from the case; everything is restored when the next bomb starts.
+- GFX1 Quality tiers: real shadow maps (PCF soft, 1024²; bomb, monkeys and loose props cast, the van receives) on a real GPU; software
+  renderers, `?shadows=0` or the Shadows setting skip them. `?shadows=1` forces them.
+- V9a Power outage in 3D: scene lights ×0.06, lamps off, module faces dimmed to 7 %, only LCD/TV/arcade glow; the page only adds a vignette.
+- SND1 All sound is synthesised (no files, nothing from the real game) and ends in the role bus (A1), so Deaf hears all of it only muffled.
+  SND2 layered effects: clockwork tick-tock (+beep under 30 s, double beep under 10 s), buzzer strike, chime solve, layered explosion with debris
+  crackle, fanfare, siren sweep, power-down / power-up, case latches. SND3 ambience: the van idling. SND4 music: generative 8-bar loop
+  (bass, marimba, bongos, shaker) scheduled ahead of the audio clock, faster under 30 s, stops on win/boom/lobby. SND5 Settings: master,
+  effects, music and voice volume apply live (`bnr_settings`); 🔊 mutes everything.
+- SAVE1 Campaign progress on this device: cleared levels (⭐), last level, and best defuse time per level (`bnr_times`), shown on the win card
+  ("Defused in m:ss · best m:ss · 🏆 new record").
+- NET1 Client auto-reconnect: when the link to the host drops the client retries up to 8 times (banner), reusing its Peer when it is alive.
+  NET2 The host keeps a dropped player's seat and role for 45 s during a bomb (matched by a per-tab id `rid` in `hello`), so the rejoined
+  player gets the running state back; after 45 s (or in the lobby) the seat is freed. Leaving on purpose frees it at once.
+  NET3 TURN: no keyless free TURN could be verified, so it is opt-in: `?turn=turn:host:3478&turnuser=U&turnpass=P` (stored locally, `?turn=off` clears).
+  If the HOST tab dies the room is gone (no host migration).
+- Not done: 2-player mode, extra languages, real MAYDAY tables (still reconstructions), recorded audio, rigged/skinned monkey models.
+
+## Journeys (v4, tests/e2e_new.py)
+- J20 seat: case tilted on the table, camera above/behind the table edge, both other monkeys on screen; module clicks still solve (e2e J5).
+- J21 look: drag on the van turns the camera and not the bomb; drag on the case turns the bomb and not the camera; double-click re-centres.
+- J22 boom: debris exists, moves, settles; restart restores props and removes shrapnel.
+- J23 sound: music scheduler runs during play, stops at the end; every voice is routed through the bus (bypass 0); volumes apply.
+- J24 saves: winning a campaign level stores the best time and shows it; the last level is remembered after a reload.
+- J25 controller: a (mocked) gamepad turns the camera with the right stick and zooms a module with A.
+- J26 reconnect (2 browsers): the client's link is cut mid-bomb → host keeps the seat, client rejoins by itself with the same role and state.
+
+## Research pass 2 (1 Dec 2026, 23:40): the real manual pages
+Source: Steam community guide 3798518769 ("all manuals in the game with tips", v1.0.1–v1.2.0 screenshots of every manual page incl. the
+four MAYDAY modules) + the official Steam news feed (ISteamNews app 4656000). Copies in /work/bombanana_research/src2 (not in the repo).
+YouTube let's plays stay blocked for the bot (the saved cookies fail the "not a bot" check); the owner can refresh YT_COOKIES_GZ_B64.
+Rule changes so our modules follow those pages (tables stay random per bomb, like the real game's per-session tables):
+- M3 Direction: table rows 1–9; a wrong arrow = strike AND the finished rounds start over.
+- M-Rotation (MAYDAY): two dials with a Braille digit 1–9 each + one lamp + ENTER; it reads the SAME table as Direction; 2 stages; wrong ENTER =
+  strike and back to stage 1.
+- M-Lock (MAYDAY): 4 rings (Braille 1–9, all start on 1, 9 wraps to 1), a symbol under and a lamp over each ring; table symbol × lamp → digit 1–9; ENTER.
+- M-Hot Buttons (MAYDAY): screen digit 1–9, 4 coloured buttons, one heated (Blind feels it); table digit × heated colour → colour to press;
+  4 stages, button colours reshuffle every stage; a mistake = strike and the stages start over.
+- M-Buttons (MAYDAY): 4 buttons, each with a lamp and a display counting its presses; table lamp colour → 0–9 presses (0 = don't touch);
+  solved automatically when all four displays are right.
+- M7 Piano: octave rows 1–7. M8 Monkey-Says: the four petals never move: top yellow, right green, left red, bottom blue; a mistake keeps the stage.
+- M10 Maze: hitting a wall = strike and the dot goes back to its start.
+- Voice routing matches the guide's diagram: Deaf is heard by everyone and hears nobody (ours: only muffled, sean's rule); Mute hears everyone;
+  Blind is heard only by Mute and hears only Deaf... our R7 already had exactly these links.
+- V5a Mute never sees the bomb: in its place stands a wrapped present (orange box, red ribbon and bow), as in the real game's Mute view.
+- G7 Role Swap (official modifier since 24 Nov 2026): Custom → "🔀 Role Swap": once, at a random moment (20–65 % of the timer), every player's
+  role changes at the same time (roles rotate among the players; solo: the view moves to the next role); voice links are recomputed,
+  everyone gets a "ROLE SWAP" toast + jingle. `Host.swapRoles()`.
+- Known differences kept: maze is 6×6 (real: 6×5), Switch conditions are our own variants of the real 3-table page, one van (the real game
+  also has a plane and a Halloween van, costumes, matchmaking, colour-blind mode, 15 languages).

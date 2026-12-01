@@ -55,7 +55,7 @@ function endlessCfg(wave){
 }
 
 /* ---------- bomb generation ---------- */
-function genRules(r){const R={};for(const t of ALL_TYPES)R[t]=MM.MODS[t].rules(r);return R;}
+function genRules(r){const R={};for(const t of ALL_TYPES)R[t]=MM.MODS[t].rules(r);if(R.direction&&R.rotation)R.rotation=R.direction;return R;}   // Rotation reads the Direction table
 function newBomb(cfg,seed){
   const r=RNG(seed);const rules=genRules(RNG(Math.imul(seed,2654435761)>>>0));
   let list;

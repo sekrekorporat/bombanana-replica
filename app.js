@@ -8,29 +8,38 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
   init(code,solo){
     this.solo=solo;this.players={};
     let cleared=[];try{cleared=JSON.parse(localStorage.getItem('bnr_cleared')||'[]');}catch(e){}
-    this.L={code,solo,mode:'campaign',level:0,cleared,custom:{time:420,count:4,types:ALL_TYPES.filter(t=>!isChaos(t)).concat(['pressure']),strikes:3,haz:{outage:1},speedup:false}};
+    let times={};try{times=JSON.parse(localStorage.getItem('bnr_times')||'{}')||{};}catch(e){}
+    let lvl=0;try{lvl=Math.max(0,Math.min(CAMPAIGN.length-1,+(localStorage.getItem('bnr_level')||0)||0));}catch(e){}   // SPEC SAVE1: campaign progress + best times stay on this device
+    this.L={code,solo,mode:'campaign',level:lvl,cleared,times,custom:{time:420,count:4,types:ALL_TYPES.filter(t=>!isChaos(t)).concat(['pressure']),strikes:3,haz:{outage:1},speedup:false}};
     Net.onHost=(id,m)=>this.handle(id,m);
     clearInterval(this.loop);this.loop=setInterval(()=>this.tick(),100);
   },
-  pub(){return Object.assign({},this.L,{players:Object.entries(this.players).map(([id,p])=>({id,name:p.name,role:p.role,ready:!!p.ready,host:id===Net.myId}))});},
+  pub(){return Object.assign({},this.L,{players:Object.entries(this.players).map(([id,p])=>({id,name:p.name,role:p.role,ready:!!p.ready,gone:!!p.gone,host:id===Net.myId}))});},
+  saveLevel(){try{localStorage.setItem('bnr_level',this.L.level);}catch(e){}},
+  /* SPEC NET2: a player whose connection dropped mid-bomb keeps the seat for 45 s and gets it back on rejoin */
+  purge(now){let ch=false;for(const k in this.players){const p=this.players[k];if(p.gone&&(!this.S||this.S.phase!=='play'||now-p.gone>45000)){delete this.players[k];ch=true;if(this.S)this.fx({k:'sys',text:p.name+' left the jungle'});}}if(ch){this.lobby();if(this.S)this.revoice();}},
   unready(){for(const k in this.players)this.players[k].ready=false;},
   lobby(){Net.broadcast({t:'lobby',L:this.pub()});},
   state(){Net.broadcast({t:'state',S:this.S,now:Date.now()});},
   fx(o){o.t='fx';o.now=Date.now();Net.broadcast(o);},
   roleOf(id){return this.players[id]&&this.players[id].role;},
-  voiceLinks(){return this.solo?[]:voiceLinks(Object.entries(this.players).map(([id,p])=>({id,role:p.role})));},
+  voiceLinks(){return this.solo?[]:voiceLinks(Object.entries(this.players).filter(([id,p])=>!p.gone).map(([id,p])=>({id,role:p.role})));},
   revoice(){if(this.S){this.S.voice=this.voiceLinks();this.state();}},
   handle(id,m){
-    const isHost=id===Net.myId;const p=this.players[id];
+    const isHost=id===Net.myId;let p=this.players[id];
     switch(m.t){
       case 'hello':{
+        const rid=String(m.rid||'').slice(0,24);let back=false;
+        if(!p&&rid){const old=Object.entries(this.players).find(([k,x])=>k!==id&&x.rid===rid);if(old){p=this.players[id]=old[1];delete this.players[old[0]];back=!!p.gone;}}   // same monkey, new connection
         if(!p&&Object.keys(this.players).length>=3){Net.sendTo(id,{t:'full'});return;}
         const taken=Object.values(this.players).map(x=>x.role);
-        this.players[id]={name:String(m.name||'Monkey').slice(0,14),role:p?p.role:(ROLE_KEYS.find(r=>!taken.includes(r))||null)};
+        this.players[id]={name:String(m.name||'Monkey').slice(0,14),role:p?p.role:(ROLE_KEYS.find(r=>!taken.includes(r))||null),rid,ready:p?!!p.ready:false};
+        if(back){Net.sendTo(id,{t:'welcome',id});this.lobby();this.revoice();this.fx({k:'sys',text:this.players[id].name+' is back'});return;}
         Net.sendTo(id,{t:'welcome',id});this.lobby();if(this.S)this.revoice();
         if(this.S)this.fx({k:'sys',text:this.players[id].name+' joined'});
         return;}
-      case 'bye':{if(p){delete this.players[id];this.lobby();if(this.S){this.revoice();this.fx({k:'sys',text:p.name+' left the jungle'});}}return;}
+      case 'bye':{if(!p||p.gone)return;if(this.S&&this.S.phase==='play'&&!this.solo&&!m.left){p.gone=Date.now();this.lobby();this.revoice();this.fx({k:'sys',text:p.name+' lost connection – seat kept for 45 s'});return;}
+        delete this.players[id];this.lobby();if(this.S){this.revoice();this.fx({k:'sys',text:p.name+' left the jungle'});}return;}
       case 'pickRole':{
         if(!p||!ROLE_KEYS.includes(m.role))return;
         if(!this.solo){const other=Object.entries(this.players).find(([k,x])=>k!==id&&x.role===m.role);
@@ -38,10 +47,10 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
         p.role=m.role;if(!this.S||this.S.phase!=='play')this.unready();this.lobby();if(this.S&&!this.solo)this.revoice();return;}
       case 'ready':{if(!p)return;p.ready=!!m.v;this.lobby();return;}   // SPEC L2
       case 'randomRoles':{if(!isHost)return;const ids=Object.keys(this.players);const rs=RNG(Date.now()).shuffle(ROLE_KEYS);ids.forEach((k,i)=>this.players[k].role=rs[i]);this.unready();this.lobby();if(this.S)this.revoice();return;}
-      case 'setMode':{if(!isHost)return;['mode','level','custom'].forEach(k=>{if(m[k]!==undefined)this.L[k]=m[k];});this.unready();this.lobby();return;}
+      case 'setMode':{if(!isHost)return;['mode','level','custom'].forEach(k=>{if(m[k]!==undefined)this.L[k]=m[k];});if(m.level!==undefined)this.saveLevel();this.unready();this.lobby();return;}
       case 'start':{if(!isHost)return;if(!this.solo){const ps=Object.values(this.players);if(ps.length<3||new Set(ps.map(x=>x.role).filter(Boolean)).size<3||ps.some(x=>!x.ready))return;}this.start(m.wave||1);return;}   // SPEC L2: all ready
       case 'toLobby':{if(!isHost)return;clearTimeout(this.waveTimer);this.S=null;Net.broadcast({t:'state',S:null,now:Date.now()});this.lobby();return;}
-      case 'next':{if(!isHost)return;if(this.L.mode==='campaign'&&this.L.level<CAMPAIGN.length-1)this.L.level++;this.start(1);return;}
+      case 'next':{if(!isHost)return;if(this.L.mode==='campaign'&&this.L.level<CAMPAIGN.length-1){this.L.level++;this.saveLevel();}this.start(1);return;}
       case 'act':{
         const S=this.S;if(!S||S.phase!=='play'||this.roleOf(id)!=='blind')return;
         const md=S.mods[m.mod];if(!md||md.solved)return;
@@ -74,9 +83,16 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     const L=this.L;
     this.S={phase:'play',mode:L.mode,level:L.level,levelName:L.mode==='campaign'?CAMPAIGN[L.level].name:(L.mode==='endless'?'Wave '+wave:'Custom bomb'),
       wave,cfg,seed,rules:b.rules,mods:b.mods,timeLeft:cfg.time,rate:1,strikes:0,maxStrikes:cfg.strikes,hazards:[],end:null,voice:this.voiceLinks()};
+    this.S.cfg.swap=L.mode==='custom'&&!!L.custom.swap;this.swapAt=this.S.cfg.swap?Date.now()+Math.max(15,Math.min(cfg.time-15,cfg.time*(0.2+0.45*Math.random())))*1000:0;
     startBomb(this.S,Date.now());this.last=Date.now();this.nextHaz=Date.now()+(20000+Math.random()*20000)/(cfg.hazFreq||1);
     this.state();this.fx({k:'start'});
   },
+  /* SPEC G7 Role Swap (official modifier, Steam news 24 Nov 2026): at a random moment every player's role changes at once */
+  swapRoles(){const S=this.S;if(!S||S.phase!=='play')return false;S.swapped=true;
+    if(this.solo){this.state();this.fx({k:'swap'});return true;}
+    const ids=Object.keys(this.players).filter(k=>!this.players[k].gone&&this.players[k].role);if(ids.length<2)return false;
+    const roles=ids.map(k=>this.players[k].role);ids.forEach((k,i)=>{this.players[k].role=roles[(i+1)%ids.length];});
+    this.lobby();this.revoice();this.fx({k:'swap'});return true;},
   strike(mod){
     const S=this.S;S.strikes++;if(S.cfg.speedup)S.rate=1+0.25*S.strikes;
     this.fx({k:'strike',mod});
@@ -86,12 +102,14 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
     const S=this.S;S.phase=kind==='won'?'won':'boom';S.end={kind,timeLeft:S.timeLeft,strikes:S.strikes};
     for(const m of S.mods)if(m.type==='button')m.held=false;
     if(kind==='won'&&S.mode==='campaign'&&!this.L.cleared.includes(S.level)){this.L.cleared.push(S.level);try{localStorage.setItem('bnr_cleared',JSON.stringify(this.L.cleared));}catch(e){}}
+    if(kind==='won'&&S.mode==='campaign'){const used=Math.max(1,Math.round(S.cfg.time-S.timeLeft));const prev=this.L.times[S.level];S.end.used=used;S.end.record=prev==null||used<prev;S.end.bestTime=prev==null?used:Math.min(prev,used);
+      if(S.end.record){this.L.times[S.level]=used;try{localStorage.setItem('bnr_times',JSON.stringify(this.L.times));}catch(e){}}}
     if(kind==='won'&&S.mode==='endless'){S.end.nextIn=5;this.waveTimer=setTimeout(()=>{if(this.S&&this.S.phase==='won')this.start(S.wave+1);},5000);}
     if(S.mode==='endless'&&kind==='boom'){const best=+(localStorage.getItem('bnr_best')||0);if(S.wave-1>best)try{localStorage.setItem('bnr_best',S.wave-1);}catch(e){}S.end.best=Math.max(best,S.wave-1);}
     this.state();this.fx({k:kind});this.lobby();
   },
   tick(){
-    const now=Date.now();const dt=(now-this.last)/1000;this.last=now;const S=this.S;if(!S||S.phase!=='play')return;
+    const now=Date.now();const dt=(now-this.last)/1000;this.last=now;this.purge(now);const S=this.S;if(!S||S.phase!=='play')return;
     S.timeLeft-=dt*S.rate;
     if(S.timeLeft<=0){S.timeLeft=0;this.end('boom');return;}
     const before=S.hazards.length;S.hazards=S.hazards.filter(h=>h.until>now);let changed=before!==S.hazards.length;
@@ -103,6 +121,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
       S.hazards.push(h);changed=true;this.fx({k:'hazard',h});
       this.nextHaz=now+(22000+Math.random()*26000)/(S.cfg.hazFreq||1);
     }
+    if(S.cfg.swap&&!S.swapped&&this.swapAt&&now>=this.swapAt)this.swapRoles();   // SPEC G7 Role Swap
     for(const [mid,r] of tickBomb(S,now)){if(r==='strike'){this.strike(mid);if(S.phase!=='play')return;}changed=true;} // chaos modules
     if(changed)this.state();
     else if(now-this.lastBeat>1000){this.lastBeat=now;Net.broadcast({t:'time',tl:S.timeLeft,rate:S.rate,now});}
@@ -123,14 +142,19 @@ Net.onMsg=m=>{
     case 'lobby':C.L=m.L;if(!C.S||C.S.phase!=='play')renderLobby();if(C.S)renderTop();Voice.sync();break;
     case 'state':
       C.offset=m.now-Date.now();C.S=m.S;
-      if(!m.S){C.chat=[];C.gest=[];renderLobby();show('lobby');closeOverlay();Voice.sync();break;}
+      if(!m.S){C.chat=[];C.gest=[];SFX.music.stop();SFX.amb(false);renderLobby();show('lobby');closeOverlay();Voice.sync();break;}
       C.base={tl:m.S.timeLeft,rate:m.S.rate,now:m.now};renderGame();Voice.sync();break;
     case 'time':C.offset=m.now-Date.now();if(C.S){C.S.timeLeft=m.tl;C.S.rate=m.rate;C.base={tl:m.tl,rate:m.rate,now:m.now};}break;
     case 'fx':onFx(m);break;
     case 'pose':if(window.Avatars3D&&myRole()!=='blind')Avatars3D.remotePose(m);break;
   }
 };
-Net.onDrop=()=>{toast('📡 Lost connection to the host!',6000);};
+/* SPEC NET1: lost link -> keep retrying; the host kept our seat (NET2) */
+function myRid(){let r='';try{r=sessionStorage.getItem('bnr_rid')||'';if(!r){r=Math.random().toString(36).slice(2,12)+Date.now().toString(36);sessionStorage.setItem('bnr_rid',r);}}catch(e){r=window._rid=window._rid||Math.random().toString(36).slice(2,12);}return r;}
+function helloMsg(name){return {t:'hello',name:name||localStorage.getItem('bnr_name')||'Monkey',rid:myRid()};}
+function reconBanner(t){let b=$('#recon');if(!t){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='recon';b.className='recon';document.body.appendChild(b);}b.textContent=t;}
+Net.onDrop=(why,n)=>{C.net=why;if(why==='dead'){reconBanner(null);toast('📡 Lost connection to the host. The room is gone.',8000);}else reconBanner('📡 Connection lost – reconnecting…'+(n?' (try '+n+'/8)':''));};
+Net.onRejoin=()=>{C.net='ok';reconBanner(null);Net.send(helloMsg(C.name));toast('📡 Reconnected!');};
 
 function hostNow(){return Date.now()+C.offset;}
 function timeLeft(){const S=C.S;if(!S||!C.base)return 0;if(S.phase!=='play')return S.timeLeft;return Math.max(0,C.base.tl-(hostNow()-C.base.now)/1000*C.base.rate);}
@@ -143,13 +167,13 @@ function initMenu(){
   const nm=()=>{const n=($('#name').value.trim()||'Monkey'+Math.floor(Math.random()*90+10));localStorage.setItem('bnr_name',$('#name').value.trim());return n;};
   const busy=t=>{$('#menuMsg').textContent=t;};
   $('#btnCreate').onclick=async()=>{SFX.init();busy('Opening a room…');
-    try{const code=await Net.host();Host.init(code,false);C.id=Net.myId;Net.send({t:'hello',name:nm()});show('lobby');busy('');}
+    try{const code=await Net.host();Host.init(code,false);C.id=Net.myId;Net.send(helloMsg(C.name=nm()));show('lobby');busy('');}
     catch(e){busy('Could not reach the PeerJS server ('+(e.type||e.message)+'). Try again or use Solo test.');}};
   $('#btnJoin').onclick=async()=>{SFX.init();const code=$('#joinCode').value.trim().toUpperCase();if(code.length<4){busy('Type the 4-letter room code.');return;}
     busy('Joining '+code+'…');
-    try{await Net.join(code);C.id=Net.myId;Net.send({t:'hello',name:nm()});show('lobby');busy('');}
+    try{await Net.join(code);C.id=Net.myId;Net.send(helloMsg(C.name=nm()));show('lobby');busy('');}
     catch(e){busy(e.type==='peer-unavailable'?'No room with code '+code+'.':'Could not connect ('+(e.type||e.message)+'). Different network/NAT? Try Wi-Fi.');}};
-  $('#btnSolo').onclick=async()=>{SFX.init();const code=await Net.solo();Host.init(code,true);C.id='me';C.role='blind';Net.send({t:'hello',name:nm()});show('lobby');};
+  $('#btnSolo').onclick=async()=>{SFX.init();const code=await Net.solo();Host.init(code,true);C.id='me';C.role='blind';Net.send(helloMsg(C.name=nm()));show('lobby');};
   $('#btnHelp').onclick=()=>openOverlay(helpHTML()+'<button class="big" onclick="closeOverlay()">Got it 🍌</button>');
 }
 function helpHTML(){
@@ -158,7 +182,7 @@ function helpHTML(){
   ${ROLE_KEYS.map(r=>`<div class="hrole">${monkeySVG(r,48)}<div><b>${ROLES[r].emo} ${ROLES[r].name}</b><br>${ROLES[r].desc}</div></div>`).join('')}
   <p><b>Talking:</b> 🙈 and 🙉 can type and use 🎙️ voice. 🙈 and 🙊 hear it clearly. 🙉 hears everything (voice, ticking, alarms) only muffled – no words. 🙊 only has the gesture wheel (👍 👎 🫵 🤫 🔄 🤔, arrows, numbers 1–10, 10 = 0). 🙈 is blind: no gestures. Your monkey acts out every gesture in 3D; 👀 pad = look around, 🎥 = seat/orbit view.</p>
   <p><b>Braille & sounds:</b> only 🙈 can read the Braille numbers and hear the modules (Soundboard, Symbol, Morse). On a computer just hover; on a phone switch on <b>✋ Feel</b> to touch without pressing. 🙉 sees where 🙈's hand is (🖐).</p>
-  <p><b>3D:</b> drag to turn the bomb, ⟲ flips it, tap a module to zoom in, tap again to press. 🟦 2D switches to a light flat view.</p>
+  <p><b>3D:</b> you sit on your stool in the van. Drag the van to look around (double-tap = look back at the bomb), drag the case to turn it, ⟲ flips it, tap a module to lean in, tap again to press. 🎮 Controller: right stick looks, left stick moves the cursor, A = press, B = back, X = flip, Y = gestures. 🟦 2D switches to a light flat view.</p>
   <p><b>Modules:</b> Cable, Calculator, Direction, Color Slider, Soundboard, Symbol, Piano, Monkey-Says, Morse, Maze, Switch, plus chaos modules (Pressure, Slider, Alarm, Balance) that never finish: keep them under control. 🌑 Power outages turn the lights off for a few seconds.</p>
   <p>Room host keeps the game going; don't close the host tab.</p>
   <p class="muted">Unofficial fan replica inspired by BOMBANANA! by Lefto Studio. Original code and art, no assets from the real game.</p></div>`;
@@ -189,7 +213,7 @@ function renderLobby(){
         <label>Modules <input type="number" id="cCount" min="1" max="8" value="${c.count}"></label>
         <label>Strikes until 💥 <input type="number" id="cStrikes" min="1" max="9" value="${c.strikes}"></label>
         <div class="checks">${ALL_TYPES.map(t=>`<label><input type="checkbox" class="cType" value="${t}" ${c.types.includes(t)?'checked':''}> ${TYPE_NAMES[t]}</label>`).join('')}</div>
-        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Siren (fan extra)</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke (fan extra)</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label></div></div>`;}
+        <div class="checks"><label><input type="checkbox" id="hOut" ${c.haz.outage?'checked':''}> 🌑 Power outage</label><label><input type="checkbox" id="hAl" ${c.haz.alarm?'checked':''}> 🚨 Siren (fan extra)</label><label><input type="checkbox" id="hSm" ${c.haz.smoke?'checked':''}> 💨 Smoke (fan extra)</label><label><input type="checkbox" id="cSpeed" ${c.speedup?'checked':''}> ⏩ Strikes speed up timer</label><label><input type="checkbox" id="cSwap" ${c.swap?'checked':''}> 🔀 Role Swap (everyone's role changes once, mid-bomb)</label></div></div>`;}
     const ready=L.solo||(L.players.length===3&&ROLE_KEYS.every(r=>L.players.some(p=>p.role===r)));
     h+=`<div class="row">${L.solo?'':'<button id="btnRand">🎲 Random roles</button>'}<button id="btnStart" class="big go" ${ready?'':'disabled'}>💣 START</button></div>`;
     if(!ready)h+='<p class="small muted">Need 3 monkeys with 3 different roles to start.</p>';
@@ -205,10 +229,10 @@ function renderLobby(){
   for(const el of document.querySelectorAll('.mode'))el.onclick=()=>Net.send({t:'setMode',mode:el.dataset.mode});
   for(const el of document.querySelectorAll('.lvl'))el.onclick=()=>Net.send({t:'setMode',level:+el.dataset.lvl});
   const cust=$('.custom');if(cust)cust.onchange=()=>{const c={time:+$('#cTime').value,count:+$('#cCount').value,strikes:+$('#cStrikes').value,
-    types:[...document.querySelectorAll('.cType:checked')].map(x=>x.value),haz:{outage:$('#hOut').checked?1:0,alarm:$('#hAl').checked?1:0,smoke:$('#hSm').checked?1:0},speedup:$('#cSpeed').checked};Net.send({t:'setMode',custom:c});};
+    types:[...document.querySelectorAll('.cType:checked')].map(x=>x.value),haz:{outage:$('#hOut').checked?1:0,alarm:$('#hAl').checked?1:0,smoke:$('#hSm').checked?1:0},speedup:$('#cSpeed').checked,swap:$('#cSwap').checked};Net.send({t:'setMode',custom:c});};
   const r=$('#btnRand');if(r)r.onclick=()=>Net.send({t:'randomRoles'});
   const s=$('#btnStart');if(s)s.onclick=()=>{SFX.init();Net.send({t:'start'});};
-  $('#btnLeave').onclick=()=>{location.href=location.pathname;};
+  $('#btnLeave').onclick=()=>{Net.leave();location.href=location.pathname;};
   if(window.Parts&&!L.solo)comicLobby(L,isHost,link);
 }
 /* SPEC L1: comic lobby on top; the old mode/custom panel lives behind MODS */
@@ -223,7 +247,7 @@ function comicLobby(L,isHost,link){
   Parts.renderComicLobby(box,model,{role:r=>Net.send({t:'pickRole',role:r}),ready:v=>{SFX.init();Net.send({t:'ready',v});},random:()=>Net.send({t:'randomRoles'}),
     level:i=>Net.send({t:'setMode',mode:'campaign',level:i}),start:()=>{SFX.init();Net.send({t:'start'});},
     invite:()=>{if(navigator.share)navigator.share({title:'BOMBANANA fan replica',text:'Join my bomb room '+L.code,url:link}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(link);toast('Invite link copied');}},
-    back:()=>{location.href=location.pathname;},manual:()=>{const b=$('#btnHelp');if(b)b.click();},settings:()=>Parts.openSettings(document.body,{}),
+    back:()=>{Net.leave();location.href=location.pathname;},manual:()=>{const b=$('#btnHelp');if(b)b.click();},settings:()=>openSettings(),
     mods:()=>{if(isHost)mods.classList.toggle('hidden');else toast('Only the host changes the mode');}});
 }
 window.addEventListener('parts-ready',()=>{if(C.L&&(!C.S||C.S.phase!=='play'))renderLobby();});
@@ -280,12 +304,16 @@ function renderGest(){
 function onFx(m){
   const role=myRole();C.fxLog.push(m.k);if(C.fxLog.length>200)C.fxLog.shift();
   switch(m.k){
-    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;if(Board.is3d())Bomb3D.pose(null);closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
+    case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;if(window.Bomb3D&&Bomb3D.ok)Bomb3D.pose(null);SFX.caseOpen();SFX.music.start();SFX.amb(true);closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
     case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);Board.strikeFx(m.mod);break;
     case 'solve':SFX.solve();break;
-    case 'won':SFX.win();if(Board.is3d())Bomb3D.pose('won');break;
-    case 'boom':SFX.boom();flash('boom');vibrate([500]);if(window.Parts)Parts.boom(document.body);if(Board.is3d())Bomb3D.pose('boom');break;
+    case 'won':SFX.music.stop();SFX.win();if(Board.is3d())Bomb3D.pose('won');break;
+    case 'boom':SFX.music.stop();SFX.boom();flash('boom');vibrate([500]);if(window.Parts)Parts.boom(document.body);if(Board.is3d())Bomb3D.pose('boom');break;
     case 'hazard':break;
+    case 'swap':{C.pointMode=false;C.bombKey=null;Board.feel=null;
+      if(C.L&&C.L.solo){C.role=ROLE_KEYS[(ROLE_KEYS.indexOf(C.role||'blind')+1)%3];Net.send({t:'pickRole',role:C.role});}
+      const r=myRole();SFX.tone(392,0.12,'square',0.07);SFX.tone(587,0.12,'square',0.07,0,0.12);SFX.tone(880,0.2,'square',0.07,0,0.24);flash('strike');
+      toast('🔀 ROLE SWAP! You are now '+(r?ROLES[r].emo+' '+ROLES[r].name:'?'),5000);renderGame();break;}
     case 'sys':C.chat.push({sys:1,text:m.text});renderChat();break;
     case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();
       bubble(m.from,role==='deaf'&&m.from!=='deaf'?'🗯️':'💬');break;
@@ -335,12 +363,13 @@ function applyHazards(force){
   const g=$('#game');
   for(const t of ['outage','alarm','smoke']){
     const was=C.haz.has(t),is=act.has(t);
+    if(was&&!is&&t==='outage')SFX.powerUp();
     if(is&&!was){if(t==='alarm')SFX.alarm(7);if(t==='outage')SFX.outage();toast(t==='outage'?'🌑 POWER OUTAGE!':t==='alarm'?'🚨 ALARM! Can\'t hear!':'💨 SMOKE!');}
   }
   const alarmChanged=act.has('alarm')!==C.haz.has('alarm');
   Voice.setAlarm(act.has('alarm'));
   if(window.Bomb3D&&Bomb3D.ok&&Bomb3D.setPower)Bomb3D.setPower(!act.has('outage'));   // SPEC V9
-  C.haz=act;g.classList.toggle('outage',act.has('outage'));g.classList.toggle('alarm',act.has('alarm'));
+  C.haz=act;g.classList.toggle('outage',act.has('outage'));g.classList.toggle('o3d',Board.is3d()&&myRole()!=='mute');g.classList.toggle('alarm',act.has('alarm'));
   for(const el of document.querySelectorAll('.mod'))el.classList.toggle('smoked',+el.dataset.mod===smokeMod&&myRole()!=='mute');
   if(alarmChanged&&!force)renderChat();
 }
@@ -348,7 +377,7 @@ function applyHazards(force){
 /* ---------- result ---------- */
 function showResult(){
   const S=C.S;const isHost=Net.mode!=='client';const won=S.phase==='won';
-  let h=won?`<div class="res won"><div class="big-emo">🎉🍌🎉</div><h2>BOMB DEFUSED!</h2><p>${esc(S.levelName)} · ${fmtTime(S.end.timeLeft)} left · ${S.end.strikes} strike(s)</p>`
+  let h=won?`<div class="res won"><div class="big-emo">🎉🍌🎉</div><h2>BOMB DEFUSED!</h2><p>${esc(S.levelName)} · ${fmtTime(S.end.timeLeft)} left · ${S.end.strikes} strike(s)</p>${S.end.used?`<p class="besttime">⏱ Defused in <b>${fmtTime(S.end.used)}</b> · best ${fmtTime(S.end.bestTime)}${S.end.record?' · 🏆 new record!':''}</p>`:''}`
           :`<div class="res boom"><div class="big-emo boomemo">💥</div><h2>KABOOM!</h2><p>${esc(S.levelName)} · the monkeys are now banana smoothie.</p>`;
   if(!won){h+='<details><summary>What was the answer?</summary><ul class="small">'+S.mods.filter(m=>!m.chaos).map(m=>`<li>${TYPE_NAMES[m.type]}: ${m.solved?'✅':esc(MODS[m.type].answer(m,S))}</li>`).join('')+'</ul></details>';}
   if(S.mode==='endless'&&won)h+=`<p>Next wave in 5 s…</p>`;
@@ -386,13 +415,18 @@ function initGameInput(){
   window.addEventListener('resize',()=>{if(Board.is3d())Bomb3D.resize();});
   $('#btnEmote').onclick=()=>openWheel();
   window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat&&C.S&&C.S.phase==='play'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!$('#game').classList.contains('hidden'))openWheel();});
-  {const b=$('#btnSettings');if(b)b.onclick=()=>{if(window.Parts)Parts.openSettings(document.body,{});};}
+  {const b=$('#btnSettings');if(b)b.onclick=()=>openSettings();}
   $('#btnMic').onclick=()=>{SFX.init();Voice.toggle();};
   $('#btnHear').onclick=()=>Voice.resume();
   for(const b of document.querySelectorAll('#solobar button'))b.onclick=()=>{C.role=b.dataset.role;C.pointMode=false;C.bombKey=null;Net.send({t:'pickRole',role:C.role});renderGame();};
-  $('#btnMenu').onclick=()=>{if(confirm('Leave the game?'))location.href=location.pathname;};
-  $('#btnSound').onclick=()=>{SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';};
+  $('#btnMenu').onclick=()=>{if(confirm('Leave the game?')){Net.leave();location.href=location.pathname;}};
+  $('#btnSound').onclick=()=>{SFX.init();SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';if(SFX.on&&C.S&&C.S.phase==='play'){SFX.music.start();SFX.amb(true);}else{SFX.music.stop();SFX.amb(false);}};
 }
+/* SPEC L3: settings apply live (volumes, look speed, key hints) */
+function applySettings(s){if(!s)return;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);
+  if(window.Voice){Voice.vol=s.voice==null?1:Math.max(0,Math.min(1,+s.voice));if(Voice.applyMute)Voice.applyMute();}}
+function openSettings(){if(window.Parts)Parts.openSettings(document.body,{onChange:applySettings});}
+window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);}catch(e){}});
 function openWheel(){   // SPEC C7: radial gesture wheel; '🍌 more' opens the full panel (arrows, wave, banana, slap)
   if(window.Parts){Parts.wheel({onPick:id=>Net.send({t:'emote',e:id,target:null}),onMore:()=>openPanel()}).open('gesture');return;}
   openPanel();
@@ -417,7 +451,7 @@ function frame(){
     const role=myRole();const tl=timeLeft();const sec=Math.ceil(tl);
     const tEl=$('#timer');tEl.innerHTML=role==='blind'?'<span class="scribble">▒:▒▒</span>':fmtTime(tl);
     tEl.classList.toggle('low',tl<30&&S.phase==='play');
-    if(S.phase==='play'&&sec!==C.lastSec){C.lastSec=sec;SFX.tick(tl<30);}
+    if(S.phase==='play'&&sec!==C.lastSec){C.lastSec=sec;SFX.tick(tl<30,tl<10);SFX.music.setTense(tl<30);}
     Board.frame();
     if(role==='mute'&&window.Avatars3D&&Avatars3D.installed&&Board.pref()!=='2d'){if(!document.getElementById('mute3d'))Avatars3D.mountMute($('#main'));Avatars3D.muteFrame();}
     applyHazards(false);

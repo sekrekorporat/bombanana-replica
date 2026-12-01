@@ -39,21 +39,23 @@ export function renderTitle(el, h) {
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; if (a === 'join') h.join && h.join(el.querySelector('#ctCode').value.trim().toUpperCase()); else h[a] && h[a](el.querySelector('#ctName').value.trim()); });
 }
 export function loadSettings() {
-  const d = { master: 1, voice: 1, sfx: 0.8, sens: 1, quality: '3d', hints: true };
+  const d = { master: 1, voice: 1, sfx: 0.8, music: 0.5, sens: 1, quality: '3d', hints: true, shadows: true };
   try { return Object.assign(d, JSON.parse(localStorage.getItem('bnr_settings') || '{}')); } catch (e) { return d; }
 }
 export function openSettings(parent, opt) {
   css(); opt = opt || {}; const s = loadSettings();
   const w = document.createElement('div'); w.className = 'st-dim';
   const row = (k, label, min, max, step) => `<label>${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><span data-v="${k}">${Math.round(s[k] * 100)}%</span></label>`;
-  w.innerHTML = `<div class="st"><button class="x" data-x>✖</button><h2>SETTINGS</h2>${row('master', '🔊 Master', 0, 1, .05)}${row('voice', '🎙 Voice chat', 0, 1, .05)}${row('sfx', '💥 Effects', 0, 1, .05)}${row('sens', '🖱 Look speed', .2, 2, .05)}
+  w.innerHTML = `<div class="st"><button class="x" data-x>✖</button><h2>SETTINGS</h2>${row('master', '🔊 Master', 0, 1, .05)}${row('voice', '🎙 Voice chat', 0, 1, .05)}${row('sfx', '💥 Effects', 0, 1, .05)}${row('music', '🎵 Music', 0, 1, .05)}${row('sens', '🖱 Look speed', .2, 2, .05)}
    <div>Graphics: <span class="seg"><button data-q="3d" class="${s.quality === '3d' ? 'on' : ''}">3D</button><button data-q="2d" class="${s.quality === '2d' ? 'on' : ''}">2D (light)</button></span></div>
-   <label style="grid-template-columns:auto 1fr">Key hints<input type="checkbox" data-hints ${s.hints ? 'checked' : ''}></label></div>`;
+   <label style="grid-template-columns:auto 1fr">Key hints<input type="checkbox" data-hints ${s.hints ? 'checked' : ''}></label>
+   <label style="grid-template-columns:auto 1fr">Shadows (reload to apply)<input type="checkbox" data-shadows ${s.shadows !== false ? 'checked' : ''}></label></div>`;
   parent.appendChild(w);
   const save = () => { localStorage.setItem('bnr_settings', JSON.stringify(s)); opt.onChange && opt.onChange(Object.assign({}, s)); };
   w.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { s[i.dataset.k] = +i.value; w.querySelector(`[data-v="${i.dataset.k}"]`).textContent = Math.round(+i.value * 100) + '%'; save(); });
   w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; w.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); save(); });
   w.querySelector('[data-hints]').onchange = e => { s.hints = e.target.checked; save(); };
+  w.querySelector('[data-shadows]').onchange = e => { s.shadows = e.target.checked; save(); };
   const close = () => { w.remove(); opt.onClose && opt.onClose(); };
   w.querySelector('[data-x]').onclick = close; w.onclick = e => { if (e.target === w) close(); };
   return { close };
