@@ -9,10 +9,10 @@ const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
 const SEATS=[[-3.75,-0.55,-0.6],[3.75,-0.55,-0.6]];
 /* SPEC B14: every role sits at its own side of the table. Angles round the case, 0 = in front of the tray (Blind), measured toward +x:
-   Deaf at one side (+70 deg), Mute at the other (-60 deg), so Deaf and Mute face each other across the tray and nobody is hidden behind
+   Deaf at one side (+60 deg), Mute at the other (-60 deg), so Deaf and Mute face each other across the tray and nobody is hidden behind
    the lid or Mute's present. Each viewer's camera stays on the same stool; the case and the other two
    monkeys are turned round the table by the viewer's own angle, so everybody sees one consistent table. */
-const SEAT_ANG={blind:0,deaf:70*Math.PI/180,mute:-60*Math.PI/180},SEAT_R=[3.7,3.55];
+const SEAT_ANG={blind:0,deaf:60*Math.PI/180,mute:-60*Math.PI/180},SEAT_R=[3.7,3.55];
 const seatXZ=(viewer,other)=>{const f=(SEAT_ANG[other]||0)-(SEAT_ANG[viewer]||0);return [Math.sin(f)*SEAT_R[0],Math.cos(f)*SEAT_R[1]+0.1];};
 const TILT=-0.85,BOMB_Y=-0.12;   // SPEC CAM1: the case leans back on the felt, you look at it from your stool
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const _d=new THREE.Vector3(),_Y=new THREE.Vector3(0,1,0);

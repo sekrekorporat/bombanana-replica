@@ -239,13 +239,13 @@ Notes in /work/bombanana_research/RESEARCH2.md. Changes taken from it:
 
 ## v7 (2 Dec 2026): seats on three sides, lobby silhouettes, colour-blind letters
 - B14 Every role has its own side of the table, like the real game (guide: "Deaf sits opposite Mute", Blind in front of the tray): angles
-  round the case are Blind 0°, Deaf +70°, Mute −60°. The viewer's camera always stays on its own stool; the case (`Bomb3D.bombSeat`,
+  round the case are Blind 0°, Deaf +60°, Mute −60°. The viewer's camera always stays on its own stool; the case (`Bomb3D.bombSeat`,
   rotation −angle of the viewer) and the other two monkeys + their stools (`Bomb3D.seatXZ(viewer, other)`) are placed round the table from
   the viewer's angle, so all three screens show one consistent table. Blind: Deaf front-right, Mute front-left. Deaf: sees the case from
   its side, Blind front-left at the tray, Mute across the tray (back-left). Mute: present instead of the case, Blind front-right, Deaf
   across (back-right). Angles are chosen so nobody is hidden behind the lid or the present (gestures must stay readable). Leaning in (tap a
   module) still shows the module upright and square from any side; reach points stay in case coordinates, so Blind's arm lands on the same
-  part on every screen. Known difference: our case leans back instead of lying flat, so Deaf sits at 70° rather than a full 90°.
+  part on every screen. Known difference: our case leans back instead of lying flat, so Deaf sits at 60° rather than a full 90° (at 90° the module faces would be edge-on).
 - A15 A role nobody has taken shows a dark "?" silhouette in the lobby (the real lobby hides unpicked roles the same way); the tag keeps the
   role name and "tap to take".
 - X2a Settings → "Colour-blind letters": every named colour on a module face (cables, lamps, pads, sliders) also carries its initial

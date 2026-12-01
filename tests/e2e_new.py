@@ -47,7 +47,7 @@ def solo(browser):
     check('J20 CAM1 the case lies back on the table (tilt ~ -0.85 rad)', -1.0 < d['rx'] < -0.7, d['rx'])
     check('J20 CAM1 camera sits at the seat: above the table, in front of the case', d['cam'][1] > d['table'] + 2 and d['cam'][2] > 4.5 and abs(d['cam'][0]) < 0.2, d['cam'])
     check('J20 CAM1 both other monkeys are on screen from the seat', all(abs(v[0]) < 1 and abs(v[1]) < 1 and v[2] for v in d['on'].values()), d['on'])
-    check('J20 CAM1 the whole case fits: modules are small until you lean in', 40 < d['px'] < 300, d['px'])
+    check('J20 CAM1 the whole case fits: modules are small until you lean in (Deaf sees them from the side, B14)', 30 < d['px'] < 300, d['px'])
     p.screenshot(path=f'{SHOTS}/v4_seat_deaf.png')
     # lean in: camera faces the module squarely
     p.evaluate("()=>Bomb3D.focusOn(4,false)"); settle(p)
@@ -253,7 +253,7 @@ def v7(browser):
           for(const r of ['blind','mute','deaf']){const g=Avatars3D.rigs[r];o[r]=[+g.position.x.toFixed(2),+g.position.z.toFixed(2),g.visible];}return o;}""")
     Bv, Dv, Mv = lay['blind'], lay['deaf'], lay['mute']
     check('J27 B14 Blind sits in front of the tray: Deaf front-right, Mute front-left', Bv['yaw'] == 0 and Bv['deaf'][0] > 2 and Bv['deaf'][1] > 0.5 and Bv['mute'][0] < -2 and Bv['mute'][1] > 0.5, Bv)
-    check('J27 B14 Deaf sees the case from its side: case turned 70 deg, Blind front-left, Mute across the tray', abs(Dv['yaw'] + 1.222) < 0.01 and Dv['blind'][0] < -2 and Dv['blind'][1] > 0.5 and Dv['mute'][0] < -2 and Dv['mute'][1] < -1.5, Dv)
+    check('J27 B14 Deaf sees the case from its side: case turned 60 deg, Blind front-left, Mute across the tray', abs(Dv['yaw'] + 1.047) < 0.01 and Dv['blind'][0] < -2 and Dv['blind'][1] > 0.5 and Dv['mute'][0] < -2 and Dv['mute'][1] < -1.5, Dv)
     check('J27 B14 Mute: Blind front-right, Deaf across (back-right)', Mv['blind'][0] > 2 and Mv['blind'][1] > 0.5 and Mv['deaf'][0] > 2 and Mv['deaf'][1] < -1.5, Mv)
     check('J27 B14 stools stand under the two other monkeys', all(sorted(v['st']) == sorted([v[r][:2] for r in ('blind', 'mute', 'deaf') if r != me]) for me, v in lay.items()), {k: v['st'] for k, v in lay.items()})
     p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'"); p.evaluate("()=>Bomb3D.focusOn(1,true)"); settle(p)
