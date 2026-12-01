@@ -189,3 +189,4 @@ input{font:inherit;padding:10px;border-radius:10px;border:2px solid #6b8f4e;back
 @keyframes tst{0%{opacity:0;transform:translateY(-10px)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 details{text-align:left;margin:8px 0}
 @media (min-width:700px){#chatlog{max-height:120px}.mods{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+.role-blind .led.on{background:#eee;box-shadow:0 0 8px #fff}
