@@ -14,9 +14,9 @@ function RNG(seed){
 }
 
 const ROLES={
-  blind:{emo:'🙈',name:'Blind Monkey',short:'Blind',desc:'The ONLY one who can touch the bomb. Sees shapes & positions, but no colors and no text/numbers. Can talk (type in chat).'},
-  mute:{emo:'🙊',name:'Mute Monkey',short:'Mute',desc:'The ONLY one with the manual. Can hear (read) the chat, but can only answer with gestures.'},
-  deaf:{emo:'🙉',name:'Deaf Monkey',short:'Deaf',desc:'Sees the bomb in full color, can point at things. Can type, but can\'t hear (read) the chat.'}
+  blind:{emo:'🙈',name:'Blind Monkey',short:'Blind',desc:'The ONLY one who can touch the bomb. Sees shapes & positions, but no colors, no text/numbers and no gestures. Can talk (voice + chat) and hear.'},
+  mute:{emo:'🙊',name:'Mute Monkey',short:'Mute',desc:'The ONLY one with the manual. Can hear (voice + chat), but can\'t talk: answers with gestures only.'},
+  deaf:{emo:'🙉',name:'Deaf Monkey',short:'Deaf',desc:'Sees the bomb in full color and the gestures, can point at things. Can talk (voice + chat), but can\'t hear anyone.'}
 };
 const ROLE_KEYS=['blind','mute','deaf'];
 const COLORS={red:'#e53935',blue:'#1e63d6',yellow:'#fdd835',white:'#f4f4f4',black:'#1b1b1b',green:'#2e9e44'};
@@ -224,4 +224,30 @@ const ACT={
   }
 };
 
-if(typeof module!=='undefined')module.exports={RNG,newBomb,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,genRules,edgeVowel};
+
+/* ---- senses routing (SPEC R4a/R4b/R7) ---- */
+const SENSES={
+  canSendGesture:r=>!!r,
+  canSeeGesture:r=>r==='mute'||r==='deaf',   // Blind can't see
+  canSpeak:r=>r==='blind'||r==='deaf',       // Mute can't speak
+  canHear:r=>r==='blind'||r==='mute'         // Deaf can't hear
+};
+// what the host forwards to a recipient with role r for an emote fx (null = nothing)
+function emoteFor(r,fx){
+  if(!r)return null;
+  if(SENSES.canSeeGesture(r))return fx;
+  if(r==='blind'&&fx.target==='blind'&&(fx.e==='banana'||fx.e==='slap'))return {t:'fx',k:'felt',e:fx.e,now:fx.now};
+  return null;
+}
+// one-way audio links between players [{id,role}] -> [{from,to}] peer ids
+function voiceLinks(players){
+  const out=[];
+  for(const a of players||[])for(const b of players||[])
+    if(a.id!==b.id&&a.role&&b.role&&SENSES.canSpeak(a.role)&&SENSES.canHear(b.role))out.push({from:a.id,to:b.id});
+  return out;
+}
+function callAllowed(links,from,to,myRole){
+  if(!links||!SENSES.canHear(myRole))return false;
+  return links.some(l=>l.from===from&&l.to===to);
+}
+if(typeof module!=='undefined')module.exports={SENSES,emoteFor,voiceLinks,callAllowed,RNG,newBomb,ACT,mkCfg,CAMPAIGN,endlessCfg,fmtTime,ALL_TYPES,genRules,edgeVowel};

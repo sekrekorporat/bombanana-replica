@@ -135,7 +135,15 @@ def solo_tests(browser):
     p.click('#btnEmote'); p.click('.we[data-e="n3"]'); p.wait_for_timeout(200)
     check('R4 gesture appears in gesture strip', p.locator('#gest .gi').count() >= 1)
     view(p, 'blind')
-    check('R4 Blind sees number gesture as dots', '●●●' in p.inner_html('#gest'))
+    check('J8 R4a solo view-as-Blind: gesture strip hidden and empty', not p.is_visible('#gest') and p.locator('#gest .gi').count() == 0 and '●' not in p.inner_html('#gest'))
+    check('J8 R4a Blind avatars show no gesture bubble content', all('●' not in x and 'card' not in x for x in p.eval_on_selector_all('.bubble', 'els=>els.map(e=>e.innerHTML)')))
+    p.click('#btnEmote'); p.click('.we[data-e="wave"]'); p.wait_for_timeout(200)
+    check('J8 R4 Blind can still send a gesture (stays invisible to Blind)', p.locator('#gest .gi').count() == 0)
+    view(p, 'mute')
+    check('J8 switching back to Mute shows the gestures again', p.locator('#gest .gi').count() >= 2 and p.is_visible('#gest'))
+    p.screenshot(path=f'{SHOTS}/solo_mute_gest.png')
+    view(p, 'blind')
+    check('J8 solo has no voice button', not p.is_visible('#btnMic'))
     p.fill('#chatin', 'what color is wire one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
     view(p, 'deaf')
     check('R3 Deaf cannot read Blind chat', "can't hear" in p.inner_text('#chatlog') and 'wire one' not in p.inner_text('#chatlog'))
@@ -216,8 +224,18 @@ def online_tests(browser):
     B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't hear", 'banana time' not in D.inner_text('#chatlog') and "can't hear" in D.inner_text('#chatlog'))
+    # J6 gestures never reach the Blind
+    M.click('#btnEmote'); M.click('.we[data-e="n4"]'); D.wait_for_timeout(800)
+    check('J6 Mute gesture -> Deaf sees it', D.locator('#gest .gi').count() >= 1 and '>4<' in D.inner_html('#gest'))
+    check('J6 Blind page has no gesture strip/content', not B.is_visible('#gest') and B.locator('#gest .gi').count() == 0)
+    check('J6 host never forwarded the emote to Blind', B.evaluate("()=>BN.C.gest.length") == 0 and B.evaluate("()=>BN.C.fxLog.filter(k=>k==='emote').length") == 0)
+    B.click('#btnEmote'); B.click('.we[data-e="yes"]'); M.wait_for_timeout(800)
+    check('J6 Blind can send a gesture -> Mute sees it', M.evaluate("()=>BN.C.gest.some(g=>g.from==='blind'&&g.e==='yes')"))
     M.click('#btnEmote'); M.click('.we[data-e="banana"][data-target="blind"]'); B.wait_for_timeout(800)
-    check('J4 Mute banana throw reaches Blind', B.locator('#gest .gi').count() >= 1 and D.locator('#gest .gi').count() >= 1)
+    check('J6 R4b banana at Blind is felt only (no sender, no strip)', B.evaluate("()=>BN.C.fxLog.includes('felt')") and B.locator('#gest .gi').count() == 0 and 'something' in B.inner_text('#toasts').lower(), B.inner_text('#toasts'))
+    check('J6 Deaf sees the banana throw', D.evaluate("()=>BN.C.gest.some(g=>g.e==='banana')"))
+    # J7 voice
+    voice_tests(h, B, M, D)
     check('R6 host ignores actions from Deaf', True)
     D.evaluate(f"()=>Net.send({{t:'act',mod:{w},a:'cut',arg:0}})"); h.wait_for_timeout(500)
     check('R6 Deaf forged cut ignored by host', not h.evaluate(f"()=>BN.Host.S.mods[{w}].w[0].cut"))
@@ -236,9 +254,55 @@ def online_tests(browser):
         except Exception:
             check(f'J4 {nm} sees BOMB DEFUSED', False)
 
+def vdbg(p):
+    return p.evaluate("()=>Voice.debug()")
+
+def voice_tests(h, B, M, D):
+    check('J7 mic button visible for all roles online', all(pg.is_visible('#btnMic') for pg in (B, M, D)))
+    check('J7 Mute button is a listen toggle, not a mic', '🎙' not in M.inner_text('#btnMic'))
+    # mic denied path on Deaf first
+    D.evaluate("()=>{window.__gum=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(Object.assign(new Error('denied'),{name:'NotAllowedError'}))}")
+    D.click('#btnMic'); D.wait_for_timeout(500)
+    check('J7 R7b mic denied -> notice, still off', 'mic' in D.inner_text('#toasts').lower() and not vdbg(D)['micOn'], D.inner_text('#toasts'))
+    D.fill('#chatin', 'still typing'); D.press('#chatin', 'Enter'); M.wait_for_timeout(600)
+    check('J7 R7b chat still works after mic denied', 'still typing' in M.inner_text('#chatlog'))
+    D.evaluate("()=>{navigator.mediaDevices.getUserMedia=window.__gum}")
+    for pg in (B, D):
+        pg.click('#btnMic')
+    M.click('#btnMic'); M.wait_for_timeout(200); M.click('#btnMic')  # toggle listen off/on stays on
+    ok = False
+    for _ in range(30):
+        B.wait_for_timeout(500)
+        vb, vm, vd = vdbg(B), vdbg(M), vdbg(D)
+        if vm['inLive'] == 2 and vb['inLive'] == 1 and vm['inBytes'] > 0 and vb['inBytes'] > 0:
+            ok = True; break
+    print('VOICE', vb, vm, vd, flush=True)
+    check('J7 Blind has a live outgoing mic track and sends bytes', vb['micLive'] and vb['outBytes'] > 0, vb)
+    check('J7 Deaf has a live outgoing mic track and sends bytes', vd['micLive'] and vd['outBytes'] > 0, vd)
+    check('J7 Mute captured no mic and sends nothing', not vm['micLive'] and vm['outCalls'] == 0 and vm['gum'] == 0, vm)
+    check('J7 Mute receives 2 live streams (Blind + Deaf) with audio bytes', vm['inLive'] == 2 and vm['inBytes'] > 0 and sorted(vm['inRoles']) == ['blind', 'deaf'], vm)
+    check('J7 Blind receives exactly 1 stream, from Deaf', vb['inLive'] == 1 and vb['inRoles'] == ['deaf'] and vb['inBytes'] > 0, vb)
+    check('J7 Deaf receives no audio and plays none', vd['inLive'] == 0 and vd['playing'] == 0 and vd['audioEls'] == 0, vd)
+    check('J7 Blind calls only Mute, Deaf calls Blind+Mute', vb['outRoles'] == ['mute'] and sorted(vd['outRoles']) == ['blind', 'mute'], (vb['outRoles'], vd['outRoles']))
+    check('J7 remote audio is actually playing on Mute', vm['playing'] == 2, vm)
+    # forged: Mute forces a call to Blind and to Deaf with a synthetic stream
+    M.evaluate("""()=>{const ac=new AudioContext();const o=ac.createOscillator();const d=ac.createMediaStreamDestination();o.connect(d);o.start();
+      const ids=BN.C.L.players.filter(p=>p.role!=='mute').map(p=>p.id);for(const id of ids)Net.peer.call(id,d.stream);}""")
+    B.wait_for_timeout(2500)
+    vb2, vd2 = vdbg(B), vdbg(D)
+    check('J7 R7a forged call from Mute rejected by Blind and Deaf', vb2['inLive'] == 1 and vd2['inLive'] == 0 and vd2['audioEls'] == 0, (vb2, vd2))
+    # speaking indicator on Mute's screen while others talk
+    check('J7 talking glow shown on Mute for a speaking monkey', M.evaluate("()=>document.querySelectorAll('.av.talking').length") >= 1)
+    # alarm silences incoming voice
+    h.evaluate("()=>{const S=BN.Host.S;S.hazards=[{type:'alarm',until:Date.now()+3000}];BN.Host.state()}"); M.wait_for_timeout(500)
+    check('J7 R7c alarm mutes incoming voice', vdbg(M)['mutedEls'] == 2)
+    M.wait_for_timeout(3200)
+    check('J7 R7c voice back after alarm', vdbg(M)['mutedEls'] == 0)
+    B.screenshot(path=f'{SHOTS}/v2_blind.png'); M.screenshot(path=f'{SHOTS}/v2_mute.png'); D.screenshot(path=f'{SHOTS}/v2_deaf.png')
+
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
-                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection'])
+                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
     if '--solo-skip' not in sys.argv:
         solo_tests(br)
     if ONLINE:

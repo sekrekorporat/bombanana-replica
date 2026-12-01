@@ -72,4 +72,45 @@ t('campaign has 10 levels with rising module counts',()=>{
   for(let i=1;i<10;i++)assert(C.CAMPAIGN[i].count>=C.CAMPAIGN[i-1].count);
 });
 t('fmtTime',()=>{assert.strictEqual(C.fmtTime(61),'1:01');assert.strictEqual(C.fmtTime(0.2),'0:01');assert.strictEqual(C.fmtTime(-3),'0:00');});
+
+// ---- R4a/R4b/R7: senses routing ----
+t('R4a gestures: everyone may send, only Mute and Deaf may see',()=>{
+  for(const r of ['blind','mute','deaf'])assert.strictEqual(C.SENSES.canSendGesture(r),true,r);
+  assert.strictEqual(C.SENSES.canSeeGesture('blind'),false);
+  assert.strictEqual(C.SENSES.canSeeGesture('mute'),true);
+  assert.strictEqual(C.SENSES.canSeeGesture('deaf'),true);
+});
+t('R4a/R4b host emote delivery per recipient role',()=>{
+  const fx={t:'fx',k:'emote',from:'mute',e:'n3',target:null,now:1};
+  assert.strictEqual(C.emoteFor('blind',fx),null,'blind gets nothing');
+  assert.deepStrictEqual(C.emoteFor('deaf',fx),fx);assert.deepStrictEqual(C.emoteFor('mute',fx),fx);
+  const ban={t:'fx',k:'emote',from:'deaf',e:'banana',target:'blind',now:2};
+  assert.deepStrictEqual(C.emoteFor('blind',ban),{t:'fx',k:'felt',e:'banana',now:2},'felt only, no sender');
+  const slap={t:'fx',k:'emote',from:'mute',e:'slap',target:'blind',now:3};
+  assert.deepStrictEqual(C.emoteFor('blind',slap),{t:'fx',k:'felt',e:'slap',now:3});
+  assert.strictEqual(C.emoteFor('blind',{t:'fx',k:'emote',from:'mute',e:'slap',target:'deaf',now:4}),null,'slap at someone else unseen');
+  assert.strictEqual(C.emoteFor('blind',{t:'fx',k:'emote',from:'mute',e:'wave',target:'blind',now:4}),null,'only banana/slap are felt');
+  assert.strictEqual(C.emoteFor(null,fx),null,'no role, no gestures');
+});
+t('R7 voice: Blind talks+hears, Mute hears only, Deaf talks only',()=>{
+  const V=C.SENSES;
+  assert.deepStrictEqual(['blind','mute','deaf'].map(V.canSpeak),[true,false,true]);
+  assert.deepStrictEqual(['blind','mute','deaf'].map(V.canHear),[true,true,false]);
+});
+t('R7a voice links: exactly Blind->Mute, Deaf->Blind, Deaf->Mute',()=>{
+  const L=C.voiceLinks([{id:'a',role:'mute'},{id:'b',role:'blind'},{id:'c',role:'deaf'}]);
+  const k=L.map(x=>x.from+'>'+x.to).sort();
+  assert.deepStrictEqual(k,['b>a','c>a','c>b']);
+  assert(!L.some(x=>x.from==='a'),'mute never sends');assert(!L.some(x=>x.to==='c'),'deaf never receives');
+  assert.deepStrictEqual(C.voiceLinks([{id:'a',role:'mute'},{id:'b',role:null}]),[],'unassigned roles get nothing');
+  assert.deepStrictEqual(C.voiceLinks([]),[]);
+});
+t('R7a callAllowed: listener accepts only listed links while it can hear',()=>{
+  const L=[{from:'b',to:'a'},{from:'c',to:'a'},{from:'c',to:'b'}];
+  assert.strictEqual(C.callAllowed(L,'c','b','blind'),true);
+  assert.strictEqual(C.callAllowed(L,'a','b','blind'),false,'mute forging a call');
+  assert.strictEqual(C.callAllowed(L,'b','c','deaf'),false,'deaf never accepts');
+  assert.strictEqual(C.callAllowed(L,'c','b','deaf'),false,'role changed to deaf -> reject');
+  assert.strictEqual(C.callAllowed(null,'c','b','blind'),false,'no game, no voice');
+});
 console.log(n+' tests passed');

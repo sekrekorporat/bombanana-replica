@@ -7,8 +7,15 @@ Static site (no build step), WebRTC P2P via PeerJS public broker, host-authorita
 - R1 🙈 Blind: only role that can act on the bomb (cut, press, hold, move). Sees shapes/positions; all bomb colors are one grey, no text, no digits (serial/labels/timer/module names scribbled; numbers shown as dots).
 - R2 🙊 Mute: sees only the manual (rules generated per bomb), timer and strikes. Can read chat. Cannot type (no chat input).
 - R3 🙉 Deaf: sees bomb in full color/text, cannot act; tapping a bomb element sends a pointer highlight to everyone. Can type chat, but sees other roles' chat as "can't hear".
-- R4 Everyone can send gestures (emote wheel: gestures, actions, numbers, color cards, banana throw/slap at a target). Blind sees color cards grey and numbers as dots.
+- R4 Everyone can send gestures (emote wheel: gestures, actions, numbers, color cards, banana throw/slap at a target). Only Mute and Deaf SEE gestures.
+- R4a Blind sees NO gestures: no gesture strip, no gesture bubbles, no gesture content anywhere on its screen. Enforced twice: the host never forwards emote content to a Blind peer (online), and the client never renders gestures while its role is Blind (also in Solo test view-as-Blind).
+- R4b A banana/slap aimed at the Blind is still FELT: the host sends Blind only `{k:'felt',e:'banana'|'slap'}` (no sender, no other content) → screen shake + "something hit you" toast.
 - R5 Blind can toggle point mode to point instead of act.
+- R7 Voice chat (WebRTC audio via PeerJS media calls), following the monkeys: 🙈 Blind talks + hears, 🙊 Mute hears only (mic is never captured or sent), 🙉 Deaf talks but hears nobody (receives no audio). Effective links: Blind→Mute, Deaf→Blind, Deaf→Mute.
+- R7a The host computes the links from the roles at game start (`S.voice=[{from,to}]` by peer id, recomputed if a player joins/leaves mid-game). Speakers call only their listed listeners with a one-way mic stream; listeners answer receive-only and REJECT any call that is not in `S.voice` or arrives while their own role can't hear.
+- R7b Mic starts OFF; the 🎙️ button (user gesture) asks for permission. Denied/unsupported mic → short notice, text chat keeps working. Mute's button toggles listening (🔈/🔇) instead. Remote audio playback is (re)started on taps for mobile autoplay rules. Avatars glow while that monkey is talking (only for streams you actually receive, plus your own mic).
+- R7c Alarm hazard (G3) also silences incoming voice for its 7 s on every listener ("nobody can hear anything").
+- R7d Voice only runs during a game (not lobby, not solo test). Routing follows roles as fixed at game start.
 - R6 Host rejects actions/chat/points from roles that are not allowed (server-side check).
 
 ## Modules (M) – rules regenerated per bomb from a seed
@@ -35,4 +42,7 @@ Static site (no build step), WebRTC P2P via PeerJS public broker, host-authorita
 - J2 Solo: custom 1 strike → wrong action → "KABOOM".
 - J3 Solo: each role's restrictions (Blind has no colors/text, Mute has manual + no chat input, Deaf can't act).
 - J4 Online: 3 pages, host creates, 2 join via PeerJS, pick roles, start, Deaf points → Blind sees highlight, Blind chat → Mute reads / Deaf can't, emote arrives, Blind solves → all see win.
+- J6 Online: Mute sends a gesture → Deaf sees it; Blind's page has no gesture strip/content and its client never received the emote; a banana at Blind arrives only as a 'felt' hit.
+- J7 Online voice (fake mic): Blind and Deaf have a live outgoing mic track with bytes flowing; Mute captured no mic and sends nothing; Mute receives 2 streams, Blind 1 (from Deaf), Deaf 0 and plays no remote audio; a forged call from Mute is rejected; mic-denied shows a notice and chat still works.
+- J8 Solo: view-as-Blind shows no gestures (strip hidden, no content), switching back to Mute shows them again.
 - J5 Solve every module type through the UI (wires, button tap/hold, keypad, simon, maze).

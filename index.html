@@ -36,10 +36,13 @@
     <div id="chatlog"></div>
     <form id="chatform" autocomplete="off"><input id="chatin" maxlength="140" placeholder="Say something…"><button>➤</button></form>
     <div id="mutenote" class="small muted hidden">🤐 You can't talk. Use gestures!</div>
+    <div id="voicenote" class="small muted hidden">🙉 Your voice goes to 🙈 and 🙊 – you can't hear them.</div>
   </div>
   <div id="controls">
     <button id="btnEmote" class="big">🖐️ Gesture</button>
     <button id="btnPoint" class="hidden">👉 Point</button>
+    <button id="btnMic" class="hidden" title="Voice">🎙️✖</button>
+    <button id="btnHear" class="hidden">🔈 tap to hear</button>
     <button id="btnSound">🔊</button>
     <button id="btnMenu">✖</button>
   </div>
@@ -54,6 +57,7 @@
 <script src="core.js"></script>
 <script src="sfx.js"></script>
 <script src="net.js"></script>
+<script src="voice.js"></script>
 <script src="view.js"></script>
 <script src="app.js"></script>
 </body>

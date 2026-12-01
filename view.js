@@ -104,7 +104,7 @@ const MANUAL={
   intro(S){
     const n=S.mods.length;
     return `<h3>📖 Bomb Disposal Manual</h3><p>This bomb has <b>${n}</b> module${n>1?'s':''}. Defuse all of them before the timer runs out. Too many mistakes = 💥.</p>
-     <p><b>You can't talk.</b> Use the gesture wheel: numbers, colors, ✂️ cut, 👇 tap, ✊ hold, arrows… The 🙈 Blind monkey can tell you what they feel with their hands (chat). The 🙉 Deaf monkey can see the colors and the serial number, and can type, but can't hear any questions.</p>
+     <p><b>You can't talk.</b> Use the gesture wheel: numbers, colors, ✂️ cut, 👇 tap, ✊ hold, arrows… Only the 🙉 Deaf monkey sees your gestures – the 🙈 Blind monkey is blind. You can hear both of them (voice + chat): 🙈 tells you what they feel with their hands, 🙉 sees the colors and the serial number but can't hear any questions.</p>
      <p><b>Edgework:</b> the bomb case shows a <b>serial number</b>, <b>batteries</b> and sometimes <b>indicators</b> (3-letter labels with a light). Some rules need them, ask the Deaf monkey.</p>
      <p>Modules on this bomb: ${[...new Set(S.mods.map(m=>m.type))].map(t=>'<b>'+TYPE_NAMES[t]+'</b>').join(', ')}.</p>`;
   },

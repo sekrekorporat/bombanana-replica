@@ -190,3 +190,10 @@ input{font:inherit;padding:10px;border-radius:10px;border:2px solid #6b8f4e;back
 details{text-align:left;margin:8px 0}
 @media (min-width:700px){#chatlog{max-height:120px}.mods{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
 .role-blind .led.on{background:#eee;box-shadow:0 0 8px #fff}
+/* voice (R7) */
+#btnMic.on{background:#2e7d32;color:#fff}
+#btnHear{background:#ffb300;color:#222;animation:pulse 1s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+.av.talking{box-shadow:0 0 0 2px #7CFC00,0 0 14px #7CFC00aa}
+.av.talking .avn::after{content:' 🔊'}
+#gest.hidden{display:none}
