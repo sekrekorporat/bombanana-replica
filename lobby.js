@@ -7,10 +7,12 @@
 const ROLES = [['blind', 'BLIND'], ['mute', 'MUTE'], ['deaf', 'DEAF']];
 const CSS = `
 .cl{position:relative;min-height:100vh;overflow:hidden;font-family:"Trebuchet MS",system-ui,sans-serif;color:#1b2a6b;
- background:radial-gradient(circle at 50% 55%,#ffb347 0 18%,transparent 18.5%),repeating-conic-gradient(from 0deg at 50% 55%,#ff8a2a 0 7.5deg,#ff7418 7.5deg 15deg);}
+ background:radial-gradient(circle at 50% 55%,#b58cff 0 18%,transparent 18.5%),repeating-conic-gradient(from 0deg at 50% 55%,#7a4be0 0 7.5deg,#6238c9 7.5deg 15deg);}   /* purple comic sunburst like the real lobby (was orange) */
 .cl:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(170,40,0,.18) 18%,transparent 20%);background-size:34px 34px;pointer-events:none}
 .cl-code{position:absolute;top:10px;left:50%;transform:translateX(-50%);font:800 15px/1 monospace;color:#2f8a3a;background:#1b2a6b;padding:6px 14px;border-radius:0 0 10px 10px;letter-spacing:2px}
 .cl-code b{color:#fff}
+.cl-eye{background:none;border:0;cursor:pointer;font-size:14px;padding:0 0 0 6px}
+.cl-code{z-index:6}
 .cl-rail{position:absolute;left:10px;top:10px;display:grid;gap:8px}
 .cl-btn{border:4px solid #1b2a6b;background:#3a6ee8;color:#fff;border-radius:14px;font:900 20px/1 system-ui;min-width:52px;height:52px;cursor:pointer;box-shadow:0 4px 0 #1b2a6b;transform:skew(-4deg)}
 .cl-btn:active{transform:translateY(3px) skew(-4deg);box-shadow:0 1px 0 #1b2a6b}
@@ -40,6 +42,26 @@ const CSS = `
 .cl-start{position:absolute;right:0;bottom:16px;background:#e4382b;font-size:26px;padding:0 30px;height:64px;border-radius:16px 0 0 16px;z-index:3}
 .cl-start[disabled]{background:#9a8f86;cursor:not-allowed}
 .cl-why{position:absolute;right:12px;bottom:86px;font:800 12px system-ui;color:#fff;text-shadow:0 1px 2px #1b2a6b;z-index:3}
+/* phones (v6): one top row (rail left, INVITE right), code + dice on the second row, cards below, dial raised so MODS / START never cover it */
+@media (max-width:600px){
+ .cl{background:radial-gradient(circle at 50% 40%,#b58cff 0 26%,transparent 26.5%),repeating-conic-gradient(from 0deg at 50% 40%,#7a4be0 0 7.5deg,#6238c9 7.5deg 15deg)}
+ .cl-rail{display:flex;gap:6px;left:8px;top:8px;z-index:6}
+ .cl-btn{min-width:42px;height:42px;font-size:17px;border-width:3px;border-radius:12px}
+ .cl-invite{right:8px;top:8px;font-size:16px;padding:0 14px}
+ .cl-code{top:60px;border-radius:10px;font-size:13px;white-space:nowrap}
+ .cl-dice{right:8px;top:58px}
+ .cl-cards{padding:max(128px,19vh) 4px 0;gap:1vw}
+ .cl-card{width:31vw}
+ .cl-tag{padding:3px 6px 5px;min-width:0;border-width:3px;max-width:100%;box-sizing:border-box}
+ .cl-tag .n{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .cl-sw{font-size:20px;top:4px}.cl-sw.l{left:-4px}.cl-sw.r{right:-4px}
+ .cl-rdy{font-size:11px;padding:4px 7px}
+ .cl-dial{bottom:-86px;width:96vw}
+ .cl-dial .ar.l{left:7%}.cl-dial .ar.r{right:7%}
+ .cl-mods{font-size:17px;padding:0 16px;height:48px;bottom:12px}
+ .cl-start{font-size:19px;padding:0 18px;height:52px;bottom:12px}
+ .cl-why{bottom:70px}
+}
 `;
 function monkey(role) {   // original flat comic monkey
   const acc = role === 'blind' ? `<path d="M38 74 Q100 58 162 74 L160 96 Q100 82 40 96Z" fill="#e23b3b" stroke="#7a1010" stroke-width="3"/><path d="M160 80 l18 -6 l-4 16z" fill="#e23b3b"/>`
@@ -85,7 +107,7 @@ export function renderComicLobby(el, m, h) {
     </div>`;
   }
   el.innerHTML = `<div class="cl">
-    <div class="cl-code">LOBBY CODE <b>${esc(m.code || '----')}</b></div>
+    <div class="cl-code">LOBBY CODE <b data-code="${esc(m.code || '----')}">${window.__hideCode ? '••••' : esc(m.code || '----')}</b> <button class="cl-eye" data-eye title="Hide / show the code (for streamers)">${window.__hideCode ? '🙈' : '👁'}</button></div>
     <div class="cl-rail"><button class="cl-btn" data-a="back" title="Back">⬅</button><button class="cl-btn" data-a="manual" title="Manual">📖</button><button class="cl-btn" data-a="settings" title="Settings">⚙</button></div>
     <button class="cl-btn cl-invite" data-a="invite">INVITE</button>
     ${m.isHost ? '<button class="cl-btn cl-dice" data-a="random" title="Random roles">🎲</button>' : ''}
@@ -99,6 +121,7 @@ export function renderComicLobby(el, m, h) {
     ${!me.ready ? '<button id="btnReady" class="cl-btn cl-start" data-a="ready">READY</button>' : m.isHost ? `<button id="btnStart" class="cl-btn cl-start" data-a="start" ${ok ? '' : 'disabled'}>START</button>` : '<button class="cl-btn cl-start" disabled>WAITING…</button>'}
     ${me.ready ? `<div class="cl-why">${esc(why)}${me.ready ? ' · <u data-a="unready" style="cursor:pointer">unready</u>' : ''}</div>` : ''}
   </div>`;
+  { const eye = el.querySelector('[data-eye]'); if (eye) eye.onclick = e => { e.stopPropagation(); window.__hideCode = !window.__hideCode; const b = el.querySelector('.cl-code b'); b.textContent = window.__hideCode ? '••••' : b.dataset.code; eye.textContent = window.__hideCode ? '🙈' : '👁'; }; }
   el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
     if (a === 'ready') h.ready && h.ready(true); else if (a === 'unready') h.ready && h.ready(false); else h[a] && h[a](); });
   el.querySelectorAll('[data-role]').forEach(c => c.onclick = e => { if (e.target.closest('[data-sw],input')) return; h.role && h.role(c.dataset.role); });

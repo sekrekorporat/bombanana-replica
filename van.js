@@ -52,11 +52,11 @@ export function buildVan(THREE, o) {
 
   // ---- hanging lamp (orange shade) above the table: the main warm light
   const lampG = new THREE.Group(); lampG.position.set(0, ROOF, 0.5); g.add(lampG);
-  add(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 4), mat(0xd23b2a), 0, -0.7, 0, lampG);
-  const shade = add(new THREE.CylinderGeometry(0.35, 1.2, 0.7, 12, 1, true), mat(0xff7a1a, { side: THREE.DoubleSide }), 0, -1.6, 0, lampG);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 4), mat(0xd23b2a), 0, -0.4, 0, lampG);   // short cord: the shade must not hang in front of the LCD from the seat
+  const shade = add(new THREE.CylinderGeometry(0.35, 1.2, 0.7, 12, 1, true), mat(0xff7a1a, { side: THREE.DoubleSide }), 0, -1.0, 0, lampG);
   const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 1.4 });
-  const bulb = add(new THREE.SphereGeometry(0.25, 10, 8), bulbM, 0, -1.9, 0, lampG);
-  const lampLight = new THREE.PointLight(0xffd59a, 30, 22, 1.6); lampLight.position.set(0, -2.1, 0); lampG.add(lampLight); lamps.push(lampLight);
+  const bulb = add(new THREE.SphereGeometry(0.25, 10, 8), bulbM, 0, -1.3, 0, lampG);
+  const lampLight = new THREE.PointLight(0xffd59a, 30, 22, 1.6); lampLight.position.set(0, -1.5, 0); lampG.add(lampLight); lamps.push(lampLight);
   anim.push(t => { lampG.rotation.z = Math.sin(t * 0.7) * 0.03; lampG.rotation.x = Math.sin(t * 0.53) * 0.02; });
 
   // ---- table: brown wooden rim with green felt (the bomb sits on it)

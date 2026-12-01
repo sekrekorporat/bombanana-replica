@@ -283,7 +283,7 @@ def online_tests(browser):
     for pg in pages:
         pg.click('#btnReady'); pg.wait_for_timeout(400)
     h.wait_for_selector('#btnStart:not([disabled])', timeout=8000)
-    check('L1 comic lobby: 3 cards, all READY, code shown', h.locator('.cl-card').count() == 3 and h.locator('.cl-rdy.on').count() == 3 and h.inner_text('.cl-code').strip().endswith(h.evaluate("()=>BN.C.L.code")))
+    check('L1 comic lobby: 3 cards, all READY, code shown', h.locator('.cl-card').count() == 3 and h.locator('.cl-rdy.on').count() == 3 and h.inner_text('.cl-code b').strip() == h.evaluate("()=>BN.C.L.code"))
     h.click('#btnStart')
     for pg in pages:
         ready(pg)
@@ -348,6 +348,7 @@ def pose_tests(h, B, M, D):
     dd = adbg(D)
     check('J12 G3D Mute 👍 -> Deaf sees Mute\'s 3D monkey do a thumbs up (thumb straight, fist)', dd['rigs']['mute']['anim'] == 'yes' and dd['rigs']['mute']['R']['f'][0] < 0.3 and min(dd['rigs']['mute']['R']['f'][1:]) > 0.7, dd['rigs']['mute'])
     D.screenshot(path=f'{SHOTS}/online_deaf_sees_thumbsup.png')
+    M.evaluate("()=>Avatars3D.setCam('orbit')"); M.wait_for_timeout(300)   # Mute's default is the first-person seat; the van cam shows its own monkey
     gest(M, 'n7'); M.wait_for_timeout(900)
     mm = adbg(M)
     check('J12 G3D Mute sees its own monkey count 7 on two hands in the van cam', mm['rigs']['mute']['anim'] == 'n7' and mm['rigs']['mute']['visible'], mm['rigs']['mute'])

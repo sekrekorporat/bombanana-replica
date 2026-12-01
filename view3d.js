@@ -2,8 +2,8 @@
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
 import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v4';
-import {buildBriefcase} from './briefcase.js?v=v4';
+import {buildVan} from './van.js?v=v6';
+import {buildBriefcase} from './briefcase.js?v=v6';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
@@ -29,7 +29,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
       let rn='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');rn=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):'';}catch(e){}
       this.soft=/swiftshader|llvmpipe|software|basic render/i.test(rn);let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}
       const qs=new URLSearchParams(location.search).get('shadows');this.shadows=qs!==null?qs==='1':(!this.soft&&st.shadows!==false);this.sens=+st.sens||1;
-      if(this.shadows){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const c=sun.shadow.camera;c.left=-9;c.right=9;c.top=9;c.bottom=-9;c.near=0.5;c.far=32;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.05;}
+      if(this.shadows){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const c=sun.shadow.camera;c.left=-9;c.right=9;c.top=9;c.bottom=-9;c.near=0.5;c.far=32;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.05;sun.position.set(-5,7.5,-2.5);}   /* light from the lamp's side so shadows fall on the felt in front of you */
       this.lineMat=new THREE.LineBasicMaterial({color:0xe9e9e9});this.blackMat=new THREE.MeshBasicMaterial({color:0x000000});
       this.build();this.bindInput();this.ok=true;return true;
     }catch(e){console.warn('3D init failed',e);this.ok=false;return false;}

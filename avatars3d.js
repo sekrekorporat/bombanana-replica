@@ -79,7 +79,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const mute=role==='mute';V.bomb.visible=!mute;this.cloth.visible=mute;
     me.position.set(FRONT[0],FRONT[1],FRONT[2]);me.lookAt(0,FRONT[1],0);me.userData.y0=FRONT[1];
     let k=0;for(const r of ROLES3){if(r===role)continue;const g=this.rigs[r],p=SIDE[k++];g.position.set(p[0],p[1],p[2]);g.userData.y0=p[1];g.lookAt(0,p[1],mute?1.2:2.4);V.seatOf[r]=g;}
-    me.visible=this.camMode==='orbit'||mute;
+    me.visible=this.camMode==='orbit';   // first person by default for everyone (Mute too, like the real game); 🎥 shows your own monkey
     for(const r of ROLES3)this.rigs[r].userData.tag.visible=role!=='blind';
   },
 
@@ -97,6 +97,13 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   update(){
     if(!this.installed)return;const now=performance.now();const dt=Math.min(0.1,(now-this._t)/1000);this._t=now;const k=1-Math.pow(0.002,dt);
     const blindView=V.role==='blind';
+    // SPEC C7a: first person, you see your own gloved hands while you gesture (like the real game); head/body stay hidden
+    const meG=this.rigs[V.role],fp=this.camMode!=='orbit';
+    for(const r of ROLES3){const g=this.rigs[r];if(!g)continue;const own=fp&&r===V.role;g.userData.rig.head.visible=!own;g.userData.rig.body.visible=!own;}   // solo view switches change who 'me' is
+    if(meG){
+      if(fp){const an=this.anim[V.role];const act=!blindView&&!!an&&(now-an.t0)/1000<Gest.DUR;meG.visible=act;meG.userData.tag.visible=false;
+        if(act){const c=V.camera;const f=c.getWorldDirection(new THREE.Vector3());const up=new THREE.Vector3(0,1,0).applyQuaternion(c.quaternion);
+          meG.position.copy(c.position).addScaledVector(f,2.3).addScaledVector(up,-0.72);meG.lookAt(meG.position.x+f.x,meG.position.y,meG.position.z+f.z);}}}
     const ui=V.el&&V.el.querySelector&&V.el.querySelector('.avui');if(ui)ui.classList.toggle('hidden',V.focus>=0&&V.role!=='mute'); /* zoomed in: nothing over the module */const talk=(window.Voice&&Voice.active&&Voice.active())?Voice.talking():null;
     for(const r of ROLES3){
       const g=this.rigs[r];if(!g||!g.visible)continue;const rig=g.userData.rig;
@@ -115,7 +122,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       rig.head.rotation.y=lerp(rig.head.rotation.y,head.yaw,k);rig.head.rotation.x=lerp(rig.head.rotation.x,-head.pitch,k);
       rig.body.rotation.x=lerp(rig.body.rotation.x,lean,k);rig.head.position.z=lerp(rig.head.position.z,lean*0.8,k);
       rig.muzzle.scale.y=talk&&talk.has(r)?0.8+0.3*Math.abs(Math.sin(now/1000*16)):0.8;
-      this.label(rig,blindView?null:label);
+      this.label(rig,blindView||(fp&&r===V.role)?null:label);
     }
   },
   pose(rig,side,P,k,hold){
@@ -170,10 +177,10 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   remotePose(m){if(!m||!m.from||m.from===V.role)return;this.remote[m.from]={y:m.y,p:m.p,l:m.l,r:m.r,t:performance.now()};this.rx=(this.rx||0)+1;},
 
   /* ---------- camera: seat (first person) / orbit (third person) + 👀 look pad ---------- */
-  setCam(mode){this.camMode=mode;this.placeSelf();if(V.ok){V.apply();V.frame(true);}const b=document.getElementById('b3cam');if(b)b.textContent=mode==='orbit'?'🎥 orbit':'🎥 seat';},
+  setCam(mode){this.camMode=mode;this.placeSelf();if(V.ok){V.apply();V.frame(true);}const b=document.getElementById('b3cam');if(b)b.textContent=mode==='orbit'?(V.role==='mute'?'🎥 van cam':'🎥 orbit'):'🎥 seat';},
   camAdjust(){
-    const c=V.camera;const seat=!(V.role==='mute'||(this.camMode==='orbit'&&V.focus<0));const ly=this.look.y+(seat?0:(V.lookYaw||0)*0.5),lp=this.look.p+(seat?0:(V.lookPitch||0)*0.5);
-    if(V.role==='mute'){ // van cam: in front of Mute, looking back at Mute and the covered bomb
+    const c=V.camera;const seat=!(this.camMode==='orbit'&&(V.focus<0||V.role==='mute'));const ly=this.look.y+(seat?0:(V.lookYaw||0)*0.5),lp=this.look.p+(seat?0:(V.lookPitch||0)*0.5);
+    if(V.role==='mute'&&this.camMode==='orbit'){ // van cam: in front of Mute, looking back at Mute and the present
       const a=ly*1.3,R=8.2;c.position.set(Math.sin(a)*R,3.3+lp*3,-Math.cos(a)*R+0.8);c.lookAt(0,-0.5,2.6);c.updateMatrixWorld();return;}
     if(this.camMode==='orbit'&&V.focus<0){const a=ly*2.2+0.55,R=11.5*(V.tzoom||1); // a tapped module still zooms in, so play works in orbit too
       c.position.set(Math.sin(a)*R,3.6+lp*4,Math.cos(a)*R);c.lookAt(0,-0.2,0);c.updateMatrixWorld();return;}
@@ -182,7 +189,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   ui(root){
     if(!root||root.querySelector('.avui'))return;
     const box=document.createElement('div');box.className='avui';root.appendChild(box);
-    if(V.role!=='mute'){const cam=document.createElement('button');cam.id='b3cam';cam.title='Seat view / orbit view (see your own monkey)';cam.textContent=this.camMode==='orbit'?'🎥 orbit':'🎥 seat';
+    {const cam=document.createElement('button');cam.id='b3cam';cam.title='Seat view / orbit view (see your own monkey)';cam.textContent=this.camMode==='orbit'?(V.role==='mute'?'🎥 van cam':'🎥 orbit'):'🎥 seat';
       cam.onclick=e=>{e.stopPropagation();this.setCam(this.camMode==='orbit'?'seat':'orbit');};box.appendChild(cam);}
     const pad=document.createElement('div');pad.className='lookpad';pad.title='Look around (drag)';pad.innerHTML='<i></i><span>👀</span>';box.appendChild(pad);
     const knob=pad.querySelector('i');let on=null;
@@ -197,7 +204,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   mountMute(main){
     if(!V.ok&&!(window.BN&&BN.Board.can3d()))return false;this.install();
     let box=document.getElementById('mute3d');
-    if(!box){box=document.createElement('div');box.id='mute3d';box.className='mute3d';box.innerHTML='<span class="vchint">🐒 van cam · your gestures show here</span>';main.prepend(box);}
+    if(!box){box=document.createElement('div');box.id='mute3d';box.className='mute3d';box.innerHTML='<span class="vchint">🐒 your seat · 🎥 = see yourself</span>';main.prepend(box);}
     if(V.renderer.domElement.parentNode!==box)box.prepend(V.renderer.domElement);
     V.el=box;V.setRole('mute');this.placeSelf();this.ui(box);V.resize();V.apply();return true;
   },

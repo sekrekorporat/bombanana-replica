@@ -243,11 +243,11 @@ function comicLobby(L,isHost,link){
   const box=document.createElement('div');box.id='comic';lb.prepend(box);lb.appendChild(mods);lb.classList.add('comic');
   const camp=L.mode==='campaign';
   const levels=camp?CAMPAIGN.map(c=>({name:c.name,time:c.time,strikes:c.strikes})):[{name:L.mode==='endless'?'Endless waves':'Custom bomb',time:L.mode==='custom'?L.custom.time:300,strikes:L.mode==='custom'?L.custom.strikes:3}];
-  const model={code:L.code,me:C.id,isHost,players:L.players.map(p=>({id:p.id,name:p.name,role:p.role,ready:p.ready})),level:camp?L.level:0,levels,cleared:camp?L.cleared:[]};
+  const model={code:L.code,me:C.id,isHost,players:L.players.map(p=>({id:p.id,name:p.name,role:p.role,ready:p.ready,vol:Math.round(((window.Voice&&Voice.pvol&&Voice.pvol[p.id])==null?1:Voice.pvol[p.id])*100)})),level:camp?L.level:0,levels,cleared:camp?L.cleared:[]};
   Parts.renderComicLobby(box,model,{role:r=>Net.send({t:'pickRole',role:r}),ready:v=>{SFX.init();Net.send({t:'ready',v});},random:()=>Net.send({t:'randomRoles'}),
     level:i=>Net.send({t:'setMode',mode:'campaign',level:i}),start:()=>{SFX.init();Net.send({t:'start'});},
     invite:()=>{if(navigator.share)navigator.share({title:'BOMBANANA fan replica',text:'Join my bomb room '+L.code,url:link}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(link);toast('Invite link copied');}},
-    back:()=>{Net.leave();location.href=location.pathname;},manual:()=>{const b=$('#btnHelp');if(b)b.click();},settings:()=>openSettings(),
+    back:()=>{Net.leave();location.href=location.pathname;},manual:()=>{const b=$('#btnHelp');if(b)b.click();},settings:()=>openSettings(),volume:(id,v)=>{Voice.pvol=Voice.pvol||{};Voice.pvol[id]=Math.max(0,Math.min(1,+v||0));if(Voice.applyMute)Voice.applyMute();},   // SPEC A9 per-player voice volume
     mods:()=>{if(isHost)mods.classList.toggle('hidden');else toast('Only the host changes the mode');}});
 }
 window.addEventListener('parts-ready',()=>{if(C.L&&(!C.S||C.S.phase!=='play'))renderLobby();});
@@ -263,7 +263,7 @@ function strikesHTML(S){let h='';for(let i=0;i<S.maxStrikes;i++)h+=`<i class="x 
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
-  renderTop();if(window.ABus)ABus.setRole(role); // A2: Deaf hears everything through the muffle filter
+  renderTop();if(window.ABus)ABus.setRole(role);SFX.duck=role==='blind'?0.45:1;   // Blind needs to hear the module sounds over the music // A2: Deaf hears everything through the muffle filter
   $('#strikes').innerHTML=strikesHTML(S);
   $('#lvlname').innerHTML=role==='blind'?'<span class="scribble">▒▒▒▒▒</span>':esc(S.levelName);
   if(role==='mute'){
@@ -375,10 +375,17 @@ function applyHazards(force){
 }
 
 /* ---------- result ---------- */
+/* SPEC A11a: REPORT card like the real game's end screen (LEVEL / TIME / MISTAKE + a stamped grade). The grade rule is ours: F = exploded,
+   S = no mistake with half the time left, A = no mistake, B = one, C = more. */
+function gradeOf(S){if(S.phase!=='won')return 'F';const s=S.end.strikes,left=S.end.timeLeft/(S.cfg.time||1);return s===0&&left>=0.5?'S':s===0?'A':s===1?'B':'C';}
+function reportHTML(S){const used=Math.max(0,Math.round((S.cfg.time||0)-S.end.timeLeft));const g=gradeOf(S);
+  return `<div class="report"><div class="rp-title">REPORT</div><div class="rp-row"><span>LEVEL</span><b>${S.mode==='campaign'?S.level+1:S.mode==='endless'?'wave '+S.wave:'custom'}</b></div>
+    <div class="rp-row"><span>TIME</span><b>${fmtTime(used)}</b></div><div class="rp-row"><span>MISTAKE</span><b>${S.end.strikes}</b></div><div class="rp-grade g${g}">${g}</div></div>`;}
 function showResult(){
   const S=C.S;const isHost=Net.mode!=='client';const won=S.phase==='won';
   let h=won?`<div class="res won"><div class="big-emo">🎉🍌🎉</div><h2>BOMB DEFUSED!</h2><p>${esc(S.levelName)} · ${fmtTime(S.end.timeLeft)} left · ${S.end.strikes} strike(s)</p>${S.end.used?`<p class="besttime">⏱ Defused in <b>${fmtTime(S.end.used)}</b> · best ${fmtTime(S.end.bestTime)}${S.end.record?' · 🏆 new record!':''}</p>`:''}`
           :`<div class="res boom"><div class="big-emo boomemo">💥</div><h2>KABOOM!</h2><p>${esc(S.levelName)} · the monkeys are now banana smoothie.</p>`;
+  h+=reportHTML(S);
   if(!won){h+='<details><summary>What was the answer?</summary><ul class="small">'+S.mods.filter(m=>!m.chaos).map(m=>`<li>${TYPE_NAMES[m.type]}: ${m.solved?'✅':esc(MODS[m.type].answer(m,S))}</li>`).join('')+'</ul></details>';}
   if(S.mode==='endless'&&won)h+=`<p>Next wave in 5 s…</p>`;
   if(S.mode==='endless'&&!won)h+=`<p>Waves cleared: <b>${S.wave-1}</b> (best ${S.end.best||0})</p>`;
@@ -386,7 +393,7 @@ function showResult(){
     h+='<div class="row">';
     if(won&&S.mode==='campaign'&&S.level<CAMPAIGN.length-1)h+='<button class="big go" id="rNext">➡️ Next level</button>';
     if(!(won&&S.mode==='endless'))h+='<button class="big" id="rRetry">🔁 '+(won?'Play again':'Retry')+'</button>';
-    h+='<button id="rLobby">🏠 Lobby</button></div>';
+    h+='<button id="rLobby">🏠 Return to lobby</button></div>';
   }else h+='<p class="muted">Waiting for the host…</p>';
   if(won&&S.mode==='campaign'&&S.level===CAMPAIGN.length-1)h+='<p>👑 You beat the whole campaign! Banana Kings.</p>';
   h+='<button class="small" id="rPeek">👀 look at the bomb</button></div>';
