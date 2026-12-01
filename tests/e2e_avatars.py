@@ -129,8 +129,10 @@ def run(br):
     p.mouse.click(pt['x'], pt['y']); p.wait_for_timeout(500)
     check('J14 Blind can still cut a cable by clicking the 3D bomb in orbit view', p.evaluate(f"()=>BN.C.S.mods[{pt['m']}].solved"), pt)
     p.screenshot(path=f'{SHOTS}/a_blind_orbit.png')
+    check('J14 look pad/🎥 hidden while zoomed into a module (nothing covers the module)', not p.is_visible('.avui'))
+    p.click('#b3back'); p.wait_for_timeout(400)
     p.click('#b3cam'); p.wait_for_timeout(300)
-    check('J14 back to seat view', A(p)['camMode'] == 'seat')
+    check('J14 back to the whole bomb -> controls back; 🎥 returns to seat view', A(p)['camMode'] == 'seat')
     p.context.close()
     # ---------- J16 phone ----------
     q = page(br, 390, 844, touch=True)
