@@ -48,5 +48,9 @@ the bomb is; 🎥 = van cam), your own gloved hands show while you gesture, REPO
 **v7 (2 Dec):** every role sits at its own side of the table like the real game (Blind in front of the tray, Deaf at one side, Mute at the other;
 the case and the other monkeys are turned round the table for each viewer), unpicked roles are "?" silhouettes in the lobby,
 Settings has colour-blind letters (R G B Y… on every colour), redone title screen and phone lobby, navy page colours.
-Not replicated: a 3D manual book you pick up, recorded audio, skinned models, more environments and costumes, 15 languages, matchmaking,
-host migration.
+
+**v8 (2 Dec):** on a desktop the van fills the whole window for Blind and Deaf (players + timer, chat log and gestures float over it, key
+hints bottom-left, one slim bar at the bottom); Mute's open binder lies on the table in front of its monkey; software renderers draw at a
+lower resolution (`?hq=1` turns that off).
+Not replicated: a 3D manual book you pick up, recorded audio (all sound is synthesised), skinned models, more environments and costumes,
+15 languages, matchmaking, host migration, the real Switch tables (ours are variants).
