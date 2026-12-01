@@ -63,6 +63,8 @@ def view(p, role):
     p.click(f'#solobar button[data-role="{role}"]'); p.wait_for_timeout(250)
     if role != 'mute':
         p.wait_for_function("()=>BN.Board.regions.length===BN.C.S.mods.length&&BN.Board.regions.every(r=>r&&r.length)")
+        # faces must be repainted for the new role before anything reads them (a slow frame can take longer than 250 ms)
+        p.wait_for_function("(r)=>BN.Board.role===r&&BN.Board.keys.length>=BN.C.S.mods.length&&BN.Board.keys.every(k=>k&&k.includes('|'+r+'|'))", arg=role, timeout=8000)
 
 def click_el(p, mod, el):
     pt = p.evaluate(f"()=>BN.Board.where({mod},'{el}')")
