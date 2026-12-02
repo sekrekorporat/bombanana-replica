@@ -1,4 +1,4 @@
-# BOMBANANA handoff — Full 3D, after job 1 (2 Dec 2026, started 09:25)
+# BOMBANANA handoff — Full 3D, after job 1 (2 Dec 2026, 09:25–11:15)
 
 Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance checks) and /work/bombanana_research/RESEARCH_3D.md
 (sources; no need to redo the research). Skill: bombanana-game.
@@ -27,6 +27,13 @@ Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance check
 - /work/bombanana_research/shot_eye.py: settle() + bubbles() before shots, chat-open shot, `--land` adds 844×390.
 
 ## Release state of v11
+- LIVE: main d4e30a7 = v11b (`?v=v11b`), pushed 2 Dec 10:55. v11 (4f41fdc) went live 10:35; v11b followed 20 min later because a
+  post-release check (`document.elementFromPoint` at the corners of the leaned-in module, /work/.tmp/dbg11c.py) showed the icon dock
+  covering the bottom-right corner of the module on phone-sized screens. Fix: `#game.dg.lean` hides leave/2D/sound and the legend
+  there. J42 now checks the corners on desktop and phone. LESSON: screenshots did not show this (the dock looked "beside" the module);
+  run the corner check for every new floating control.
+- Live suites for v11 (10:36–10:51): new 125/126 (J36), solo 65/65, touch OK, avatars 40/40, online 47/52 → 51/52 → 52/52 over three
+  runs (PeerJS "ID is taken" reconnects in run 1, a 0.9 s hover-relay timing miss in run 2; local runs were 52/52 twice).
 - Suites on 127.0.0.1:8795 (final code, 10:18–10:29): new 125/126 (only J36 = Metered relay candidate from this datacenter, the
   known network flake), solo 65/65, online 52/52, touch ALL OK, avatars 40/40, core 32/32.
 - Eye check: /work/bn_eye/v11e (desktop 1280×800, phone 390×844, landscape 844×390 with `--land`). Found and fixed on the way:
@@ -51,6 +58,8 @@ Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance check
 Leftovers from v10 HANDOFF: skinned monkey props/gloves on bones (now part of v13); MAYDAY tables + 2-player variant only if asked.
 
 ## Known v11 limits (not bugs)
+- Pre-existing, untouched (v10 had them too): on a LANDSCAPE phone Mute's stacked page leaves the van cam ~70 px high and the
+  classic 2D board is squeezed; both go away when Mute is full-screen (v12) — check `--land` shots then.
 - Mute still has the v10 page layout (gets plates + bubbles in the van cam).
 - Bubbles and the own-line bubble can cover part of a neighbouring module for 2–9 s (never the leaned-in module on wide screens).
 - Solo "view as" pill sits at the top on phones (bubbles keep 58 px clear of it).
