@@ -351,6 +351,8 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 - DG5 Controls: a small dock of round icon buttons (🖐 gesture, ✋ feel, 💬 chat, 🟦 2D, 🎙, 🔊, ✖) bottom-right in a row; on a portrait
   phone a column on the right edge. 💬 / T / Enter opens the chat line, Esc or sending closes it. ⟲ flip / 🔍 all float bottom-left with
   the key legend; the look pad sits above them on the left on phones. Solo "view as" is a small pill at the top.
+  Leaned in on a phone-sized screen (≤699 px wide or ≤540 px high) the dock keeps only gesture / feel / chat / mic and the legend
+  goes, so no control sits on the module you work on; lean back for 2D / sound / leave.
 - DG6 Tests read `Bomb3D.hud.state()` (plates, bubbles with their on-screen box, clock text, bay count).
 - Journeys (tests/e2e_new.py v11(), desktop + 390×844): J38 DG1 full-window canvas + nothing flat, case + LCD in view; J39 DG2 LCD/bay clock text follows the
   timer and strikes, absent for Blind; J40 DG3 plates carry names, hidden for Blind; J41 DG4 chat → bubble over the speaker, scribble for
