@@ -20,7 +20,7 @@ export function buildVan(THREE, o) {
 
   // ---- shell: navy blue van, 18 wide, floor -4.2, roof 5.6, from z=-9 (front/cab) to z=12 (back doors)
   const X = 9, FLOOR = -4.2, ROOF = 5.6, ZF = -9, ZB = 12;
-  const wallM = mat(0x22408f), panelM = mat(0x1b3478), roofM = mat(0x3a3f5c), floorM = mat(0x2a2d3a);
+  const wallM = mat(0x22408f, { tex: 'ribs', rep: 3 }), panelM = mat(0x1b3478, { tex: 'ribs', rep: 1 }), roofM = mat(0x3a3f5c, { tex: 'ribs', rep: 4 }), floorM = mat(0x2a2d3a, { tex: 'rubber', rep: 6, roughness: .9 });   /* v13 AR2: CC0 texture sets (CREDITS.md) */
   const floor = add(new THREE.BoxGeometry(2 * X, 0.2, ZB - ZF), floorM, 0, FLOOR - 0.1, (ZF + ZB) / 2);
   const roof = add(new THREE.BoxGeometry(2 * X, 0.2, ZB - ZF), roofM, 0, ROOF + 0.1, (ZF + ZB) / 2);
   for (const s of [-1, 1]) {
@@ -42,10 +42,10 @@ export function buildVan(THREE, o) {
   add(new THREE.BoxGeometry(2 * X, 3.4, 0.2), wallM, 0, FLOOR + 1.7, 0, front);
   for (const s of [-1, 1]) add(new THREE.BoxGeometry(5.0, 1.6, 0.2), wallM, s * 6.5, 2.4, 0, front);
   const ws = add(new THREE.BoxGeometry(8, 1.6, 0.05), new THREE.MeshStandardMaterial({ color: 0xd8f6f7, emissive: 0x8fd0d6, emissiveIntensity: .6 }), 0, 2.4, -1.4, front); glow.push(ws);
-  add(new THREE.BoxGeometry(6.5, 1.3, 1.2), mat(0xf2a516), -1.2, FLOOR + 3.9, -0.9, front);             // seat back
+  add(new THREE.BoxGeometry(6.5, 1.3, 1.2), mat(0xf2a516, { tex: 'leather', rep: 2, roughness: .6 }), -1.2, FLOOR + 3.9, -0.9, front);             // seat back
   const wheel = add(new THREE.TorusGeometry(0.55, 0.08, 6, 16), mat(0x333333), 2.2, 1.6, -1.0, front); wheel.rotation.x = -0.5;
   const rail = add(new THREE.CylinderGeometry(0.05, 0.05, 2 * X - 1, 6), mat(0x9fd8d0), 0, ROOF - 1.6, 0.35, front); rail.rotation.z = Math.PI / 2;
-  const curtM = mat(0xc62222);
+  const curtM = mat(0xc62222, { tex: 'felt', rep: 2, roughness: .95 });
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
     const c = add(new THREE.CylinderGeometry(0.32, 0.32, 4.2, 6), curtM, s * (3.3 + i * 0.55), ROOF - 3.75, 0.45, front); anim.push(t => { c.rotation.z = Math.sin(t * 0.9 + i) * 0.015; });
   }
@@ -56,25 +56,29 @@ export function buildVan(THREE, o) {
   const shade = add(new THREE.CylinderGeometry(0.35, 1.2, 0.7, 12, 1, true), mat(0xff7a1a, { side: THREE.DoubleSide }), 0, -1.0, 0, lampG);
   const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 1.4 });
   const bulb = add(new THREE.SphereGeometry(0.25, 10, 8), bulbM, 0, -1.3, 0, lampG);
-  const lampLight = new THREE.PointLight(0xffd59a, 30, 22, 1.6); lampLight.position.set(0, -1.5, 0); lampG.add(lampLight); lamps.push(lampLight);
+  const lampLight = new THREE.PointLight(0xffd59a, o.env ? 14 : 30, 22, 1.6); lampLight.position.set(0, -1.5, 0); lampG.add(lampLight); lamps.push(lampLight);
+  if (o.env) {   /* v13 AR3: the hanging lamp throws a soft warm pool of light on the felt (spot with a wide penumbra; no shadow map of its own) */
+    const spot = new THREE.SpotLight(0xffd9a8, 70, 18, 0.62, 0.95, 1.3); spot.position.set(0, -1.3, 0); lampG.add(spot);
+    spot.target.position.set(0, tableY - ROOF, -0.2); lampG.add(spot.target); lamps.push(spot);
+  }
   anim.push(t => { lampG.rotation.z = Math.sin(t * 0.7) * 0.03; lampG.rotation.x = Math.sin(t * 0.53) * 0.02; });
 
   // ---- table: brown wooden rim with green felt (the bomb sits on it)
   const tbl = new THREE.Group(); tbl.position.y = tableY; g.add(tbl);
-  const rim = add(new THREE.BoxGeometry(9.5, 0.45, 7.0), mat(0x8a4b22), 0, -0.05, 0.3, tbl);
-  const felt = add(new THREE.BoxGeometry(8.6, 0.06, 6.1), mat(0x2f8a3a), 0, 0.2, 0.3, tbl);
-  add(new THREE.CylinderGeometry(0.4, 0.6, -FLOOR + tableY - 0.3, 6), mat(0x5b3418), 0, (FLOOR - tableY) / 2, 0.3, tbl);
+  const rim = add(new THREE.BoxGeometry(9.5, 0.45, 7.0), mat(0x8a4b22, { tex: 'wood', rep: 2, roughness: .5 }), 0, -0.05, 0.3, tbl);
+  const felt = add(new THREE.BoxGeometry(8.6, 0.06, 6.1), mat(0x2a7d35, { tex: 'felt', rep: 7, roughness: .95, metalness: 0 }), 0, 0.2, 0.3, tbl);
+  add(new THREE.CylinderGeometry(0.4, 0.6, -FLOOR + tableY - 0.3, 6), mat(0x5b3418, { tex: 'wood', rep: 1 }), 0, (FLOOR - tableY) / 2, 0.3, tbl);
   // stools round the table (seats 0 = camera side, 1/2 = the other monkeys) – blue-grey like the real van
-  const stoolM = mat(0x9fb7d9);
+  const stoolM = mat(0x9fb7d9, { metalness: .7, roughness: .3 });   /* v13: chrome-ish stool post, reflects the room env */
   const stools = [];   // SPEC B14: view3d moves stools 1/2 to where the other two roles sit for this viewer
   for (const [x, z] of (o.seats ? [[0, 5.2]].concat(o.seats.map(q => [q[0], q[2]])) : [[0, 5.2], [-4.6, -1.5], [4.6, -1.5]])) {
     const sg = new THREE.Group(); sg.position.set(x, 0, z); g.add(sg); stools.push(sg);
-    add(new THREE.CylinderGeometry(0.9, 0.9, 0.25, 10), mat(0xe28c3a), 0, tableY - 1.0, 0, sg);
+    add(new THREE.CylinderGeometry(0.9, 0.9, 0.25, 10), mat(0xe28c3a, { tex: 'leather', rep: 1, roughness: .55 }), 0, tableY - 1.0, 0, sg);
     add(new THREE.CylinderGeometry(0.12, 0.12, -FLOOR + tableY - 1.1, 6), stoolM, 0, (FLOOR + tableY - 1.0) / 2, 0, sg);
     add(new THREE.CylinderGeometry(0.7, 0.8, 0.12, 10), stoolM, 0, FLOOR + 0.06, 0, sg);
   }
   // banana box on the table (D3: eat a banana) + a loose banana + bottle
-  const box = add(new THREE.BoxGeometry(1.2, 0.35, 0.8), mat(0x7a4a1e), 3.4, tableY + 0.4, 2.6); box.userData.bananaBox = true;
+  const box = add(new THREE.BoxGeometry(1.2, 0.35, 0.8), mat(0x7a4a1e, { tex: 'wood', rep: 1 }), 3.4, tableY + 0.4, 2.6); box.userData.bananaBox = true;
   const banY = mat(0xf7d038);
   const loose = [];   // things that fly when the bomb goes off (view3d's light physics)
   const banana = (x, y, z, r) => { const b = add(new THREE.TorusGeometry(0.32, 0.09, 6, 10, Math.PI * 0.75), banY, x, y, z); b.rotation.set(Math.PI / 2, 0, r); loose.push(b); return b; };
@@ -124,7 +128,7 @@ export function buildVan(THREE, o) {
   const ball = add(new THREE.SphereGeometry(0.42, 12, 10), mat(0xf08a24), -5.4, FLOOR + 0.42, 7.5); ball.userData.ball = true;
   // radio on a dresser, left wall
   const dresser = new THREE.Group(); dresser.position.set(-X + 1.2, FLOOR, -1.2); g.add(dresser);
-  add(new THREE.BoxGeometry(2.0, 2.6, 3.6), mat(0x8a4b22), 0, 1.3, 0, dresser);
+  add(new THREE.BoxGeometry(2.0, 2.6, 3.6), mat(0x8a4b22, { tex: 'wood', rep: 1 }), 0, 1.3, 0, dresser);
   for (const z of [-1, 0, 1]) add(new THREE.SphereGeometry(0.15, 6, 5), mat(0x333344), 1.02, 1.6, z * 1.1, dresser);
   const radio = add(new THREE.BoxGeometry(1.1, 0.7, 1.6), mat(0x9ad7e6), 0, 2.95, -0.6, dresser); radio.userData.radio = true;   /* v12 BK5: tap the radio = sound on/off */
   add(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), mat(0x222222), 0.56, 2.95, -0.95, dresser).rotation.z = Math.PI / 2;
@@ -152,7 +156,7 @@ export function buildVan(THREE, o) {
   });
 
   // ambient fill so the van isn't black outside the lamp cone
-  const fill = new THREE.HemisphereLight(0xcfe0ff, 0x30263a, 0.55); g.add(fill); lamps.push(fill);
+  const fill = new THREE.HemisphereLight(0xcfe0ff, 0x30263a, o.env ? 0.18 : 0.55); g.add(fill); lamps.push(fill);   /* v13: the room env light does most of the fill */
   // ---- interactive props (D3/D4): raycast a tap, then call van.interact(hitObject)
   const ballHome = ball.position.clone(), hoopPos = new THREE.Vector3(X - 0.9, 2.25, -3.2);
   let toss = null, fridgeOpen = 0, lastT = 0;

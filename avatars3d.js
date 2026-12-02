@@ -4,7 +4,7 @@
    - each player drives their own monkey: head follows pointer / 👀 pad, Blind's hand reaches the part it feels,
      Deaf points at the bomb and leans in when zoomed; poses go to the host at ≤10 Hz (posePacket/poseFor in core.js);
    - camera: 🎥 seat view (first person) or orbit (third person, your own monkey visible); Mute gets a "van cam" over the manual. */
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from './three_hi.js?v=v13';
 
 const V=window.Bomb3D;
 const ROLES3=['blind','mute','deaf'];
@@ -16,12 +16,16 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   _hover:null,_hoverT:0,_t:performance.now(),log:[],
 
   /* ---------- rig ---------- */
+  /* v13 AR5: smooth pear-shaped body (lathe, 48 segments), 1.3 tall like the old cylinder (r 0.45 top, 0.7 bottom) but with round shoulders and a soft base */
+  bodyGeo(){if(this._bg)return this._bg;const P=[];const H=1.3;for(let i=0;i<=24;i++){const t=i/24,y=-H/2+t*H;
+      let r=0.7-(0.25)*t;r*=1+0.07*Math.sin(t*Math.PI);if(t<0.12)r*=Math.sqrt(Math.max(0.0001,1-((0.12-t)/0.12)**2))*0.25+0.75;if(t>0.86)r*=Math.sqrt(Math.max(0,1-((t-0.86)/0.14)**2))*0.55+0.45;P.push(new THREE.Vector2(Math.max(0.001,r),y));}
+    P.unshift(new THREE.Vector2(0.001,-H/2));P.push(new THREE.Vector2(0.001,H/2));return this._bg=new THREE.LatheGeometry(P,48);},
   build(role){
     /* SPEC B7: rounder cartoon monkeys (smooth shading) with white gloves; Blind = red blindfold, Mute = red X tape, Deaf = red headphones. Original shapes. */
     const g=new THREE.Group();const sm=(c,o)=>V.mat(c,Object.assign({flatShading:false,roughness:.85,metalness:0},o||{}));
-    const fur=sm(0x8a4a1f),furD=sm(0x6b3513),skin=sm(0xf0b77a),belly=sm(0xf6cf9a),dark=sm(0x15110f,{roughness:.3}),red=sm(0xe0322e,{roughness:.6}),glove=sm(0xfafafa,{roughness:.7}),white=sm(0xffffff,{roughness:.2});for(const m of [fur,furD,skin,belly,dark,white])m.userData.fur=true; /* v10 G1: skin3d hides the procedural fur by this tag */
+    const fur=sm(0x8a4a1f,{tex:'fur'}),furD=sm(0x6b3513,{tex:'fur',rep:4}),skin=sm(0xf0b77a,{roughness:.6}),belly=sm(0xf6cf9a,{tex:'fur',rep:4,roughness:.9}),dark=sm(0x15110f,{roughness:.15}),red=sm(0xe0322e,{roughness:.45,tex:'leather',rep:1}),glove=sm(0xfafafa,{roughness:.8,tex:'felt',rep:1}),white=sm(0xffffff,{roughness:.2});for(const m of [fur,furD,skin,belly,dark,white])m.userData.fur=true; /* v10 G1: skin3d hides the procedural fur by this tag */
     const add=(parent,geo,m,x,y,z,s,thr)=>{const o=new THREE.Mesh(geo,m);if(m&&m.userData&&m.userData.fur)o.userData.fur=true;o.position.set(x,y,z);if(s)o.scale.set(s[0],s[1],s[2]);parent.add(o);V.outline(o,thr||30);return o;};
-    const body=add(g,new THREE.CylinderGeometry(0.45,0.7,1.3,12),fur,0,-0.9,0,null,20);         // children[0]
+    const body=add(g,A.bodyGeo(),fur,0,-0.9,0,null,20);   /* v13 AR5: smooth pear body (lathe), was a 12-sided cylinder */         // children[0]
     add(body,new THREE.IcosahedronGeometry(0.5,2),belly,0,-0.05,0.3,[0.8,1.05,0.55],14);
     const head=new THREE.Group();head.position.set(0,0.25,0);g.add(head);                // children[1] (view3d wobbles rotation.z)
     const mouthDummy=new THREE.Object3D();g.add(mouthDummy);                             // children[2] (view3d scales it when talking)
@@ -32,6 +36,10 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     for(let i=-1;i<=1;i++){const t=add(head,new THREE.ConeGeometry(0.11,0.3,6),furD,i*0.1,0.66-Math.abs(i)*0.04,0.04);t.rotation.z=-i*0.45;t.rotation.x=0.25;}   // hair tuft
     for(const s of [-1,1]){add(head,new THREE.IcosahedronGeometry(0.24,1),fur,s*0.66,0.07,0,[0.7,1,1]);add(head,new THREE.IcosahedronGeometry(0.14,1),skin,s*0.71,0.07,0.07,[0.6,1,0.8]);
       if(role!=='blind'){add(head,new THREE.IcosahedronGeometry(0.105,2),dark,s*0.2,0.14,0.5,[1,1.25,0.8],14);add(head,new THREE.IcosahedronGeometry(0.03,1),white,s*0.2+0.03,0.2,0.585);}}
+    /* v13 AR5 detail: brows (not under Blind's band), nostrils, a smile crease */
+    if(role!=='blind')for(const s of [-1,1]){const br=add(head,new THREE.CapsuleGeometry(0.025,0.12,4,12),furD,s*0.2,0.3,0.5,null,60);br.rotation.z=Math.PI/2+s*0.25;br.rotation.y=s*0.35;}
+    for(const s of [-1,1])add(head,new THREE.SphereGeometry(0.022,12,8),dark,s*0.05,-0.07,0.73,[1,0.7,0.6],60);
+    if(role!=='mute'){const sm2=add(head,new THREE.TorusGeometry(0.15,0.014,8,32,Math.PI*0.7),furD,0,-0.16,0.645,null,60);sm2.rotation.z=Math.PI+Math.PI*0.15;sm2.rotation.x=-0.35;}
     if(role==='blind'){const band=add(head,new THREE.TorusGeometry(0.585,0.13,6,18),red,0,0.15,0.03,[1,1.06,1]);band.rotation.x=Math.PI/2;
       for(const s of [-1,1]){const k=add(head,new THREE.BoxGeometry(0.14,0.34,0.05),red,s*0.1,-0.02,-0.66);k.rotation.z=s*0.35;}}
     if(role==='mute'){const a=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.665);a.rotation.z=0.5;const b=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.667);b.rotation.z=-0.5;}
@@ -40,16 +48,16 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const arms={};
     for(const side of [-1,1]){ // -1 = right arm (-x), +1 = left arm
       const sh=new THREE.Group();sh.position.set(side*0.52,-0.42,0.05);g.add(sh);
-      const up=add(sh,new THREE.CylinderGeometry(0.11,0.13,UPPER,6),fur,0,-UPPER/2,0);
+      const up=add(sh,new THREE.CylinderGeometry(0.11,0.13,UPPER,6),fur,0,-UPPER/2,0);add(sh,new THREE.SphereGeometry(0.14,24,16),fur,0,0,0,null,60);   /* v13: round shoulder + elbow joints, no gaps when the arm bends */
       const el=new THREE.Group();el.position.y=-UPPER;sh.add(el);
-      add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);
+      add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);add(el,new THREE.SphereGeometry(0.112,24,16),fur,0,0,0,null,60);
       const wr=new THREE.Group();wr.position.y=-FORE;wr.scale.setScalar(1.45);el.add(wr);
-      add(wr,new THREE.BoxGeometry(0.26,0.22,0.13),glove,0,-0.1,0);add(wr,new THREE.CylinderGeometry(0.1,0.1,0.06,8),glove,0,0.01,0);
+      add(wr,new THREE.SphereGeometry(0.15,32,20),glove,0,-0.1,0,[0.9,0.76,0.48],60);add(wr,new THREE.TorusGeometry(0.1,0.035,12,32),glove,0,0.02,0,null,60).rotation.x=Math.PI/2;   /* v13: puffy cartoon glove + rolled cuff */
       const fingers=[];
       for(let i=0;i<5;i++){
         const p=new THREE.Group();
         if(i===0){p.position.set(-side*0.15,-0.05,0.03);}else p.position.set(-0.1+(i-1)*0.066,-0.21,0);
-        add(p,new THREE.BoxGeometry(i===0?0.07:0.055,i===0?0.13:(i===2?FINGER*1.15:FINGER),i===0?0.07:0.055),glove,0,-(i===0?0.065:FINGER/2),0);
+        {const L=i===0?0.13:(i===2?FINGER*1.15:FINGER),R=i===0?0.036:0.03;add(p,new THREE.CapsuleGeometry(R,Math.max(0.01,L-2*R),4,12),glove,0,-L/2,0,null,60);}   /* v13: round capsule fingers (same length/pivot as the old boxes) */
         wr.add(p);fingers.push(p);}
       const held=V.bananaMesh();held.scale.setScalar(0.55);held.position.set(0,-0.28,0.1);held.visible=false;wr.add(held);
       arms[side]={sh,el,wr,fingers,held,up,cur:{sx:-0.35,sz:0.18,el:0.9,wy:0,wz:0,f:[0.55,0.6,0.6,0.6,0.6]},stretch:1};
@@ -71,11 +79,11 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   install(){
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
-    /* SPEC G1 (v10) */ import('./skin3d.js?v=v12b').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
+    /* SPEC G1 (v10) */ import('./skin3d.js?v=v13').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
     // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
-    const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
-    {const rm=V.mat(0xd9281e,{roughness:.6});const rb=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),rm);o.position.set(x,y,z);cloth.add(o);V.outline(o,30);return o;};
+    const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9,tex:'felt',rep:2}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;
+    {const rm=V.mat(0xd9281e,{roughness:.35,metalness:.1,tex:'leather',rep:1});const rb=(w,h,d,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),rm);o.position.set(x,y,z);cloth.add(o);V.outline(o,30);return o;};
       rb(0.5,2.04,2.54,0,0,0);rb(3.84,2.04,0.5,0,0,0);
       for(const s of [-1,1]){const l=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.14,6,12),rm);l.position.set(s*0.5,1.3,0);l.rotation.set(0,0,s*0.5);l.scale.set(1.25,0.75,1);cloth.add(l);V.outline(l,30);}
       const k=new THREE.Mesh(new THREE.IcosahedronGeometry(0.22,1),rm);k.position.set(0,1.12,0);cloth.add(k);}

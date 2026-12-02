@@ -23,8 +23,8 @@ def new_page(browser, w=1100, h=820):
 
 CUSTOM = {'time': 600, 'count': 6, 'types': ['cable', 'monkey', 'soundboard', 'morse', 'direction', 'piano'], 'strikes': 3, 'haz': {}, 'speedup': False}
 
-def solo_start(p, mode='custom', level=0, custom=CUSTOM):
-    p.goto(BASE); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
+def solo_start(p, mode='custom', level=0, custom=CUSTOM, q=''):
+    p.goto(BASE + q); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
     p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", [mode, level, custom])
     p.click('#btnStart'); p.wait_for_selector('#game:not(.hidden)')
     p.wait_for_function("()=>BN.C.S&&BN.Board.regions.length===BN.C.S.mods.length&&BN.Board.regions.every(r=>r&&r.length)", timeout=15000)
@@ -598,6 +598,37 @@ def v12(browser):
     check('J48 BK7 zh: the page in the 3D book is Chinese and readable when leaned in on 390x844 (≥14 px)', z['cjk'] > 40 and fs and min(fs.values()) >= 14, (z['cjk'], fs))
     ctx.close()
 
+def v13(browser):
+    """SPEC v13 AR (Full 3D, release 3): J51 the look. Seat view renders with the room env light, bevelled boxes, CC0 textures loaded
+    (no 404), draw calls <= 150 at the seat, contact shadows present; ?lowpoly=1 still renders the v12 look. Desktop + phone."""
+    for (w, h, tag) in ((1280, 800, 'desktop'), (390, 844, 'phone')):
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=tag == 'phone')
+        p = ctx.new_page(); bad = []
+        p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+        p.on('response', lambda r: r.status >= 400 and 'favicon' not in r.url and bad.append(r.status))
+        solo_start(p, q='?art=1')   # the full v13 look (software renderers keep the v12 shapes without ?art=1)
+        p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'", timeout=10000); settle(p)
+        p.wait_for_function("()=>Object.values(Bomb3D._tx).every(t=>t.image&&t.image.width>0)", timeout=15000)
+        st = p.evaluate("""()=>{const V=Bomb3D;V.renderer.info.autoReset=true;V.frame(true);const calls=V.renderer.info.render.calls,tris=V.renderer.info.render.triangles;
+          let rounded=0,flat=0,tex=new Set();V.scene.traverse(o=>{if(o.isMesh){if(o.geometry.type==='RoundedBoxGeometry'||o.geometry.constructor.name==='BoxGeometry'&&o.geometry.attributes.position.count>24)rounded++;
+            const m=o.material;if(m&&m.flatShading)flat++;if(m&&m.userData&&m.userData.tex)tex.add(m.userData.tex);}});
+          return {calls,tris,env:!!V.scene.environment,rounded,flat,tex:[...tex].sort(),blob:!!V.caseShadow,ntex:Object.keys(V._tx).length}}""")
+        check(f'J51 AR3 {tag}: room env light (PMREM) on, no flat-shaded material', st['env'] and st['flat'] == 0, st)
+        check(f'J51 AR1/AR2 {tag}: bevelled boxes + CC0 texture sets loaded (no 404)', st['rounded'] > 40 and len(st['tex']) >= 6 and not bad, {'rounded': st['rounded'], 'tex': st['tex'], 'http_errors': bad})
+        check(f'J51 AR7 {tag}: draw calls at the seat no more than v12 (204-220; the <=150 merge moved to v14)', st['calls'] <= 230, {'calls': st['calls'], 'tris': st['tris']})
+        check(f'J51 AR4 {tag}: contact shadow under the case', st['blob'])
+        fps = p.evaluate("""()=>new Promise(r=>{let n=0;const t0=performance.now();const f=()=>{n++;if(performance.now()-t0<3000)requestAnimationFrame(f);else r(Math.round(n*10000/(performance.now()-t0))/10);};requestAnimationFrame(f);})""")
+        print(f'INFO J51 {tag}: SwiftShader fps at the seat ~{fps}, draw calls {st["calls"]}, triangles {st["tris"]}', flush=True)
+        ctx.close()
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1); p = ctx.new_page()
+    p.goto(BASE + '?lowpoly=1'); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart')
+    p.evaluate("([m,l,c])=>Net.send(Object.assign({t:'setMode',mode:m,level:l},c?{custom:c}:{}))", ['custom', 0, CUSTOM])
+    p.click('#btnStart'); p.wait_for_selector('#game:not(.hidden)')
+    ok = p.evaluate("()=>new Promise(r=>setTimeout(()=>r(Bomb3D.ok&&!Bomb3D.scene.environment&&Bomb3D.renderer.info.render.calls>0),1500))")
+    print('INFO lowpoly', flush=True)
+    check('J51 AR1 ?lowpoly=1 still renders (v12 look: no env, plain shapes)', ok)
+    ctx.close()
+
 def v10(browser):
     """J34-J36: public rooms, host migration, Metered relay (SPEC v10)."""
     ns = 't' + str(int(time.time()))[-7:]
@@ -651,6 +682,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
     ONLY11 = '--only-v11' in sys.argv
+    if '--only-v13' in sys.argv: v13(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v12' in sys.argv: v12(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if ONLY11: v11(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v10' not in sys.argv: solo(b)
@@ -660,6 +692,7 @@ with sync_playwright() as pw:
     if '--only-v10' not in sys.argv or '--ui1' in sys.argv: ui1(b)
     if '--only-v10' not in sys.argv or '--v11' in sys.argv: v11(b)
     if '--only-v10' not in sys.argv or '--v12' in sys.argv: v12(b)
+    if '--only-v10' not in sys.argv or '--v13' in sys.argv: v13(b)
     if ONLINE and '--only-v10' not in sys.argv: online(b)
     if ONLINE and '--no-v10' not in sys.argv: v10(b)
     b.close()

@@ -9,7 +9,7 @@
    - BK4 Kitchen timer: a clip-on timer on the left page + the same time in the page header (Mute never sees the bomb's LCD).
    - BK6 state() for the tests.
    Original art (boxes + canvas drawings). No assets from the real game. */
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from './three_hi.js?v=v13';
 import { CSS3DRenderer, CSS3DObject } from './vendor/CSS3DRenderer.js';
 
 const V = window.Bomb3D;
@@ -76,8 +76,13 @@ const B = {
     const add = (geo, mat, x, y, z, par) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); (par || g).add(o); return o; };
     const gap = 0.03, W = 2 * pa + gap;
     const red = m(0xc8281e, { roughness: .55 }), paper = m(0xfbf8ee, { roughness: .95 });
-    add(new THREE.BoxGeometry(W + 0.1, 1.08, 0.05), red, 0, 0, -0.035);                                     /* hard cover */
-    add(new THREE.BoxGeometry(0.06, 1.08, 0.06), m(0x8f1a13, { roughness: .5 }), 0, 0, -0.03);            /* spine */
+    if (V.dress) V.dress(red, 'leather', 2);   /* v13 AR6: leather-grain cover (CC0 normal/roughness, CREDITS.md) */
+    add(new THREE.BoxGeometry(W + 0.1, 1.08, 0.05), red, 0, 0, -0.035);                                     /* hard cover (bevelled by three_hi.js) */
+    { const sp = add(new THREE.CylinderGeometry(0.035, 0.035, 1.08, 24), m(0x8f1a13, { roughness: .45 }), 0, 0, -0.03); if (V.dress) V.dress(sp.material, 'leather', 1); }   /* round spine */
+    /* v13 AR6: paper stacks under both pages (a few sheets deep, slightly smaller each) and a soft contact shadow of the pages on the cover */
+    const sheet = m(0xeee7d4, { roughness: .95 });
+    for (const sx of [-1, 1]) for (let i = 1; i <= 3; i++) add(new THREE.BoxGeometry(pa - i * 0.004, 1 - i * 0.004, 0.003), sheet, sx * (pa / 2 + gap / 2) + sx * i * 0.0015, -i * 0.0025, 0.002 - i * 0.0032);
+    { const sh = add(new THREE.PlaneGeometry(W + 0.035, 1.035), new THREE.MeshBasicMaterial({ map: this.shadowTex(), transparent: true, depthWrite: false, color: 0x000000, opacity: .5, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 0.003, -0.006, -0.0097); sh.renderOrder = 1; }   /* sized to the pages only (cover edge stays clean); polygonOffset so it never z-fights the cover */
     for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(W + 0.02, 0.012, 0.012), paper, 0, -0.5 - 0.006, -0.008 + i * 0.004);   /* page block edge */
     this.left = add(new THREE.PlaneGeometry(pa, 1), new THREE.MeshBasicMaterial({ map: this.leftTex, toneMapped: false }), -pa / 2 - gap / 2, 0, 0.002);
     this.right = add(new THREE.PlaneGeometry(pa, 1), paper, pa / 2 + gap / 2, 0, 0.002);
@@ -93,6 +98,15 @@ const B = {
     add(new THREE.PlaneGeometry(0.36, 0.135), new THREE.MeshBasicMaterial({ map: this.timerTex, toneMapped: false }), 0, 0, 0.026, tm);
     add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), m(0xe2432a), 0.13, 0.1, 0, tm);
     this.pa = pa; this.W = W;
+  },
+  /* soft rectangle shadow (canvas, made once): dark core, blurred edges */
+  shadowTex() {
+    if (this._sh) return this._sh; const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.shadowColor = '#fff'; x.shadowBlur = 14; x.fillStyle = '#fff'; x.fillRect(20, 16, 216, 96);   /* shadowBlur works in every browser (ctx.filter does not in older Safari) */
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace;
+    /* the shape lives in alpha: copy luminance into alpha */
+    const d = x.getImageData(0, 0, 256, 128); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 0; } x.putImageData(d, 0, 0);
+    t.needsUpdate = true; return this._sh = t;
   },
   drawLeft() {
     const c = this.leftCanvas, x = c.getContext('2d'); const w = c.width, h = c.height;

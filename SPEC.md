@@ -378,5 +378,29 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
   of the leaned-in page reaches the page), J45 BK3 (key/swipe/tab, all pages), J46 BK4 (+ strike keeps the page), J47 BK5, J48 BK7,
   J49 bubbles never under the page, J50 BK6.
 
+### v13 AR – the look (this release; William "continue" 2 Dec 13:34, msg 34144)
+- AR1 Not low-poly: every scene file builds its shapes through three_hi.js, which re-exports three.js r170 but bevels every box
+  (RoundedBoxGeometry addon, MIT; radius 22 % of the thinnest side, ≤ 0.07) and gives round shapes enough segments for smooth shading
+  (cylinders/cones ≥ 24–32 sides, spheres ≥ 24×16, icosahedra detail ≥ 4, tori ≥ 12×32, capsules 4×12). Materials use smooth shading. `?lowpoly=1`
+  gives the v12 shapes + flat shading + v12 light (comparison shots, a way back if a device chokes).
+- AR2 CC0 texture sets (Poly Haven, CC0; files + sources in CREDITS.md), 512² JPEG, ≤ 0.5 MB together: felt (table, curtains, gloves,
+  lining, present), wood (table rim/leg, dresser, banana box), leather (binder cover, seat back, cushions, case handle, ribbon, role
+  bands), scuffed metal roughness (case shell), fur normal (monkeys), rubber tiles (floor), ribbed panel normal (van walls/roof).
+  Colours stay ours (maps are normal/roughness; wood and floor also colour). Chrome fittings reflect the room.
+- AR3 Soft room light: RoomEnvironment (three.js addon, MIT) prefiltered once with PMREM = image-based light + reflections, no HDR
+  download, no ray tracing; hemisphere/sun dimmed so colours don't wash out; the outage (E6) dims the env light too. `?env=0` = no env.
+- AR4 Shadows: one sun shadow with a tighter frustum (±7) and 2048² map on real GPUs (soft PCF), plus contact shadows for every tier
+  (soft blobs under the case on the felt and under the stools on the floor; the binder's pages cast a soft shadow on the cover).
+- AR5 Monkeys rebuilt in more detail (our own model; no CC0 high-detail monkey exists): smooth pear-shaped lathe body, round shoulder +
+  elbow joints, puffy gloves with a rolled cuff and capsule fingers (same pivots, so number gestures still read), brows, nostrils and a
+  smile crease, fur normal map. Role marks (blindfold, X tape, headphones) as before. The skinned FBX model stays opt-in (?skin=fur).
+- AR6 Mute's binder: bevelled leather-grain cover, round spine, paper stacks under both pages, page contact shadow on the cover.
+- AR7 Budgets: first load ≤ 8 MB; draw calls at the seat ≤ 150 (renderer.info, J51); the software tier (2D fallback, ≤0.48 MP), the
+  classic HUD and `?skin=classic` keep working. Frame rate on SwiftShader is reported; real-phone fps needs a human.
+  Software renderers (SwiftShader/llvmpipe) keep the v12 shapes/light (the env-lit look runs at ~0.3 fps there) unless `?art=1`;
+  look shots use `?hq=1&art=1&shadows=1`, layout/overlap shots `?hq=1`.
+- Journeys: J51 (e2e_new.py `--only-v13`, with `?art=1`): seat view on 1280×800 and 390×844 renders with env light on, beveled boxes present,
+  textures loaded (no 404), draw calls ≤ 150, `?lowpoly=1` still renders; plus every earlier suite.
+
 - Known differences after v11: Mute's manual is still a DOM book (v12); dock buttons are icons, not props yet (v12/v14); models are
   still the v10 shapes (v13).

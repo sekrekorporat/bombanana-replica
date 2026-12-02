@@ -1,4 +1,24 @@
-# BOMBANANA handoff — Full 3D, after job 2 (v12, 2 Dec 2026 11:31–13:50; cut off 11:53 by account usage, resumed 11:54)
+# BOMBANANA handoff — Full 3D, after job 3 (v13 the look, 2 Dec 2026 13:35–15:30)
+
+## v13 (job 3): AR the look — see SPEC "v13 AR"
+- three_hi.js: re-exports three r170 but bevels every BoxGeometry (vendor/RoundedBoxGeometry.js, MIT; r = 22 % of the thinnest side
+  ≤ 0.07, 1 segment, 2 for boxes > 0.5) and raises segment counts of cylinders/cones/spheres/icosahedra/tori/capsules. view3d, van (via
+  the THREE param), briefcase, avatars3d, book3d, hud3d import THREE from it (`./three_hi.js?v=…`; the vendor file stays unversioned).
+- view3d.js: RoomEnvironment (vendor, MIT) → PMREM → scene.environment (0.42); hemi/sun dimmed when env is on; `V.mat(c,{tex,rep})` +
+  `V.dress(material,name,rep)` attach CC0 texture sets from assets/tex (TEX table: felt, wood, leather, metal, fur, rubber, ribs);
+  `V.blob(w,d,op)` = soft contact-shadow plane (case on the felt, every stool on the floor). Sun shadow: 2048², frustum ±7, radius 4.
+- van.js: `o.env` → warm SpotLight pool from the hanging lamp, weaker point lamp + fill. Textured walls/roof/floor/table/dresser/seats.
+- avatars3d.js: lathe pear body (A.bodyGeo), shoulder/elbow spheres, puffy glove + cuff torus, capsule fingers (same pivots), brows,
+  nostrils, smile crease; fur normal map. book3d.js: leather cover, round spine, 3-sheet paper stacks, page contact shadow (shadowTex).
+- hud3d.js: Mute at the seat: a bubble overlapping the book page is lifted above it, else moved beside it (v12 leftover).
+- style.css: phone book table headers 12 px (YELLOW / "cables \ light" whole), portrait-phone Mute 🎥 chip beside the look pad.
+- LESSON (perf): on SwiftShader the env-lit PBR look runs at ~0.3 fps (env map sampling per pixel is the cost: env=0 → 1.7 fps; v12 6.7
+  fps). So software renderers keep the v12 shapes/light unless `?art=1` (three_hi.js detects the renderer itself). Tests run the soft
+  tier; J51 runs `?art=1`. Look shots: `shot_eye.py <url> <dir> '?hq=1&art=1&shadows=1'` (slow: bubbles expire before the shot, so
+  judge bubble overlaps from the `?hq=1` run). Triangles: first cut 120 k (capsules 8×20 = 1.6 k each!) → 69 k after trimming.
+- Draw calls at the seat were already 204 in v12 (216 now), above the SPEC ≤150 target: merging static van meshes by material moved to v14.
+
+# (older) BOMBANANA handoff — Full 3D, after job 2 (v12, 2 Dec 2026 11:31–13:50; cut off 11:53 by account usage, resumed 11:54)
 
 ## v12 (job 2): BK Mute's 3D book — see SPEC "v12 BK"
 - New file book3d.js (`Bomb3D.book` / `window.Book3D`): red ring binder held at the bottom of Mute's full-screen view; right page = the real

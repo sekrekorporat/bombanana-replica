@@ -5,7 +5,7 @@
      speaker is out of view or you are leaned in; scribble for Deaf / alarm; your own line shows briefly at the bottom.
    - DG6 state() for the tests.
    Original art (canvas drawings). No assets from the real game. */
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from './three_hi.js?v=v13';
 
 const V = window.Bomb3D;
 const ROLES3 = ['blind', 'mute', 'deaf'];
@@ -180,6 +180,19 @@ const H = {
       const top = lean || compact;
       const cx = top && land ? (nx >= 0 ? Math.max(maxX, minX) : Math.min(minX, maxX)) : clamp(nx, Math.min(minX, maxX), Math.max(maxX, minX)), cy = top ? maxY : clamp(ny, -0.3, maxY);
       pinned = cx !== nx || cy !== ny; nx = cx; ny = cy;
+      /* v13 (v12 leftover): Mute at the seat - a bubble must not sit on the book page header. Lift it above the page, else move it beside
+         the page, else leave it (leaned in has its own rule above) */
+      const BK = window.Book3D;
+      if (!lean && V.role === 'mute' && BK && BK.on && BK.page) {
+        const r = BK.page.getBoundingClientRect(), L = (nx + 1) / 2 * vw - bwPx / 2 - tailPx, T = (1 - (ny + hh)) / 2 * vh;
+        if (r.width > 0 && L < r.right && L + bwPx > r.left && T < r.bottom && T + Hpx > r.top) {
+          const toNy = top2 => 1 - hh - 2 * top2 / vh, toNx = l2 => 2 * (l2 + bwPx / 2 + tailPx) / vw - 1;
+          if (r.top - 6 - Hpx >= topPx) ny = toNy(r.top - 6 - Hpx);
+          else if (r.right + 6 + bwPx <= vw - (narrow ? 62 : 8)) nx = toNx(r.right + 6);
+          else if (r.left - 6 - bwPx >= 8) nx = toNx(r.left - 6 - bwPx);
+          pinned = true;
+        }
+      }
     }
     const pop = t < 0.2 ? (() => { const q = t / 0.2 - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; })() : 1;   /* ease-out-back */
     b.sp.scale.set(Wpx / vh * k * pop, Hpx / vh * k * pop, 1);

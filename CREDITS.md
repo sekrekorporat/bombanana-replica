@@ -55,3 +55,21 @@ Bahasa Indonesia and Simplified Chinese UI/manual texts (i18n.js) are our own fa
 ## Services (v10)
 - TURN relay: Metered (metered.ca) free tier, project "bombanana-replica"; iceServers are fetched in the browser as Metered documents.
 - Signalling + public room slots: PeerJS public cloud server (0.peerjs.com).
+
+## v13 look: textures and three.js addons
+All textures are from **Poly Haven** (https://polyhaven.com), licensed **CC0 1.0** ("Our assets are all licensed as CC0",
+https://polyhaven.com/license). Downloaded 2 Dec 2026 as 1K JPG, resized to 512×512 and recompressed (JPEG q78) into assets/tex/.
+Only normal/roughness maps are used for most of them, so the colours stay ours.
+
+| file(s) in assets/tex | Poly Haven asset | authors | used for |
+|---|---|---|---|
+| caban_nor, caban_rough, caban_var | Caban – https://polyhaven.com/a/caban | colormass, Rico Cilliers | felt: table, curtains, gloves, case lining, present (caban_var = the diffuse map turned grey, normalised to 70–100 % so it only shades our green) |
+| leather_red_02_nor, leather_red_02_rough | Leather Red 02 – https://polyhaven.com/a/leather_red_02 | Rob Tuytel | binder cover + spine, seat back, cushions, case handle, ribbon, role bands |
+| metal_plate_02_rough | Metal Plate 02 – https://polyhaven.com/a/metal_plate_02 | Rob Tuytel | scuffs on the case shell |
+| curly_teddy_natural_nor | Curly Teddy Natural – https://polyhaven.com/a/curly_teddy_natural | colormass, Rico Cilliers | monkey fur |
+| wood_table_001_diff, _nor, _rough | Wood Table 001 – https://polyhaven.com/a/wood_table_001 | Dimitrios Savva, Rico Cilliers | table rim + leg, dresser, banana box |
+| rubber_tiles_diff, _nor | Rubber Tiles – https://polyhaven.com/a/rubber_tiles | Amal Kumar | van floor |
+| painted_metal_shutter_nor | Painted Metal Shutter – https://polyhaven.com/a/painted_metal_shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | ribbed van walls and roof |
+
+three.js addons (MIT, same licence as three.js r170, copied unchanged except the import path): vendor/RoundedBoxGeometry.js (bevelled
+boxes) and vendor/RoomEnvironment.js (room light for the PMREM environment map). The monkeys, binder and van shapes are our own.

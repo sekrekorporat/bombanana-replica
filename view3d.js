@@ -1,9 +1,10 @@
 /* BOMBANANA fan replica - 3D view (SPEC V1-V3). Three.js r170 vendored as an ES module, no build step.
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
-import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v12b';
-import {buildBriefcase} from './briefcase.js?v=v12b';
+import * as THREE from './three_hi.js?v=v13';
+import {buildVan} from './van.js?v=v13';
+import {buildBriefcase} from './briefcase.js?v=v13';
+import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
@@ -29,24 +30,42 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
       this.renderer=r;this.el=el;r.domElement.className='c3d';r.domElement.style.touchAction='none';
       const sc=new THREE.Scene();this.scene=sc;
       this.camera=new THREE.PerspectiveCamera(46,1,0.1,100);
-      const hemi=new THREE.HemisphereLight(0xfff4d6,0x2a3d22,1.1);sc.add(hemi);
-      const sun=new THREE.DirectionalLight(0xffffff,1.3);sun.position.set(3,6,5);sc.add(sun);this.lights=[[hemi,1.1],[sun,1.3]];this.sun=sun;
+      /* SPEC v13 AR3: soft room light. RoomEnvironment (three.js addon, MIT) prefiltered once with PMREM = image-based light + reflections, no HDR download, no ray tracing.
+         The hemisphere/sun keep their roles but are dimmer so the env light does not wash the cartoon colours out. ?env=0 / ?lowpoly=1 = the v12 light. */
+      this.env=!THREE.LOWPOLY&&!/[?&]env=0/.test(location.search);
+      const HI=this.env?0.62:1.1,SI=this.env?1.45:1.3;
+      const hemi=new THREE.HemisphereLight(0xfff4d6,0x2a3d22,HI);sc.add(hemi);
+      const sun=new THREE.DirectionalLight(0xfff2dc,SI);sun.position.set(3,6,5);sc.add(sun);this.lights=[[hemi,HI],[sun,SI]];this.sun=sun;
+      if(this.env){try{const pm=new THREE.PMREMGenerator(r);const rt=pm.fromScene(new RoomEnvironment(),0.04);sc.environment=rt.texture;sc.environmentIntensity=0.42;pm.dispose();this.lights.push([{set intensity(v){sc.environmentIntensity=v;},get intensity(){return sc.environmentIntensity;}},0.42]);}catch(e){console.warn('env',e);this.env=false;}}
       // SPEC GFX1: quality tiers. Real shadows only on a real GPU (software renderers and ?shadows=0 skip them)
       let rn='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');rn=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):'';}catch(e){}
       this.soft=/swiftshader|llvmpipe|software|basic render/i.test(rn);let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}
       const qs=new URLSearchParams(location.search).get('shadows');this.shadows=qs!==null?qs==='1':(!this.soft&&st.shadows!==false);this.sens=+st.sens||1;
-      if(this.shadows){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const c=sun.shadow.camera;c.left=-9;c.right=9;c.top=9;c.bottom=-9;c.near=0.5;c.far=32;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.05;sun.position.set(-5,7.5,-2.5);}   /* light from the lamp's side so shadows fall on the felt in front of you */
+      if(this.shadows){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const c=sun.shadow.camera;c.left=-7;c.right=7;c.top=7;c.bottom=-7;c.near=0.5;c.far=28;sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.04;sun.shadow.radius=4;sun.position.set(-5,7.5,-2.5);}   /* light from the lamp's side so shadows fall on the felt in front of you */
       this.lineMat=new THREE.LineBasicMaterial({color:0xe9e9e9});this.blackMat=new THREE.MeshBasicMaterial({color:0x000000});
       this.build();this.bindInput();this.ok=true;return true;
     }catch(e){console.warn('3D init failed',e);this.ok=false;return false;}
   },
   /* ---------- scene ---------- */
   outline(mesh,thr){const e=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,thr||25),this.lineMat);e.visible=false;mesh.add(e);this.outl.push({mesh,e,mat:mesh.material});},
-  mat(c,o){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.15,flatShading:true},o||{}));},
+  /* v13 AR2: smooth shading everywhere; o.tex = a CC0 texture set from assets/tex (see CREDITS.md), o.rep = repeat. ?lowpoly=1 = the v12 flat look. */
+  mat(c,o){o=Object.assign({},o||{});const tx=o.tex,rep=o.rep;delete o.tex;delete o.rep;const low=THREE.LOWPOLY;
+    const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.15,flatShading:low},o));if(tx&&!low)this.dress(m,tx,rep);return m;},
+  TEX:{felt:{map:'caban_var',normalMap:'caban_nor',roughnessMap:'caban_rough',rep:3,ns:2,keep:1},wood:{map:'wood_table_001_diff',normalMap:'wood_table_001_nor',roughnessMap:'wood_table_001_rough',rep:1.5,tint:0xffe2c8},
+    leather:{normalMap:'leather_red_02_nor',roughnessMap:'leather_red_02_rough',rep:2,ns:0.9},metal:{roughnessMap:'metal_plate_02_rough',rep:1,rough:0.9},
+    fur:{normalMap:'curly_teddy_natural_nor',rep:2.5,ns:0.55},rubber:{map:'rubber_tiles_diff',normalMap:'rubber_tiles_nor',rep:5,tint:0xb8c0d8},
+    ribs:{normalMap:'painted_metal_shutter_nor',rep:2,ns:0.6}},
+  _tx:{},
+  texOf(file,rep,srgb){const k=file+'|'+rep;if(this._tx[k])return this._tx[k];const t=new THREE.TextureLoader().load('assets/tex/'+file+'.jpg?v=v13');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;this._tx[k]=t;return t;},
+  dress(m,name,rep){const d=this.TEX[name];if(!d||THREE.LOWPOLY)return m;const r=rep||d.rep;
+    if(d.map){m.map=this.texOf(d.map,r,!d.keep);if(d.tint)m.color.setHex(d.tint);}   /* keep: a grey variation map (linear) that only shades our own colour */
+    if(d.normalMap){m.normalMap=this.texOf(d.normalMap,r);const n=d.ns||1;m.normalScale.set(n,n);}
+    if(d.roughnessMap){m.roughnessMap=this.texOf(d.roughnessMap,r);if(d.rough)m.roughness=d.rough;}
+    m.userData.tex=name;return m;},
   build(){
     const sc=this.scene;
     // SPEC V7: van interior (research parts) instead of the round table in the jungle
-    this.van=buildVan(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),tableY:-BH/2-0.62,seats:SEATS});sc.add(this.van.group);
+    this.van=buildVan(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),tableY:-BH/2-0.62,seats:SEATS,env:this.env});sc.add(this.van.group);
     this.floor=new THREE.Object3D();
     const bomb=new THREE.Group();this.bomb=bomb;const bseat=new THREE.Group();this.bombSeat=bseat;sc.add(bseat);bseat.add(bomb);bomb.position.y=BOMB_Y;   // bombSeat turns the case round the table (B14)
     const body=new THREE.Mesh(new THREE.BoxGeometry(BW,BH,BD),this.mat(0x2e3033,{metalness:.2}));bomb.add(body);this.outline(body);
@@ -64,6 +83,9 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     const tface=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.5),new THREE.MeshBasicMaterial({map:this.timerTex}));tface.position.set(0,BH/2+0.3,0.552);
     // bottom plate (fan easter egg lives here)
     this.under=new THREE.Group();this.under.position.set(0,-BH/2-0.006,0);this.under.rotation.x=Math.PI/2;bomb.add(this.under);
+    /* v13 AR4: contact shadows (soft blobs, all tiers incl. software): under the case on the felt and under every stool on the floor */
+    if(true){const fy=-BH/2-0.62+0.236;const cs=this.blob(BW+2.2,BD+3.4,0.7);cs.position.set(0,fy,-0.55);bseat.add(cs);this.caseShadow=cs;
+      for(const sg of (this.van.stools||[])){const b=this.blob(2.4,2.4,0.6);b.position.set(0,-4.19,0);sg.add(b);}}
     // monkeys
     for(const role of ['blind','mute','deaf'])this.monkeys[role]=this.monkey(role);
     this.shadowize();
@@ -71,6 +93,10 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   /* SPEC GFX1: who casts / receives shadows. The van shell only receives (the sun is a fake light outside the roof). */
   shadowize(){if(!this.shadows)return;const set=(root,cast)=>{if(root)root.traverse(o=>{if(o.isMesh){o.castShadow=cast;o.receiveShadow=true;}});};
     set(this.van&&this.van.group,false);set(this.bomb,true);set(this.bananas,true);for(const r in this.monkeys)set(this.monkeys[r],true);for(const o of (this.van&&this.van.loose)||[])set(o,true);},
+  blob(w,d,op){if(!this._blobTex){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const gr=x.createRadialGradient(64,64,0,64,64,64);
+      gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(0.45,'rgba(0,0,0,.75)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);this._blobTex=new THREE.CanvasTexture(c);}
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:this._blobTex,transparent:true,opacity:op,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    m.rotation.x=-Math.PI/2;m.renderOrder=1;m.userData.blob=true;m.raycast=()=>{};return m;},
   bananaMesh(){
     const g=new THREE.Group();const y=this.mat(0xf7d038);const br=this.mat(0x5a3a1a);
     const body=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.11,6,10,Math.PI*0.75),y);g.add(body);this.outline(body,35);

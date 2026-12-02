@@ -15,7 +15,7 @@ export function buildBriefcase(THREE, o) {
   const W = o.W ?? 4.12, H = o.H ?? 2.66, D = o.D ?? 1.3;
   const g = new THREE.Group(); g.name = 'briefcase';
   const add = (geo, m, x, y, z, parent) => { const ms = new THREE.Mesh(geo, m); ms.position.set(x, y, z); (parent || g).add(ms); outline(ms, 30); return ms; };
-  const shellM = mat(0x2e3033, { roughness: .55 }), innerM = mat(0x17181a), metalM = mat(0x8e959c, { metalness: .6, roughness: .35 });
+  const shellM = mat(0x2e3033, { roughness: .55, metalness: .35, tex: 'metal', rep: 1 }), innerM = mat(0x17181a, { tex: 'felt', rep: 3, roughness: 1, metalness: 0 }), metalM = mat(0xb4bac0, { metalness: .85, roughness: .28 });   /* v13 AR2: scuffed painted metal shell, felt lining, chrome fittings (env reflections) */
   const R = 0.28, F = D / 2;               // rim thickness, front-face z
   // tray: back plate + 4 rim walls that stand 0.3 proud of the module face
   if (o.back !== false) add(new THREE.BoxGeometry(W + 2 * R, H + 2 * R, 0.12), shellM, 0, 0, F - D - 0.02);   // back:false when modules are also mounted on the back face
@@ -26,7 +26,7 @@ export function buildBriefcase(THREE, o) {
   if (o.back !== false) add(new THREE.BoxGeometry(W, H, 0.02), innerM, 0, 0, F - 0.06);               // dark inner lining behind the modules
   // latches + carry handle on the front (bottom) edge
   for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.42, 0.14, 0.3), metalM, s * W * 0.32, -H / 2 - R - 0.06, F + 0.02);
-  const handle = add(new THREE.TorusGeometry(0.42, 0.08, 6, 12, Math.PI), shellM, 0, -H / 2 - R - 0.05, F - 0.25); handle.rotation.set(Math.PI / 2, 0, Math.PI);
+  const handle = add(new THREE.TorusGeometry(0.42, 0.08, 6, 12, Math.PI), mat(0x2a1d16, { tex: 'leather', rep: 1, roughness: .5 }), 0, -H / 2 - R - 0.05, F - 0.25); handle.rotation.set(Math.PI / 2, 0, Math.PI);
   // feet
   if (o.back !== false) for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 6), mat(0x111111), sx * (W / 2 + .05), sy * (H / 2 + .05), F - D - 0.1).rotation.x = Math.PI / 2;
 
