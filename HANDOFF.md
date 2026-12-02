@@ -26,6 +26,18 @@ Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance check
   e2e.py opens the chat line with BN.chatOpen(true) before typing and checks the bubbles online (J4 DG4).
 - /work/bombanana_research/shot_eye.py: settle() + bubbles() before shots, chat-open shot, `--land` adds 844×390.
 
+## Release state of v11
+- Suites on 127.0.0.1:8795 (final code, 10:18–10:29): new 125/126 (only J36 = Metered relay candidate from this datacenter, the
+  known network flake), solo 65/65, online 52/52, touch ALL OK, avatars 40/40, core 32/32.
+- Eye check: /work/bn_eye/v11e (desktop 1280×800, phone 390×844, landscape 844×390 with `--land`). Found and fixed on the way:
+  camera outside the van on tall phones, bubbles over modules on phone-sized views, own-line bubble on the case, bubbles covering
+  the monkeys in Mute's van cam, ghost bubbles after a solo view switch, solo pill on the zoomed module (short landscape), oval Gesture button.
+- Mute gets NO bubbles in v11 (hudChat returns for Mute); it keeps the chat log. Re-enable when Mute is full-screen (v12).
+- First gesture after the wheel closes stalls ~1.5 s on SwiftShader (v10 too; not shader compile: renderer.compile() pre-warm did
+  not help). Look at it in v14 on a real device; e2e_new C7a retries the gesture once.
+- For v12: three r170 CSS3DRenderer.js is already downloaded to /work/bombanana_research/proto/v12/ (MIT; change its
+  `from 'three'` import to './three.module.min.js' when vendoring).
+
 ## Next jobs (order approved by William)
 1. v12 BK — Mute in the van. Design (RESEARCH_3D §1): vendor three.js r170 `examples/jsm/renderers/CSS3DRenderer.js` (MIT; fix its
    import path to ./three.module.min.js like vendor/FBXLoader.js), lay the existing manual DOM page (manualHTML) on a 3D binder that

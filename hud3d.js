@@ -162,7 +162,8 @@ const H = {
     if (lean && land) { const gut = (vw - vh) / 2 - 14; if (gut >= 150) Wpx = Math.min(Wpx, gut * b.cw / b.bw); }   /* leaned in on a wide screen: bubbles live in the side gutters, never on the module you work on */
     const Hpx = Wpx * b.ch / b.cw, bwPx = Wpx * b.bw / b.cw, tailPx = Wpx * b.toff / b.cw;
     const sb = document.getElementById('solobar'), gm = document.getElementById('game');
-    const topPx = sb && !sb.classList.contains('hidden') && vw < 900 && vw < vh && gm && gm.classList.contains('dg') && !gm.classList.contains('chatopen') ? 58 : 10;   /* solo "view as" pill sits at the top on phones */
+    const dgp = gm && gm.classList.contains('dg') && vw < 900 && vw < vh;   /* portrait phone: the chat line (when open) or the solo pill sits at the top */
+    const topPx = dgp && gm.classList.contains('chatopen') ? 66 : dgp && sb && !sb.classList.contains('hidden') ? 58 : 10;   /* solo "view as" pill sits at the top on phones */
     const k = 2 * Math.tan(cam.fov * Math.PI / 360);
     let nx = 0, ny = 0, pinned = false;
     const hw = bwPx / vw, hh = 2 * Hpx / vh, narrow = vw < 700 && vw < vh, compact = vw < 700 || vh < 500;   /* narrow = portrait phone (dock column on the right); compact = any phone-sized view */
