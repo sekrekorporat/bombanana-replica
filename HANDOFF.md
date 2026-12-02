@@ -1,5 +1,16 @@
 # BOMBANANA handoff — Full 3D, after job 4 (v14 feel + perf, 2 Dec 2026 15:08–17:05)
 
+## Release state of v14
+- LIVE: v14 (`?v=v14`, main fd24a46) since 16:09. First load ≈ 3.85 MB (v13 3.82 MB + BufferGeometryUtils 32 KB).
+- Local (127.0.0.1:8797): new 200/203 (J51 x2 = old "rounded > 40" count, merged meshes are no longer RoundedBoxGeometry → check now counts
+  merged parts too, --only-v13 then 9/9; J36 relay), solo 65/65, online 51/52 → 51/52 → 52/52 (J4 R5 hover relay twice; a solo pick
+  at the same point works on v14 and v12, so it is the known 3-browser timing flake), touch ALL OK, avatars 40/40, --only-v14 15/15, core 32/32.
+- LIVE suites (16:09–16:25): new 202/203 (only J36 relay; incl. J51 9/9 and J52–J55 15/15), solo 65/65, online 52/52 first run, touch ALL OK, avatars 40/40.
+- Eye check: /work/bn_eye/v14L (layout `?hq=1 --land`, 42 shots), /work/bn_eye/v14F (full look + solve burst), sheet /work/bn_eye/v14_sheet.jpg
+  (v13 vs v14 look + burst + walkie-talkie). Nothing new; every overlap found is a known v11–v13 one (listed in the result).
+- Not done in v14 (→ next): bloom/tone mapping, ?skin=fur props/gloves on bones, a Settings switch for quality, chat as a prop,
+  phone table "YELLO W" split in body cells (pre-existing), first-gesture/first-lean stalls on a real phone (needs a human), real-phone fps.
+
 ## v14 (job 4): FL/PF/QA/PR — see SPEC "v14"
 - view3d.js: mergeStatic()/matKey() (PF1; vendor/BufferGeometryUtils.js, MIT), slotShown/press/strikeFx/solveFx/feelStep/pulsing (FL1–FL4),
   prFor/qualityInit/setQuality/qualityTick (QA, `Bomb3D.Q`), timer() keeps `tleft`. van.js: `userData.dyn` on lamp/curtains/TV screen/fridge
