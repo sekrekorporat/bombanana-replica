@@ -336,15 +336,17 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 ### v11 DG – in-world HUD (this release)
 - DG1 In 3D, Blind and Deaf get the bare scene on EVERY screen size (class `dg` on #game): the canvas fills the window on desktop and
   phone; the top card (chips, timer, level name), the gesture strip and the chat log are not shown. Settings → "Classic HUD"
-  (`bnr_settings.hud='classic'`, `?hud=classic|world`) brings the v10 layout back. Mute keeps the v10 layout until the 3D book (v12),
-  but gets DG3/DG4 in its van cam. The 2D view always uses the classic layout.
+  (`bnr_settings.hud='classic'`, `?hud=classic|world`) brings the v10 layout back. Mute keeps the v10 layout (page + chat log) until the 3D book (v12);
+  it gets the DG3 name plates in its van cam, but no bubbles (they would cover the monkeys in the small view). The 2D view always uses the classic layout.
 - DG2 Time and strikes live on the case: the lid LCD (also shows the level name under the X row; Blind's LCD stays blank), plus a small
   green "bay clock" strip above every module (mm:ss and ✖n/max), so you can still read the time when you lean in. Not drawn for Blind.
 - DG3 Name plates: each monkey carries a plate above its head (role emoji + player name; green border while that player talks on voice).
   Solo: the role names. Hidden for Blind (as the emoji tags were).
 - DG4 Speech bubbles: a chat line pops up as a bubble over the speaker's monkey for 3.5–9 s (longer text = longer). Deaf sees a scribble
-  bubble instead of words (R3), the alarm hazard scribbles everyone's. Bubbles keep one size on screen and are pinned to the nearest
-  screen edge when the speaker is out of view (or you are leaned in), so you never miss a line. Your own line shows briefly at the bottom.
+  bubble instead of words (R3), the alarm hazard scribbles everyone's. Bubbles keep one size on screen, start with the speaker's emoji and are pinned to
+  the screen edge when the speaker is out of view; leaned in on a wide screen they sit in the side gutters, on phone-sized views
+  (where the case fills the screen) along the top edge, so they never sit on the module you work on. Your own line shows for 2 s
+  bottom-left (wide screens) or bottom-centre (portrait phones).
   Blind: white-on-black bubble with the speaker's name (the stand-in for hearing). System lines become toasts.
 - DG5 Controls: a small dock of round icon buttons (🖐 gesture, ✋ feel, 💬 chat, 🟦 2D, 🎙, 🔊, ✖) bottom-right in a row; on a portrait
   phone a column on the right edge. 💬 / T / Enter opens the chat line, Esc or sending closes it. ⟲ flip / 🔍 all float bottom-left with

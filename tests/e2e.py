@@ -304,7 +304,7 @@ def online_tests(browser):
     check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))
     B.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     hb = [P_.evaluate("()=>(window.Bomb3D&&Bomb3D.hud?Bomb3D.hud.state().bubbles:[]).map(b=>[b.role,b.kind,b.text])") for P_ in (B, M, D)]
-    check('J4 DG4 the chat line is a speech bubble: own for Blind, readable over Blind for Mute, a scribble for Deaf', ['blind', 'own', 'banana time'] in hb[0] and ['blind', 'text', 'banana time'] in hb[1] and ['blind', 'muffled', ''] in hb[2], hb)
+    check('J4 DG4 the chat line is a speech bubble: own for Blind, a scribble over Blind for Deaf; Mute keeps the chat log (no bubble in the small van cam)', ['blind', 'own', 'banana time'] in hb[0] and hb[1] == [] and ['blind', 'muffled', ''] in hb[2], hb)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't read it", 'banana time' not in D.inner_text('#chatlog') and 'muffled' in D.inner_text('#chatlog'))
     gest(M, 'n4'); D.wait_for_timeout(800)

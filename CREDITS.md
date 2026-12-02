@@ -36,6 +36,9 @@ some trimmed. Module signals (Morse, piano, soundboard, alarms) stay synthesised
 Kenney packs: "Created/distributed by Kenney (www.kenney.nl) ... License: (Creative Commons Zero, CC0)" (License.txt in each pack).
 Thanks to Kenney and MintoDog; credit is not required by CC0 but given anyway.
 
+## In-world HUD (v11)
+- hud3d.js: bay clocks, name plates and speech bubbles are drawn with the 2D canvas at run time (original code and drawings, system fonts and emoji). No new asset files, nothing from the real game.
+
 ## Libraries
 - three.js r170 (MIT) – vendor/
 - PeerJS (MIT) – peerjs.min.js

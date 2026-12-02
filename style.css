@@ -398,8 +398,8 @@ details{text-align:left;margin:8px 0}
  #game.dg #solobar button::before{font-size:19px}
  #game.dg #solobar button[data-role="blind"]::before{content:"🙈"}#game.dg #solobar button[data-role="mute"]::before{content:"🙊"}#game.dg #solobar button[data-role="deaf"]::before{content:"🙉"}
  #game.dg .b3ui{max-width:none}
- #game.dg #solobar{bottom:auto;top:8px}
 }
+@media (max-width:899px) and (orientation:portrait){#game.dg #solobar{bottom:auto;top:8px}}
 /* portrait phones: the dock is a column on the right edge, the look pad moves to the left above flip */
 @media (max-width:699px) and (orientation:portrait){
  #game.dg #controls{flex-direction:column;align-items:center;right:6px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
@@ -410,3 +410,5 @@ details{text-align:left;margin:8px 0}
 
 .b3keys .kchat{display:none}#game.dg:not(.role-mute) .b3keys .kchat{display:flex}
 #game.dg.role-mute .b3keys .kchat{display:none}
+/* short landscape screens: leaned in, the module fills the height, so the solo "view as" pill steps aside (lean back to switch) */
+@media (max-height:540px){#game.dg.lean #solobar{display:none}}

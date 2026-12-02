@@ -317,14 +317,14 @@ function hudDg(){return Board.is3d()&&myRole()!=='mute'&&hudWorld();}
 function chatOpen(v){const g=$('#game');C.chatOpen=!!v&&hudDg()&&!$('#chatform').classList.contains('hidden');g.classList.toggle('chatopen',C.chatOpen);const b=$('#btnChat');if(b)b.classList.toggle('on',C.chatOpen);const i=$('#chatin');if(C.chatOpen){try{i.focus({preventScroll:true});}catch(e){i.focus();}}else if(document.activeElement===i)i.blur();return C.chatOpen;}
 function dockIcons(){for(const b of document.querySelectorAll('#controls button')){const t=(b.textContent||'').trim();const ico=t.split(/\s+/)[0]||'';if(b.dataset.ico!==ico)b.dataset.ico=ico;const two=/\s/.test(t);if(b.classList.contains('ico')!==two)b.classList.toggle('ico',two);}}
 function hudSync(){
-  const g=$('#game'),S=C.S,L=C.L,role=myRole();if(!S)return;const dg=hudDg();
-  g.classList.toggle('dg',dg);if(!dg)C.chatOpen=false;g.classList.toggle('chatopen',!!C.chatOpen);
+  const g=$('#game'),S=C.S,L=C.L,role=myRole();if(!S)return;const dg=hudDg();const T=s=>{try{return window.I18N&&I18N.t?I18N.t(s):s;}catch(e){return s;}};
+  g.classList.toggle('dg',dg);g.classList.toggle('lean',Board.is3d()&&!!window.Bomb3D&&Bomb3D.focus>=0);if(!dg)C.chatOpen=false;g.classList.toggle('chatopen',!!C.chatOpen);
   const canType=role==='blind'||role==='deaf';const bc=$('#btnChat');if(bc){bc.classList.toggle('hidden',!(dg&&canType));bc.classList.toggle('on',!!C.chatOpen);}
   dockIcons();
-  if(window.Bomb3D&&Bomb3D.hud&&Bomb3D.ok){const names={};for(const r of ROLE_KEYS){const p=L&&L.players.find(x=>x.role===r);names[r]=L&&L.solo?ROLES[r].short:(p?p.name:'');}
-    Bomb3D.hud.setInfo({on:hudWorld()&&(Board.is3d()||role==='mute'),names,level:role==='blind'?'':String(S.levelName||'')});}
+  if(window.Bomb3D&&Bomb3D.hud&&Bomb3D.ok){const names={};for(const r of ROLE_KEYS){const p=L&&L.players.find(x=>x.role===r);names[r]=L&&L.solo?T(ROLES[r].short):(p?p.name:'');}
+    Bomb3D.hud.setInfo({on:hudWorld()&&(Board.is3d()||role==='mute'),names,level:role==='blind'?'':T(String(S.levelName||''))});}
 }
-function hudChat(m){const role=myRole();const hud=window.Bomb3D&&Bomb3D.hud;if(!hud||!hud.on||!(Board.is3d()||role==='mute'))return;
+function hudChat(m){const role=myRole();const hud=window.Bomb3D&&Bomb3D.hud;if(!hud||!hud.on||!Board.is3d()||role==='mute')return;   /* Mute keeps the chat log until its view is full-screen too (v12): bubbles would cover the monkeys in the small van cam */
   const own=m.from===role,canRead=role!=='deaf'||m.from==='deaf',alarm=C.haz.has('alarm');
   hud.say(m.from,m.text,{kind:own?'own':(alarm||!canRead?'muffled':'text'),name:m.name,blind:role==='blind'});}
 function renderChat(){

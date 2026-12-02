@@ -75,8 +75,12 @@ def solo(browser):
     p.evaluate("()=>Bomb3D.home()"); settle(p)
     # ---------- C7a own hands in first person
     p.click('#btnEmote'); p.wait_for_selector('.bw-root.on'); p.click('.bw-st[data-id="yes"]')
-    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=6000, polling=30)   # wait for the hand, not for a number of frames
-    except Exception: pass
+    try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=3000, polling=30)   # wait for the hand, not for a number of frames
+    except Exception:
+        # the software renderer can stall ~1.5 s when the wheel closes (also in v10) and miss the 2.2 s gesture: gesture once more
+        p.evaluate("()=>{Net.send({t:'emote',e:'yes',target:null});}")
+        try: p.wait_for_function("()=>Avatars3D.rigs.deaf.visible", timeout=6000, polling=30)
+        except Exception: pass
     hnd = p.evaluate("()=>{const g=Avatars3D.rigs.deaf,rg=g.userData.rig;const w=rg.arms[-1].wr.getWorldPosition(Bomb3D.cam.clone());w.project(Bomb3D.camera);return {vis:g.visible,head:rg.head.visible,body:rg.body.visible,x:+w.x.toFixed(2),y:+w.y.toFixed(2),anim:Avatars3D.anim.deaf&&Avatars3D.anim.deaf.e};}")
     check('C7a first person: your own gloved hand comes into view while you gesture (no head/body)', hnd['vis'] and not hnd['head'] and not hnd['body'] and abs(hnd['x']) < 1 and -1.05 < hnd['y'] < 0.6 and hnd['anim'] == 'yes', hnd)
     p.screenshot(path=f'{SHOTS}/v4_own_hand.png')
@@ -401,10 +405,10 @@ def v11(browser):
         pl = p.evaluate(HS)['plates']
         check(f'J40 DG3 {tag}: the other two monkeys carry name plates, your own is not shown', 'Blind' in pl['blind']['text'] and pl['blind']['visible'] and 'Mute' in pl['mute']['text'] and pl['mute']['visible'] and not pl['deaf']['visible'] and pl['blind']['w'] > 1, pl)
         # DG4 bubbles (solo: the real chat path gives an own bubble; other speakers are covered online in e2e.py J4)
-        p.evaluate("()=>{Bomb3D.hud.say('blind','hello there',{kind:'text'});Bomb3D.hud.say('mute','x',{kind:'muffled'});}"); p.wait_for_timeout(400)
+        p.evaluate("()=>{onFx({k:'chat',from:'blind',name:'Bob',text:'cut the red one'});Bomb3D.hud.say('mute','hello there',{kind:'text'});}"); p.wait_for_timeout(400)   # real chat path for Blind's line (Deaf can't hear it)
         st = p.evaluate(HS)
         bb = {b['role']: b for b in st['bubbles']}
-        check(f'J41 DG4 {tag}: bubbles sit over their speakers, fully on screen', len(st['bubbles']) == 2 and all(b['inside'] for b in st['bubbles']) and bb['blind']['text'] == 'hello there' and bb['mute']['kind'] == 'muffled' and bb['mute']['text'] == '', st['bubbles'])
+        check(f'J41 DG4 {tag}: bubbles are fully on screen (over the speaker on desktop, top edge on a phone); Deaf gets a scribble for Blind\'s line', len(st['bubbles']) == 2 and all(b['inside'] for b in st['bubbles']) and bb['mute']['text'] == 'hello there' and bb['blind']['kind'] == 'muffled' and bb['blind']['text'] == '' and (tag == 'desktop' or all(b['pinned'] and b['box'][1] < 70 for b in st['bubbles'])), st['bubbles'])
         p.evaluate("()=>Bomb3D.focusOn(1,true)"); p.wait_for_timeout(300); p.evaluate("()=>Bomb3D.frame(true)"); p.wait_for_timeout(200)
         st = p.evaluate(HS)
         check(f'J41 DG4 {tag}: leaned in, the bubbles are pinned to the top edge and stay on screen', len(st['bubbles']) == 2 and all(b['inside'] and b['pinned'] and b['box'][1] < (70 if tag == 'phone' else 30) for b in st['bubbles']), st['bubbles'])
@@ -432,7 +436,8 @@ def v11(browser):
         p.click('#btnChat'); p.wait_for_timeout(250); a = p.is_visible('#chatin'); p.keyboard.press('Escape'); p.wait_for_timeout(250); b2 = p.is_visible('#chatin')
         check(f'J42 DG5 {tag}: 💬 opens the chat line, Esc closes it', a and not b2, (a, b2))
         # Blind: no digits, no plates; a module press still works through the bare scene
-        role(p, 'blind'); st = p.evaluate(HS)
+        role(p, 'blind'); p.evaluate("()=>{onFx({k:'chat',from:'deaf',name:'Dee',text:'red blue red'});}"); p.wait_for_timeout(300); st = p.evaluate(HS)
+        check(f'J41 DG4 {tag}: Blind gets the words (hearing stand-in), fully on screen', len(st['bubbles']) == 1 and st['bubbles'][0]['kind'] == 'text' and st['bubbles'][0]['text'] == 'red blue red' and st['bubbles'][0]['inside'], st['bubbles'])
         check(f'J39/J40 {tag}: Blind gets no bay clocks, no LCD label and no name plates', st['bays'] == 0 and st['clock'] == '' and st['level'] == '' and not any(v['visible'] for v in st['plates'].values()), st)
         p.evaluate("()=>{BN.Host.S.strikes=0;BN.Host.state();}"); p.wait_for_function("()=>BN.C.S.strikes===0", timeout=5000)   # a wrong press must not be strike 3 (boom overlay)
         before = p.evaluate("()=>JSON.stringify(BN.C.S.mods[0])+BN.C.S.strikes")
@@ -453,9 +458,9 @@ def v11(browser):
         check(f'J42 DG1 {tag}: switching back restores the in-world HUD', ok)
         if tag == 'desktop':
             role(p, 'mute'); p.wait_for_timeout(1200)   # the view switch itself wipes the old viewer's bubbles
-            p.evaluate("()=>Bomb3D.hud.say('blind','to the mute',{kind:'text'})"); p.wait_for_timeout(300)
-            mm = p.evaluate("()=>({dg:document.getElementById('game').classList.contains('dg'),man:!!document.querySelector('#main .manual'),h:Bomb3D.hud.state()})")
-            check('J38/J41 Mute keeps the manual page (until the 3D book) but sees plates and bubbles in its van cam', (not mm['dg']) and mm['man'] and mm['h']['on'] and mm['h']['plates']['blind']['visible'] and len(mm['h']['bubbles']) == 1 and mm['h']['bubbles'][0]['inside'], mm)
+            p.evaluate("()=>{onFx({k:'chat',from:'blind',name:'Bob',text:'to the mute'});}"); p.wait_for_timeout(300)
+            mm = p.evaluate("()=>({dg:document.getElementById('game').classList.contains('dg'),man:!!document.querySelector('#main .manual'),log:document.getElementById('chatlog').textContent,h:Bomb3D.hud.state()})")
+            check('J38/J40 Mute keeps the manual page and the chat log (until the 3D book): name plates in its van cam, no bubbles over the monkeys', (not mm['dg']) and mm['man'] and mm['h']['on'] and mm['h']['plates']['blind']['visible'] and mm['h']['plates']['deaf']['visible'] and mm['h']['bubbles'] == [] and 'to the mute' in mm['log'], mm)
         p.context.close()
 
 def v10(browser):

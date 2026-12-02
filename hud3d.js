@@ -162,12 +162,12 @@ const H = {
     if (lean && land) { const gut = (vw - vh) / 2 - 14; if (gut >= 150) Wpx = Math.min(Wpx, gut * b.cw / b.bw); }   /* leaned in on a wide screen: bubbles live in the side gutters, never on the module you work on */
     const Hpx = Wpx * b.ch / b.cw, bwPx = Wpx * b.bw / b.cw, tailPx = Wpx * b.toff / b.cw;
     const sb = document.getElementById('solobar'), gm = document.getElementById('game');
-    const topPx = sb && !sb.classList.contains('hidden') && vw < 900 && gm && gm.classList.contains('dg') && !gm.classList.contains('chatopen') ? 58 : 10;   /* solo "view as" pill sits at the top on phones */
+    const topPx = sb && !sb.classList.contains('hidden') && vw < 900 && vw < vh && gm && gm.classList.contains('dg') && !gm.classList.contains('chatopen') ? 58 : 10;   /* solo "view as" pill sits at the top on phones */
     const k = 2 * Math.tan(cam.fov * Math.PI / 360);
     let nx = 0, ny = 0, pinned = false;
-    const hw = bwPx / vw, hh = 2 * Hpx / vh, narrow = vw < 700;
+    const hw = bwPx / vw, hh = 2 * Hpx / vh, narrow = vw < 700 && vw < vh, compact = vw < 700 || vh < 500;   /* narrow = portrait phone (dock column on the right); compact = any phone-sized view */
     const minX = -1 + hw + 2 * (tailPx + 10) / vw, maxX = 1 - hw + 2 * (tailPx - (narrow ? 62 : 10)) / vw, maxY = 1 - hh - 2 * topPx / vh;
-    if (own) { if (lean && land) { nx = minX; ny = -1 + 2 * 70 / vh; } else { nx = 0; ny = -1 + 2 * (narrow ? 118 : 72) / vh; } }
+    if (own) { if (land) { nx = minX; ny = -1 + 2 * 70 / vh; } else { nx = 0; ny = -1 + 2 * 118 / vh; } }   /* your own line: bottom-left above the legend on wide screens (never on the case), bottom centre on portrait phones */
     else {
       const g = V.seatOf[b.role] || V.monkeys[b.role];
       if (g && g.visible) {
@@ -175,7 +175,9 @@ const H = {
         _v.set(g.position.x, g.position.y + 1.72 + lab, g.position.z).applyMatrix4(cam.matrixWorldInverse);
         if (_v.z > -0.2) { nx = _v.x >= 0 ? 2 : -2; ny = 0.2; } else { _v.applyMatrix4(cam.projectionMatrix); nx = _v.x; ny = _v.y; }
       } else { nx = 0; ny = 2; }
-      const cx = lean && land ? (nx >= 0 ? Math.max(maxX, minX) : Math.min(minX, maxX)) : clamp(nx, Math.min(minX, maxX), Math.max(maxX, minX)), cy = lean ? maxY : clamp(ny, -0.3, maxY);
+      /* leaned in, or on a phone-sized view (the case fills the screen there): pin to the top edge, on the speaker's side */
+      const top = lean || compact;
+      const cx = top && land ? (nx >= 0 ? Math.max(maxX, minX) : Math.min(minX, maxX)) : clamp(nx, Math.min(minX, maxX), Math.max(maxX, minX)), cy = top ? maxY : clamp(ny, -0.3, maxY);
       pinned = cx !== nx || cy !== ny; nx = cx; ny = cy;
     }
     const pop = t < 0.2 ? (() => { const q = t / 0.2 - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; })() : 1;   /* ease-out-back */
