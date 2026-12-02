@@ -328,9 +328,9 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 
 | release | what ships | acceptance checks |
 |---|---|---|
-| v11 | DG in-world HUD (below) | J37–J41; eye check: no flat panel left for Blind/Deaf on desktop + phone |
+| v11 | DG in-world HUD (below) | J38–J42; eye check: no flat panel left for Blind/Deaf on desktop + phone |
 | v12 | BK Mute in the van: the manual is a 3D binder on the table, pages = real DOM laid on the book with CSS3D (crisp, translated), tap = lean in, tabs/arrows/swipe = flip, kitchen timer prop shows Mute's time, phone Mute = same scene; dock buttons start moving onto props (radio = sound, door sign = leave) | page text ≥ 14 px tall when leaned in on 390×844; page flip changes the DOM page and the 3D loose page; Mute never sees the bomb; i18n zh page readable; tests for lean in/out by touch |
-| v13 | ART + LIGHT, high-poly and ray-traced light (sean 33825, Parvez 33847): baked path-traced lightmaps/AO for the static van (everyone), opt-in Settings → quality "Ray-traced" = progressive path tracing of still frames with three-gpu-pathtracer (MIT) on desktop GPUs, falls back to the normal renderer the moment anything moves; needs a human with a real GPU to judge, our server has none. Plus: RoundedBox/lathe shapes, CC0 PBR textures (felt, wood, metal, leather), RoomEnvironment light, tuned shadow frustum + contact shadows, skinned CC0 monkey fixed (props on head bone, gloves on hand bones, glove fingers for numbers) and on by default on real GPUs, FBX → GLB | draw calls ≤ 150 at the seat (renderer.info test); first load ≤ 8 MB; eye check side by side with v10; `?skin=classic` and software tier still work |
+| v13 | ART not low-poly (sean 33825; Parvez 33860: no ray tracing, but good graphics): RoundedBox/lathe shapes with bevels and small details, CC0 PBR texture sets (felt, wood, metal, leather, fabric, fur), RoomEnvironment light + reflections, one tuned soft shadow + contact shadows, emissive screens, optional bloom/vignette on real GPUs, skinned CC0 monkey fixed (props on head bone, gloves on hand bones, glove fingers for numbers) and on by default on real GPUs, FBX → GLB, lighter phone tier | draw calls ≤ 150 at the seat (renderer.info test); first load ≤ 8 MB; eye check side by side with v10; the bot judges the look itself from full-quality software-rendered shots (`?hq=1&shadows=1`; William msg 33864: without ray tracing the software renderer draws the same picture, only slower); only the frame rate on a real phone needs a human; `?skin=classic` and the software tier still work |
 | v14 | FEEL + PERF: pressed caps sink, strike = LCD flash + camera kick, solve = LED pop + puff, last 30 s LCD pulse, adaptive quality (pixel ratio → shadows → env), remaining dock buttons as props, final eye pass | 30 fps on a mid phone (manual check by a human), no test slower than today, all suites + eye list "none found" |
 
 ### v11 DG – in-world HUD (this release)
@@ -350,9 +350,9 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
   phone a column on the right edge. 💬 / T / Enter opens the chat line, Esc or sending closes it. ⟲ flip / 🔍 all float bottom-left with
   the key legend; the look pad sits above them on the left on phones. Solo "view as" is a small pill at the top.
 - DG6 Tests read `Bomb3D.hud.state()` (plates, bubbles with their on-screen box, clock text, bay count).
-- Journeys (tests/e2e_new.py): J37 DG1 full-window canvas + nothing flat on desktop and 390×844; J38 DG2 LCD/bay clock text follows the
-  timer and strikes, absent for Blind; J39 DG3 plates carry names, hidden for Blind; J40 DG4 chat → bubble over the speaker, scribble for
-  Deaf, pinned inside the screen when leaned in, gone after its time; J41 DG5 dock buttons clickable, chat opens with 💬 and T, a module
+- Journeys (tests/e2e_new.py v11(), desktop + 390×844): J38 DG1 full-window canvas + nothing flat, case + LCD in view; J39 DG2 LCD/bay clock text follows the
+  timer and strikes, absent for Blind; J40 DG3 plates carry names, hidden for Blind; J41 DG4 chat → bubble over the speaker, scribble for
+  Deaf (online: e2e.py J4), pinned inside the screen when leaned in, gone after its time; J42 DG5 dock buttons clickable, chat opens with 💬 and T, a module
   tap still works; classic HUD setting restores the v10 layout.
 - Known differences after v11: Mute's manual is still a DOM book (v12); dock buttons are icons, not props yet (v12/v14); models are
   still the v10 shapes (v13).

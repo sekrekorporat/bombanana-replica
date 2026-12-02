@@ -51,7 +51,7 @@ const D={
 '🖐️ Something slapped you!':['🖐️ Ada yang menamparmu!','🖐️ 有东西扇了你一巴掌！'],'🌑 POWER OUTAGE!':['🌑 MATI LISTRIK!','🌑 停电了！'],'💨 SMOKE!':['💨 ASAP!','💨 烟雾！'],'🚨 Too loud!':['🚨 Terlalu berisik!','🚨 太吵了！'],
 /* ---------- settings ---------- */
 'SETTINGS':['PENGATURAN','设置'],'🔊 Master':['🔊 Utama','🔊 总音量'],'🎙 Voice chat':['🎙 Obrolan suara','🎙 语音聊天'],'💥 Effects':['💥 Efek','💥 音效'],'🎵 Music':['🎵 Musik','🎵 音乐'],
-'🖱 Look speed':['🖱 Kecepatan lihat','🖱 视角速度'],'Graphics:':['Grafis:','画面：'],'Key hints':['Petunjuk tombol','按键提示'],
+'🖱 Look speed':['🖱 Kecepatan lihat','🖱 视角速度'],'Graphics:':['Grafis:','画面：'],'Key hints':['Petunjuk tombol','按键提示'],'Classic HUD (flat panels instead of the in-world HUD)':['HUD klasik (panel datar, bukan HUD di dalam dunia)','经典界面（平面面板，不用场景内界面）'],
 'Colour-blind letters (R G B Y on colours)':['Huruf buta warna (R G B Y di warna)','色盲字母（颜色上标 R G B Y）'],'Shadows (reload to apply)':['Bayangan (muat ulang untuk menerapkan)','阴影（刷新后生效）'],
 '🌐 Language:':['🌐 Bahasa:','🌐 语言：'],
 'Monkey skins:':['Skin monyet:','猴子外观：'],'Classic':['Klasik','经典'],'Textured':['Bertekstur','精细'],'Room:':['Ruangan:','场景：'],'Van':['Van','面包车'],'Jungle camp':['Kemah hutan','丛林营地'],

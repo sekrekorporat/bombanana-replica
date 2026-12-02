@@ -61,7 +61,7 @@ export function buildBriefcase(THREE, o) {
     draw(timeLeft, strikes, maxStrikes, opt) {
       opt = opt || {};
       const s = Math.max(0, Math.ceil(timeLeft || 0)); const txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-      const key = txt + '|' + strikes + '|' + maxStrikes + '|' + !!opt.blind + '|' + !!opt.dark;
+      const lab = String(opt.label || '').slice(0, 22); const key = txt + '|' + strikes + '|' + maxStrikes + '|' + !!opt.blind + '|' + !!opt.dark + '|' + lab;
       if (key === last) return; last = key;
       const c = lc.getContext('2d'), w = lc.width, h = lc.height;
       if (opt.blind) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e9e9e9'; c.lineWidth = 6; c.strokeRect(14, 14, w - 28, h - 28); tex.needsUpdate = true; return; }
@@ -71,9 +71,10 @@ export function buildBriefcase(THREE, o) {
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = '900 150px "Arial Rounded MT Bold", "DejaVu Sans", sans-serif';
       c.fillStyle = '#1d1f3a'; c.fillText(txt, w / 2, h * 0.4);
-      const n = Math.max(1, maxStrikes || 3), cw = Math.min(70, 300 / n);
+      const n = Math.max(1, maxStrikes || 3), cw = Math.min(lab ? 54 : 70, 300 / n), xy = lab ? 0.75 : 0.8;   /* v11 DG2: the level name sits under the X row */
       c.font = '900 ' + Math.round(cw * 1.3) + 'px "DejaVu Sans", sans-serif';
-      for (let i = 0; i < n; i++) { c.fillStyle = i < strikes ? '#e0201c' : 'rgba(29,31,58,.18)'; c.fillText('X', w / 2 + (i - (n - 1) / 2) * cw, h * 0.8); }
+      for (let i = 0; i < n; i++) { c.fillStyle = i < strikes ? '#e0201c' : 'rgba(29,31,58,.18)'; c.fillText('X', w / 2 + (i - (n - 1) / 2) * cw, h * xy); }
+      if (lab) { c.font = '800 30px "DejaVu Sans", sans-serif'; c.fillStyle = 'rgba(29,31,58,.78)'; c.fillText(lab.toUpperCase(), w / 2, h * 0.925, w - 40); }
       tex.needsUpdate = true;
     },
   };

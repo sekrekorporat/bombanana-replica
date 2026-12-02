@@ -28,7 +28,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
       Bomb3D.onHover=h=>{if(h&&h.slot!==undefined)this.hover(h.slot,h.x,h.y);else this.hover(null);};
       Bomb3D.onFocus=i=>{const z=$('#b3back');if(z)z.classList.toggle('hidden',i<0);};
       const ui=document.createElement('div');ui.className='b3ui';
-      ui.innerHTML='<button id="b3flip" title="Turn the bomb around">⟲ flip</button><button id="b3back" class="hidden" title="Back to the whole bomb">🔍 all</button><span class="b3keys"><span><kbd class="m">🖱</kbd>INTERACT</span><span><kbd class="m">⇕</kbd>ZOOM</span><span><kbd>E</kbd>EMOTE</span></span><span class="b3hint">drag van = look · drag case = turn · tap module = lean in</span>';
+      ui.innerHTML='<button id="b3flip" title="Turn the bomb around">⟲ flip</button><button id="b3back" class="hidden" title="Back to the whole bomb">🔍 all</button><span class="b3keys"><span><kbd class="m">🖱</kbd>INTERACT</span><span><kbd class="m">⇕</kbd>ZOOM</span><span><kbd>E</kbd>EMOTE</span><span class="kchat"><kbd>T</kbd>CHAT</span></span><span class="b3hint">drag van = look · drag case = turn · tap module = lean in</span>';
       root.appendChild(ui);$('#b3flip').onclick=()=>Bomb3D.flip();$('#b3back').onclick=()=>Bomb3D.overview();
       Bomb3D.resize();Bomb3D.home();
       if(this.ro)this.ro.disconnect();if(window.ResizeObserver){this.ro=new ResizeObserver(()=>{if(this.is3d())Bomb3D.resize();});this.ro.observe(box);}

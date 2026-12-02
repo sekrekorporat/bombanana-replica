@@ -71,7 +71,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   install(){
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
-    /* SPEC G1 (v10) */ import('./skin3d.js?v=v10').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
+    /* SPEC G1 (v10) */ import('./skin3d.js?v=v11').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
     // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
     const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;

@@ -2,8 +2,8 @@
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
 import * as THREE from './vendor/three.module.min.js';
-import {buildVan} from './van.js?v=v10';
-import {buildBriefcase} from './briefcase.js?v=v10';
+import {buildVan} from './van.js?v=v11';
+import {buildBriefcase} from './briefcase.js?v=v11';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
@@ -152,7 +152,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};return this.ray.intersectObject(this.bomb,true).some(x=>vis(x.object));},
   resize(){const [w,h]=this.size();
     if(this.soft&&!/[?&]hq=1/.test(location.search))this.renderer.setPixelRatio(Math.min(1,Math.sqrt(480000/Math.max(1,w*h))));   // GFX1a: software renderers draw at most ~0.48 MP (the full-window view would crawl)
-    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;{const a=w/Math.max(1,h);this.camera.fov=(this.role==='mute'&&a<1.8)?Math.min(80,2*Math.atan(Math.tan(23*Math.PI/180)*1.8/a)*180/Math.PI):46;}   /* UI1h: Mute's narrower side-by-side van cam keeps the wide view, so both monkeys stay on screen */
+    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;{const a=w/Math.max(1,h);this.camera.fov=(this.role==='mute'&&a<1.8)?Math.min(80,2*Math.atan(Math.tan(23*Math.PI/180)*1.8/a)*180/Math.PI):(a<0.75?Math.min(76,2*Math.atan(Math.tan(23*Math.PI/180)*0.75/a)*180/Math.PI):46);}   /* v11 DG1: a tall full-screen phone view widens the lens instead of backing the camera out through the van wall */   /* UI1h: Mute's narrower side-by-side van cam keeps the wide view, so both monkeys stay on screen */
     this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
   /* ---------- picking ---------- */
   ray:new THREE.Raycaster(),
@@ -227,7 +227,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     if(window.SFX)[523,659,784,1046,1318].forEach((fq,i)=>SFX.tone(fq,0.16,'triangle',0.1,0,i*0.09));clearTimeout(this.eggT);this.eggT=setTimeout(()=>this.hideEgg(),9000);},
   hideEgg(){if(this.egg)this.egg.obj.visible=false;},
   /* ---------- per frame ---------- */
-  timer(txt,strikes,max,blind){if(this.case){const p=String(txt).split(':');this.case.lcd.draw((+p[0]||0)*60+(+p[1]||0),strikes,max,{blind,dark:this.dark});}const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;this.lastR=0;
+  timer(txt,strikes,max,blind){if(this.case){const p=String(txt).split(':');this.case.lcd.draw((+p[0]||0)*60+(+p[1]||0),strikes,max,{blind,dark:this.dark,label:this.lcdLabel||''});}const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;this.lastR=0;
     x.fillStyle='#000';x.fillRect(0,0,256,96);if(blind){x.strokeStyle='#e9e9e9';x.lineWidth=4;x.strokeRect(6,6,244,84);}
     else{x.fillStyle='#ff3b30';x.font='bold 64px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,96,52);}
     for(let i=0;i<max;i++){x.beginPath();x.arc(206+((i%2)*26),28+Math.floor(i/2)*30,10,0,7);x.fillStyle=i<strikes?(blind?'#fff':'#ff3b30'):'#333';x.fill();}

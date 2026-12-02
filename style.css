@@ -365,3 +365,48 @@ details{text-align:left;margin:8px 0}
 .mute3d .avui{right:auto;left:8px;align-items:flex-start}
 /* UI1: phone title: the two matchmaking buttons stay one line each */
 @media (max-width:420px){#menu .pubrow button{font-size:14px;white-space:nowrap;padding-left:8px;padding-right:8px}}
+
+/* ===== SPEC v11 DG1/DG5: in-world HUD. Blind and Deaf in 3D get the bare scene on every screen size; time/strikes/names/chat live in
+   the 3D world (hud3d.js). What stays in the DOM is a small dock of round icon buttons and the chat line that opens on demand. ===== */
+#game.dg{display:block;padding:0;max-width:none;width:100%}
+#game.dg #main{position:absolute;inset:0;border-radius:0;overflow:hidden}
+#game.dg .b3d{border-radius:0}
+#game.dg #top,#game.dg #gest,#game.dg #chatlog,#game.dg #chat>.small,#game.dg .b3hint,#game.dg #keyhints{display:none!important}
+#game.dg #chat{position:absolute;left:50%;transform:translateX(-50%);bottom:74px;width:min(520px,calc(100vw - 24px));z-index:8;background:none;padding:0;border-radius:0;display:none}
+#game.dg.chatopen #chat{display:block}
+#game.dg #chatform{margin:0;background:#0b1030e6;border:1px solid #fff5;border-radius:16px;padding:6px}
+#game.dg #chatin{font-size:16px}
+#game.dg #controls{position:absolute;right:10px;bottom:10px;z-index:7;display:flex;flex-direction:row;align-items:flex-end;gap:7px;padding:0;background:none}
+#game.dg #controls button{width:46px;height:46px;min-width:0;flex:none;padding:0;border-radius:50%;font-size:17px;line-height:1;background:#0b1030d9;color:#fff;border:1px solid #fff6;white-space:nowrap;overflow:hidden;display:grid;place-items:center}
+#game.dg #controls button.hidden{display:none!important}
+#game.dg #controls button.ico{font-size:0}
+#game.dg #controls button.ico::before{content:attr(data-ico);font-size:20px;line-height:1}
+#game.dg #controls button.on{background:#ff8f3d;border-color:#fff}
+#game.dg #controls #btnEmote{width:60px;height:60px;min-width:0;flex:none;background:#ffd54ff2;color:#2b1d05;border:2px solid #2b1d05;order:9}
+#game.dg #controls #btnEmote.ico::before{font-size:28px}
+#game.dg #controls #btnChat{font-size:20px;order:8}
+#game.dg #controls #btnMenu{order:-1;background:#3a0f14d9}
+#game.dg #solobar{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:7;background:#0b1030cc;border:1px solid #fff3;border-radius:999px;padding:4px 10px;gap:5px;white-space:nowrap}
+#game.dg #solobar button{padding:4px 9px;font-size:13px;border-bottom-width:2px}
+#game.dg .b3ui{position:absolute;left:10px;bottom:10px;z-index:6;background:#0b1030b3;border-radius:14px;padding:5px 8px;gap:8px;max-width:calc(50vw - 140px);overflow:hidden}
+#game.dg .b3ui button{font-size:15px;padding:7px 11px;border-radius:12px;background:#0b1030;min-height:36px}
+#game.dg .avui{right:12px;bottom:84px}
+#game.dg.chatopen #solobar{display:none}
+@media (max-width:899px){
+ #game.dg #solobar>.small{display:none}
+ #game.dg #solobar button{font-size:0;padding:4px 8px}
+ #game.dg #solobar button::before{font-size:19px}
+ #game.dg #solobar button[data-role="blind"]::before{content:"🙈"}#game.dg #solobar button[data-role="mute"]::before{content:"🙊"}#game.dg #solobar button[data-role="deaf"]::before{content:"🙉"}
+ #game.dg .b3ui{max-width:none}
+ #game.dg #solobar{bottom:auto;top:8px}
+}
+/* portrait phones: the dock is a column on the right edge, the look pad moves to the left above flip */
+@media (max-width:699px) and (orientation:portrait){
+ #game.dg #controls{flex-direction:column;align-items:center;right:6px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+ #game.dg .avui{right:auto;left:8px;bottom:66px;align-items:flex-start}
+ #game.dg .b3ui{left:6px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:4px 6px}
+ #game.dg #chat{bottom:auto;top:10px;width:calc(100vw - 16px)}
+}
+
+.b3keys .kchat{display:none}#game.dg:not(.role-mute) .b3keys .kchat{display:flex}
+#game.dg.role-mute .b3keys .kchat{display:none}

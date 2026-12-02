@@ -51,6 +51,7 @@ export function openSettings(parent, opt) {
    <div>🌐 Language: <span class="seg" data-noi18n><button data-lang="en" class="${(s.lang || 'en') === 'en' ? 'on' : ''}">English</button><button data-lang="id" class="${s.lang === 'id' ? 'on' : ''}">Indonesia</button><button data-lang="zh" class="${s.lang === 'zh' ? 'on' : ''}">中文</button></span></div>
    <label style="grid-template-columns:auto 1fr">Key hints<input type="checkbox" data-hints ${s.hints ? 'checked' : ''}></label>
    <label style="grid-template-columns:auto 1fr">Colour-blind letters (R G B Y on colours)<input type="checkbox" data-cb ${s.cb ? 'checked' : ''}></label>
+   <label style="grid-template-columns:auto 1fr">Classic HUD (flat panels instead of the in-world HUD)<input type="checkbox" data-hud ${s.hud === 'classic' ? 'checked' : ''}></label>
    <label style="grid-template-columns:auto 1fr">Shadows (reload to apply)<input type="checkbox" data-shadows ${s.shadows !== false ? 'checked' : ''}></label></div>`;
   parent.appendChild(w);
   const save = () => { localStorage.setItem('bnr_settings', JSON.stringify(s)); opt.onChange && opt.onChange(Object.assign({}, s)); };
@@ -59,6 +60,7 @@ export function openSettings(parent, opt) {
   w.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { s.lang = b.dataset.lang; w.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); save(); if (globalThis.I18N) I18N.set(s.lang); });   /* SPEC I18N1 */
   w.querySelector('[data-hints]').onchange = e => { s.hints = e.target.checked; save(); };
   w.querySelector('[data-shadows]').onchange = e => { s.shadows = e.target.checked; save(); };
+  w.querySelector('[data-hud]').onchange = e => { s.hud = e.target.checked ? 'classic' : 'world'; save(); };   /* SPEC v11 DG1 */
   w.querySelector('[data-cb]').onchange = e => { s.cb = e.target.checked; save(); };
   const close = () => { w.remove(); opt.onClose && opt.onClose(); };
   w.querySelector('[data-x]').onclick = close; w.onclick = e => { if (e.target === w) close(); };

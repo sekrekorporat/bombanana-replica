@@ -280,7 +280,9 @@ def v7(browser):
 
 def v8(browser):
     """SPEC v8: J30 bare-screen HUD on desktop + Mute's binder."""
-    p = new_page(browser, 1280, 800); solo_start(p)
+    p = new_page(browser, 1280, 800)
+    p.add_init_script("try{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='classic';localStorage.setItem('bnr_settings',JSON.stringify(s));}catch(e){}")   # v11: this journey checks the classic (v10) HUD, still a setting
+    solo_start(p)
     p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'&&document.getElementById('game').classList.contains('o3d')", timeout=8000); settle(p)
     m = p.evaluate("""()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];};
       const pe=s=>getComputedStyle(document.querySelector(s)).pointerEvents;const c=Bomb3D.renderer.domElement.getBoundingClientRect();
@@ -351,6 +353,7 @@ def v9(browser):
 def ui1(browser):
     """SPEC v10 UI1 (William msg 33731): no overlapping / clipped HUD parts."""
     p = new_page(browser, 1280, 800)
+    p.add_init_script("try{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='classic';localStorage.setItem('bnr_settings',JSON.stringify(s));}catch(e){}")   # v11: this journey checks the classic (v10) HUD, still a setting
     solo_start(p, custom={'time': 600, 'count': 8, 'types': ['cable', 'calculator', 'direction', 'colorslider', 'symbol', 'piano', 'monkey', 'morse'], 'strikes': 9, 'haz': {}, 'speedup': False})
     p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'&&document.getElementById('game').classList.contains('o3d')", timeout=8000); settle(p)
     names = p.evaluate("()=>[...document.querySelectorAll('#avatars .avn')].map(e=>e.textContent)")
@@ -366,6 +369,94 @@ def ui1(browser):
     fit = p.evaluate("()=>{const m=document.getElementById('main').getBoundingClientRect();const cs=[...document.querySelectorAll('#main canvas.mod2d')].map(c=>c.getBoundingClientRect());return {n:cs.length,ok:cs.every(r=>r.bottom<=m.bottom+1&&r.right<=m.right+1),min:Math.min(...cs.map(r=>r.width))}}")
     check('J37 UI1 2D board: every module fits on screen (no clipped bottom row)', fit['n'] == 8 and fit['ok'] and fit['min'] >= 150, fit)
     p.context.close()
+
+def v11(browser):
+    """SPEC v11 DG (Full 3D, release 1): in-world HUD. J38 DG1 bare scene, J39 DG2 clocks on the case, J40 DG3 name plates,
+    J41 DG4 speech bubbles, J42 DG5 dock + chat line + classic setting. Desktop and a 390x844 phone."""
+    HS = "()=>Bomb3D.hud.state()"
+    box = """s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return getComputedStyle(e).display==='none'||r.width<1?null:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];}"""
+    def role(p, r):
+        p.click(f'#solobar button[data-role="{r}"]'); p.wait_for_function("r=>Bomb3D.role===r&&(r==='mute'||BN.Board.role===r)", arg=r, timeout=10000); settle(p)
+    for (w, h, tag) in ((1280, 800, 'desktop'), (390, 844, 'phone')):
+        p = new_page(browser, w, h); solo_start(p)
+        role(p, 'deaf'); p.wait_for_function("()=>document.getElementById('game').classList.contains('dg')", timeout=8000); settle(p)
+        m = p.evaluate("""()=>{const vis=s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect();return getComputedStyle(e).display!=='none'&&r.width>0&&r.height>0;};
+          const c=Bomb3D.renderer.domElement.getBoundingClientRect();const T=Bomb3D.renderer.domElement.ownerDocument.defaultView;
+          const pts=[];for(let i=0;i<BN.C.S.mods.length;i++){const q=Bomb3D.project(i,256,256);pts.push(q?[Math.round(q[0]),Math.round(q[1])]:null);}
+          const l=Bomb3D.case.lcd.mesh.getWorldPosition(Bomb3D.camera.position.clone()).project(Bomb3D.camera);
+          return {canvas:[c.left,c.top,c.width,c.height].map(Math.round),vw:innerWidth,vh:innerHeight,flat:['#top','#gest','#chatlog','#chatform','.b3hint'].filter(vis),docH:document.documentElement.scrollHeight,pts,lcd:[+l.x.toFixed(2),+l.y.toFixed(2)],fov:Math.round(Bomb3D.camera.fov)};}""")
+        check(f'J38 DG1 {tag}: the 3D scene fills the whole window', m['canvas'] == [0, 0, m['vw'], m['vh']] and m['docH'] <= m['vh'], m)
+        check(f'J38 DG1 {tag}: no flat panel is shown (top card, gesture strip, chat log, chat line)', m['flat'] == [], m['flat'])
+        check(f'J38 DG1 {tag}: from the seat every module and the lid LCD are on screen', all(q and 0 < q[0] < m['vw'] and 0 < q[1] < m['vh'] for q in m['pts']) and abs(m['lcd'][0]) < 0.95 and abs(m['lcd'][1]) < 0.95, m)
+        # DG2 clocks
+        c = p.evaluate("()=>{const h=Bomb3D.hud.state();const t=document.getElementById('timer').textContent.split(':');return {h,timer:(+t[0])*60+(+t[1]),mods:BN.C.S.mods.length,lvl:BN.C.S.levelName};}")
+        ck = c['h']['clock'].split(' ')[0].split(':'); secs = int(ck[0]) * 60 + int(ck[1]) if len(ck) == 2 and ck[1].isdigit() else -99
+        check(f'J39 DG2 {tag}: a bay clock above every module shows the running time and the strikes', c['h']['bays'] == c['mods'] == c['h']['bayTotal'] and abs(secs - c['timer']) <= 2 and c['h']['clock'].endswith('✖0/3'), c['h'])
+        check(f'J39 DG2 {tag}: the lid LCD carries the level name', c['h']['level'] == c['lvl'] and len(c['lvl']) > 2, (c['h']['level'], c['lvl']))
+        p.evaluate("()=>{BN.Host.S.strikes=2;BN.Host.state();}")
+        try: p.wait_for_function("()=>Bomb3D.hud.clockTxt.endsWith('✖2/3')", timeout=6000); ok = True
+        except Exception: ok = False
+        check(f'J39 DG2 {tag}: a strike shows on the bay clocks', ok, p.evaluate("()=>Bomb3D.hud.clockTxt"))
+        # DG3 plates
+        pl = p.evaluate(HS)['plates']
+        check(f'J40 DG3 {tag}: the other two monkeys carry name plates, your own is not shown', 'Blind' in pl['blind']['text'] and pl['blind']['visible'] and 'Mute' in pl['mute']['text'] and pl['mute']['visible'] and not pl['deaf']['visible'] and pl['blind']['w'] > 1, pl)
+        # DG4 bubbles (solo: the real chat path gives an own bubble; other speakers are covered online in e2e.py J4)
+        p.evaluate("()=>{Bomb3D.hud.say('blind','hello there',{kind:'text'});Bomb3D.hud.say('mute','x',{kind:'muffled'});}"); p.wait_for_timeout(400)
+        st = p.evaluate(HS)
+        bb = {b['role']: b for b in st['bubbles']}
+        check(f'J41 DG4 {tag}: bubbles sit over their speakers, fully on screen', len(st['bubbles']) == 2 and all(b['inside'] for b in st['bubbles']) and bb['blind']['text'] == 'hello there' and bb['mute']['kind'] == 'muffled' and bb['mute']['text'] == '', st['bubbles'])
+        p.evaluate("()=>Bomb3D.focusOn(1,true)"); p.wait_for_timeout(300); p.evaluate("()=>Bomb3D.frame(true)"); p.wait_for_timeout(200)
+        st = p.evaluate(HS)
+        check(f'J41 DG4 {tag}: leaned in, the bubbles are pinned to the top edge and stay on screen', len(st['bubbles']) == 2 and all(b['inside'] and b['pinned'] and b['box'][1] < (70 if tag == 'phone' else 30) for b in st['bubbles']), st['bubbles'])
+        try: p.wait_for_function("()=>Bomb3D.hud.state().bubbles.length===0", timeout=9000); ok = True
+        except Exception: ok = False
+        check(f'J41 DG4 {tag}: bubbles go away by themselves', ok, p.evaluate(HS)['bubbles'])
+        p.evaluate("()=>Bomb3D.overview()"); settle(p)
+        # DG5 dock + chat line
+        d = p.evaluate("""()=>{const B=%s;const ids=['#btnMenu','#btnView','#btnSound','#btnChat','#btnEmote'];const o={};for(const i of ids)o[i]=B(i);o.pad=B('.avui .lookpad');o.ui=B('.b3ui');o.solo=B('#solobar');return o;}""" % box)
+        btn = [d[k] for k in ('#btnMenu', '#btnView', '#btnSound', '#btnChat', '#btnEmote')]
+        def hit(a, b): return a and b and a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+        clash = [(i, j) for i in range(5) for j in range(i + 1, 5) if hit(btn[i], btn[j])] + [k for k in ('pad', 'ui', 'solo') for b in btn if hit(d[k], b)] + [k for k in ('ui', 'solo') if hit(d['pad'], d[k])] + (['ui/solo'] if hit(d['ui'], d['solo']) else [])
+        inside = all(b and b[2] >= 40 and b[3] >= 40 and b[0] >= 0 and b[1] >= 0 and b[0] + b[2] <= w and b[1] + b[3] <= h for b in btn)
+        check(f'J42 DG5 {tag}: dock = 5 round buttons (≥40 px) on screen, nothing overlaps them, the look pad or flip', inside and not clash, (d, clash))
+        if tag == 'phone': check('J42 DG5 phone: the dock is a column on the right edge, the look pad is on the left', all(b[0] > w - 80 for b in btn) and d['pad'][0] < 60, d)
+        else: check('J42 DG5 desktop: the dock is a row along the bottom right', all(b[1] > h - 90 and b[0] > w / 2 for b in btn), d)
+        p.keyboard.press('t')
+        try: p.wait_for_function("()=>document.activeElement&&document.activeElement.id==='chatin'&&document.getElementById('game').classList.contains('chatopen')", timeout=4000); ok = True
+        except Exception: ok = False
+        check(f'J42 DG5 {tag}: T opens the chat line with the cursor in it', ok)
+        p.keyboard.type('red blue red'); p.keyboard.press('Enter'); p.wait_for_timeout(500)
+        st = p.evaluate("()=>({h:Bomb3D.hud.state(),open:document.getElementById('game').classList.contains('chatopen'),last:BN.C.chat[BN.C.chat.length-1]})")
+        own = [b for b in st['h']['bubbles'] if b['kind'] == 'own']
+        check(f'J42/J41 {tag}: Enter sends the line, closes the chat line, and your own bubble shows at the bottom', (not st['open']) and st['last'] and st['last'].get('text') == 'red blue red' and len(own) == 1 and own[0]['text'] == 'red blue red' and own[0]['inside'] and own[0]['box'][1] > h * 0.5, (st['open'], st['last'], own))
+        p.click('#btnChat'); p.wait_for_timeout(250); a = p.is_visible('#chatin'); p.keyboard.press('Escape'); p.wait_for_timeout(250); b2 = p.is_visible('#chatin')
+        check(f'J42 DG5 {tag}: 💬 opens the chat line, Esc closes it', a and not b2, (a, b2))
+        # Blind: no digits, no plates; a module press still works through the bare scene
+        role(p, 'blind'); st = p.evaluate(HS)
+        check(f'J39/J40 {tag}: Blind gets no bay clocks, no LCD label and no name plates', st['bays'] == 0 and st['clock'] == '' and st['level'] == '' and not any(v['visible'] for v in st['plates'].values()), st)
+        p.evaluate("()=>{BN.Host.S.strikes=0;BN.Host.state();}"); p.wait_for_function("()=>BN.C.S.strikes===0", timeout=5000)   # a wrong press must not be strike 3 (boom overlay)
+        before = p.evaluate("()=>JSON.stringify(BN.C.S.mods[0])+BN.C.S.strikes")
+        pt = p.evaluate("()=>{const r=BN.Board.regions[0].find(x=>x.id&&!/^led/.test(x.id));const q=BN.Board.where(0,r.id);return q;}"); settle(p)
+        pt = p.evaluate("()=>{const r=BN.Board.regions[0].find(x=>x.id&&!/^led/.test(x.id));return BN.Board.where(0,r.id);}")
+        p.mouse.click(pt['x'], pt['y'])
+        try: p.wait_for_function("b=>JSON.stringify(BN.C.S.mods[0])+BN.C.S.strikes!==b", arg=before, timeout=5000); ok = True
+        except Exception: ok = False
+        check(f'J42 DG5 {tag}: a module press still works in the bare scene (Blind)', ok, pt)
+        # classic HUD setting
+        p.evaluate("()=>{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='classic';localStorage.setItem('bnr_settings',JSON.stringify(s));applySettings(s);}"); p.wait_for_timeout(500)
+        role(p, 'deaf')
+        cl = p.evaluate("()=>({dg:document.getElementById('game').classList.contains('dg'),top:!!(%s)('#top'),on:Bomb3D.hud.on,bays:Bomb3D.hud.state().bays,chat:!!(%s)('#chatform')})" % (box, box))
+        check(f'J42 DG1 {tag}: Settings → Classic HUD brings the flat panels back and removes the world HUD', cl == {'dg': False, 'top': True, 'on': False, 'bays': 0, 'chat': True}, cl)
+        p.evaluate("()=>{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='world';localStorage.setItem('bnr_settings',JSON.stringify(s));applySettings(s);}")
+        try: p.wait_for_function("()=>document.getElementById('game').classList.contains('dg')&&Bomb3D.hud.on", timeout=4000); ok = True
+        except Exception: ok = False
+        check(f'J42 DG1 {tag}: switching back restores the in-world HUD', ok)
+        if tag == 'desktop':
+            role(p, 'mute'); p.wait_for_timeout(1200)   # the view switch itself wipes the old viewer's bubbles
+            p.evaluate("()=>Bomb3D.hud.say('blind','to the mute',{kind:'text'})"); p.wait_for_timeout(300)
+            mm = p.evaluate("()=>({dg:document.getElementById('game').classList.contains('dg'),man:!!document.querySelector('#main .manual'),h:Bomb3D.hud.state()})")
+            check('J38/J41 Mute keeps the manual page (until the 3D book) but sees plates and bubbles in its van cam', (not mm['dg']) and mm['man'] and mm['h']['on'] and mm['h']['plates']['blind']['visible'] and len(mm['h']['bubbles']) == 1 and mm['h']['bubbles'][0]['inside'], mm)
+        p.context.close()
 
 def v10(browser):
     """J34-J36: public rooms, host migration, Metered relay (SPEC v10)."""
@@ -419,11 +510,14 @@ def v10(browser):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
+    ONLY11 = '--only-v11' in sys.argv
+    if ONLY11: v11(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v10' not in sys.argv: solo(b)
     if '--only-v10' not in sys.argv: v7(b)
     if '--only-v10' not in sys.argv: v8(b)
     if '--only-v10' not in sys.argv: v9(b)
     if '--only-v10' not in sys.argv or '--ui1' in sys.argv: ui1(b)
+    if '--only-v10' not in sys.argv or '--v11' in sys.argv: v11(b)
     if ONLINE and '--only-v10' not in sys.argv: online(b)
     if ONLINE and '--no-v10' not in sys.argv: v10(b)
     b.close()
