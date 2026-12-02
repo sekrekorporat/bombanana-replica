@@ -145,7 +145,7 @@ const Host={players:{},L:null,S:null,loop:null,last:0,lastBeat:0,nextHaz:0,solo:
 /* ===================== CLIENT ===================== */
 const C={fxLog:[],id:null,L:null,S:null,base:null,offset:0,role:null,page:'intro',pointMode:false,chat:[],gest:[],points:[],holding:null,
   lastSec:null,haz:new Set(),bombKey:null};
-window.BN={C,Host,get Board(){return Board;}};
+window.BN={C,Host,get Board(){return Board;},chatOpen:v=>chatOpen(v),hudDg:()=>hudDg()};
 
 function myRole(){if(C.L&&C.L.solo)return C.role||'blind';const me=C.L&&C.L.players.find(p=>p.id===C.id);return me?me.role:null;}
 
@@ -307,9 +307,26 @@ function renderGame(){
   $('#btnPoint').classList.toggle('hidden',role!=='blind');$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';
   $('#solobar').classList.toggle('hidden',!(C.L&&C.L.solo));
   for(const b of document.querySelectorAll('#solobar button'))b.classList.toggle('on',b.dataset.role===role);
-  renderChat();renderGest();Voice.ui();
+  renderChat();renderGest();Voice.ui();hudSync();
   if(S.phase==='won'||S.phase==='boom')showResult();else closeOverlay(true);
 }
+/* SPEC v11 DG1/DG5: the in-world HUD. `dg` = bare scene for Blind and Deaf in 3D on every screen size (Mute keeps the v10 page until the
+   3D book, but gets plates + bubbles in its van cam). Settings -> Classic HUD or ?hud=classic brings the v10 layout back. */
+function hudWorld(){let q='';try{q=new URLSearchParams(location.search).get('hud')||'';}catch(e){}if(q==='classic')return false;if(q==='world')return true;let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}return st.hud!=='classic';}
+function hudDg(){return Board.is3d()&&myRole()!=='mute'&&hudWorld();}
+function chatOpen(v){const g=$('#game');C.chatOpen=!!v&&hudDg()&&!$('#chatform').classList.contains('hidden');g.classList.toggle('chatopen',C.chatOpen);const b=$('#btnChat');if(b)b.classList.toggle('on',C.chatOpen);const i=$('#chatin');if(C.chatOpen){try{i.focus({preventScroll:true});}catch(e){i.focus();}}else if(document.activeElement===i)i.blur();return C.chatOpen;}
+function dockIcons(){for(const b of document.querySelectorAll('#controls button')){const t=(b.textContent||'').trim();const ico=t.split(/\s+/)[0]||'';if(b.dataset.ico!==ico)b.dataset.ico=ico;const two=/\s/.test(t);if(b.classList.contains('ico')!==two)b.classList.toggle('ico',two);}}
+function hudSync(){
+  const g=$('#game'),S=C.S,L=C.L,role=myRole();if(!S)return;const dg=hudDg();const T=s=>{try{return window.I18N&&I18N.t?I18N.t(s):s;}catch(e){return s;}};
+  g.classList.toggle('dg',dg);g.classList.toggle('lean',Board.is3d()&&!!window.Bomb3D&&Bomb3D.focus>=0);if(!dg)C.chatOpen=false;g.classList.toggle('chatopen',!!C.chatOpen);
+  const canType=role==='blind'||role==='deaf';const bc=$('#btnChat');if(bc){bc.classList.toggle('hidden',!(dg&&canType));bc.classList.toggle('on',!!C.chatOpen);}
+  dockIcons();
+  if(window.Bomb3D&&Bomb3D.hud&&Bomb3D.ok){const names={};for(const r of ROLE_KEYS){const p=L&&L.players.find(x=>x.role===r);names[r]=L&&L.solo?T(ROLES[r].short):(p?p.name:'');}
+    Bomb3D.hud.setInfo({on:hudWorld()&&(Board.is3d()||role==='mute'),names,level:role==='blind'?'':T(String(S.levelName||''))});}
+}
+function hudChat(m){const role=myRole();const hud=window.Bomb3D&&Bomb3D.hud;if(!hud||!hud.on||!Board.is3d()||role==='mute')return;   /* Mute keeps the chat log until its view is full-screen too (v12): bubbles would cover the monkeys in the small van cam */
+  const own=m.from===role,canRead=role!=='deaf'||m.from==='deaf',alarm=C.haz.has('alarm');
+  hud.say(m.from,m.text,{kind:own?'own':(alarm||!canRead?'muffled':'text'),name:m.name,blind:role==='blind'});}
 function renderChat(){
   const role=myRole();const alarm=C.haz.has('alarm');
   let h='';
@@ -349,8 +366,8 @@ function onFx(m){
       if(C.L&&C.L.solo){C.role=ROLE_KEYS[(ROLE_KEYS.indexOf(C.role||'blind')+1)%3];Net.send({t:'pickRole',role:C.role});}
       const r=myRole();SFX.tone(392,0.12,'square',0.07);SFX.tone(587,0.12,'square',0.07,0,0.12);SFX.tone(880,0.2,'square',0.07,0,0.24);flash('strike');
       toast('🔀 ROLE SWAP! You are now '+(r?ROLES[r].emo+' '+ROLES[r].name:'?'),5000);renderGame();break;}
-    case 'sys':C.chat.push({sys:1,text:m.text});renderChat();break;
-    case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();
+    case 'sys':C.chat.push({sys:1,text:m.text});renderChat();if(hudDg())toast(m.text,3500);break;
+    case 'chat':C.chat.push({from:m.from,name:m.name,text:m.text});if(!C.haz.has('alarm'))SFX.pop();renderChat();hudChat(m);
       bubble(m.from,role==='deaf'&&m.from!=='deaf'?'🗯️':'💬');break;
     case 'emote':{
       const solo=C.L&&C.L.solo;
@@ -404,7 +421,7 @@ function applyHazards(force){
   const alarmChanged=act.has('alarm')!==C.haz.has('alarm');
   Voice.setAlarm(act.has('alarm'));
   if(window.Bomb3D&&Bomb3D.ok&&Bomb3D.setPower)Bomb3D.setPower(!act.has('outage'));   // SPEC V9
-  C.haz=act;g.classList.toggle('outage',act.has('outage'));g.classList.toggle('o3d',Board.is3d()&&myRole()!=='mute');g.classList.toggle('alarm',act.has('alarm'));
+  C.haz=act;g.classList.toggle('outage',act.has('outage'));g.classList.toggle('o3d',Board.is3d()&&myRole()!=='mute');g.classList.toggle('dg',hudDg());g.classList.toggle('alarm',act.has('alarm'));
   for(const el of document.querySelectorAll('.mod'))el.classList.toggle('smoked',+el.dataset.mod===smokeMod&&myRole()!=='mute');
   if(alarmChanged&&!force)renderChat();
 }
@@ -451,7 +468,11 @@ function initGameInput(){
   main.addEventListener('contextmenu',e=>e.preventDefault());
   // a tap that ends the game must not land on the result buttons that pop up under the finger
   $('#overlay').addEventListener('click',e=>{if(Date.now()-(+$('#overlay').dataset.at||0)<350){e.stopPropagation();e.preventDefault();}},true);
-  $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatin');if(C.haz.has('alarm')){toast('🚨 Too loud!');return;}if(i.value.trim())Net.send({t:'chat',text:i.value});i.value='';};
+  $('#chatform').onsubmit=e=>{e.preventDefault();const i=$('#chatin');if(C.haz.has('alarm')){toast('🚨 Too loud!');return;}if(i.value.trim())Net.send({t:'chat',text:i.value});i.value='';if(C.chatOpen)chatOpen(false);};
+  $('#btnChat').onclick=()=>chatOpen(!C.chatOpen);
+  $('#chatin').addEventListener('keydown',e=>{if(e.key==='Escape'&&C.chatOpen){e.preventDefault();chatOpen(false);}});
+  window.addEventListener('keydown',e=>{const tg=document.activeElement?document.activeElement.tagName:'';if((e.key==='t'||e.key==='T'||(e.key==='Enter'&&!/BUTTON|SELECT|A/.test(tg)))&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&C.S&&C.S.phase==='play'&&hudDg()&&!C.chatOpen&&!/INPUT|TEXTAREA/.test(tg)&&!$('#game').classList.contains('hidden')&&$('#overlay').classList.contains('hidden')&&!$('#chatform').classList.contains('hidden')){e.preventDefault();chatOpen(true);}});
+  new MutationObserver(dockIcons).observe($('#controls'),{subtree:true,childList:true,characterData:true});
   $('#btnPoint').onclick=()=>{C.pointMode=!C.pointMode;$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';toast(C.pointMode?'✋ Feel mode: taps only touch (read Braille, listen) without pressing':'👆 Press mode');};
   $('#btnView').onclick=()=>{Board.setPref(Board.is3d()?'2d':'3d');if(C.S)renderGame();};
   window.addEventListener('resize',()=>{if(Board.is3d())Bomb3D.resize();});
@@ -465,7 +486,7 @@ function initGameInput(){
   $('#btnSound').onclick=()=>{SFX.init();SFX.on=!SFX.on;$('#btnSound').textContent=SFX.on?'🔊':'🔇';if(SFX.on&&C.S&&C.S.phase==='play'){SFX.music.start();SFX.amb(true);}else{SFX.music.stop();SFX.amb(false);}};
 }
 /* SPEC L3: settings apply live (volumes, look speed, key hints) */
-function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);
+function applySettings(s){if(!s)return;globalThis.BN_CB=!!s.cb;if(C.S&&!$('#game').classList.contains('hidden')){try{hudSync();}catch(e){}}SFX.init();for(const k of ['master','sfx','music'])if(typeof s[k]==='number')SFX.setVol(k,s[k]);if(window.Bomb3D)Bomb3D.sens=+s.sens||1;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);
   if(window.Voice){Voice.vol=s.voice==null?1:Math.max(0,Math.min(1,+s.voice));if(Voice.applyMute)Voice.applyMute();}}
 function openSettings(){if(window.Parts)Parts.openSettings(document.body,{onChange:applySettings});}
 window.addEventListener('parts-ready',()=>{try{const s=Parts.loadSettings();globalThis.BN_CB=!!s.cb;if(window.Bomb3D)Bomb3D.sens=+s.sens||1;if(window.Voice)Voice.vol=s.voice==null?1:+s.voice;const kh=$('#keyhints');if(kh)kh.classList.toggle('hidden',s.hints===false);document.body.classList.toggle('nohints',s.hints===false);}catch(e){}});

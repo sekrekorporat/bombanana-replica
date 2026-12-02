@@ -140,7 +140,8 @@ def solo_tests(browser):
     before = S(p, 'JSON.stringify(S.mods[0])')
     click_el(p, 0, 'c0')
     check("J3 Deaf can't touch the bomb (tap does nothing)", S(p, 'JSON.stringify(S.mods[0])') == before and 'Only the Blind' in p.inner_text('#toasts'))
-    check('J3 Deaf has chat input', p.is_visible('#chatin'))
+    p.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); p.wait_for_timeout(150)   # v11 DG5: the chat line opens on demand
+    check('J3 Deaf has chat input', p.is_visible('#chatin')); p.evaluate("()=>BN.chatOpen&&BN.chatOpen(false)")
     p.screenshot(path=f'{SHOTS}/j3_deaf.png')
     view(p, 'mute')
     check('J3/V5 Mute sees the manual + van cam, never the bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('#main canvas').count() == p.locator('#mute3d canvas').count() == 1
@@ -159,7 +160,7 @@ def solo_tests(browser):
     check('J8 switching back to Mute shows the gestures again', p.locator('#gest .gi').count() >= 2 and p.is_visible('#gest'))
     view(p, 'blind')
     check('J8 solo has no voice button', not p.is_visible('#btnMic'))
-    p.fill('#chatin', 'what colour is cable one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
+    p.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); p.fill('#chatin', 'what colour is cable one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
     view(p, 'deaf')
     check('R3 Deaf cannot read Blind chat', 'muffled' in p.inner_text('#chatlog') and 'cable one' not in p.inner_text('#chatlog'))
     view(p, 'mute')
@@ -301,7 +302,9 @@ def online_tests(browser):
     check('J4 R5 Blind hovers a module part -> Deaf sees the hand', D.evaluate("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)"))
     D.evaluate("()=>Net.send({t:'point',mod:1,el:'x'})"); B.wait_for_timeout(500)
     check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))
-    B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
+    B.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
+    hb = [P_.evaluate("()=>(window.Bomb3D&&Bomb3D.hud?Bomb3D.hud.state().bubbles:[]).map(b=>[b.role,b.kind,b.text])") for P_ in (B, M, D)]
+    check('J4 DG4 the chat line is a speech bubble: own for Blind, a scribble over Blind for Deaf; Mute keeps the chat log (no bubble in the small van cam)', ['blind', 'own', 'banana time'] in hb[0] and hb[1] == [] and ['blind', 'muffled', ''] in hb[2], hb)
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't read it", 'banana time' not in D.inner_text('#chatlog') and 'muffled' in D.inner_text('#chatlog'))
     gest(M, 'n4'); D.wait_for_timeout(800)
@@ -373,7 +376,7 @@ def voice_tests(h, B, M, D):
     D.evaluate("()=>{window.__gum=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(Object.assign(new Error('denied'),{name:'NotAllowedError'}))}")
     D.click('#btnMic'); D.wait_for_timeout(500)
     check('J7 R7b mic denied -> notice, still off', 'mic' in D.inner_text('#toasts').lower() and not vdbg(D)['micOn'], D.inner_text('#toasts'))
-    D.fill('#chatin', 'still typing'); D.press('#chatin', 'Enter'); M.wait_for_timeout(600)
+    D.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); D.fill('#chatin', 'still typing'); D.press('#chatin', 'Enter'); M.wait_for_timeout(600)
     check('J7 R7b chat still works after mic denied', 'still typing' in M.inner_text('#chatlog'))
     D.evaluate("()=>{navigator.mediaDevices.getUserMedia=window.__gum}")
     for pg in (B, D):

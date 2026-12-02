@@ -1,19 +1,56 @@
-# BOMBANANA handoff — 2 Dec ~04:00 (job for William, after msg 33731)
+# BOMBANANA handoff — Full 3D, after job 1 (2 Dec 2026, started 09:25)
 
-## Live: v10 (main 5bdcec2, Pages ?v=v10, pushed 03:54)
-- UI1 overlap fixes (SPEC "v10 UI1"): key legend in the 3D bar, no empty overlay boxes (chat/gestures fade 15 s), strikes "✖ n/max",
-  solo chips name the role, 2D board fits (Board.fit2d), Blind's hand = dashed ring, NO PEELING poster on the windscreen,
-  desktop Mute = van cam | manual side by side (wider FOV so both monkeys show, 🎥/👀 bottom-left), phone rows no wrap.
-- MM1 public rooms + quick join, NET5 host migration + NET5a heartbeat watchdog (J35 passes now), NET3 Metered TURN default.
-- Suites on 127.0.0.1:8791 (v10b): new 84/85, solo 65/65, online 51/51, touch ALL OK, avatars 40/40.
-  Only fail: J36 relay candidate — Metered TURN from this datacenter gave relay candidates 1 of 3 probes (network; credentials load fine).
-- Eye check: /work/bombanana_research/shot_eye.py + eye_sheet.sh; shots in /work/bn_eye/{base,r1,r2,r3,live}.
+Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance checks) and /work/bombanana_research/RESEARCH_3D.md
+(sources; no need to redo the research). Skill: bombanana-game.
 
-## Not done / next
-1. G1 textured monkeys: opt-in only (?skin=fur). The fur hide works now (mesh tag), but role props (red ring/headphones,
-   blindfold) float above the smaller textured head and the white gloves sit at the rig wrists, not on the model's hands.
-   Fix idea: each frame in Skin.sync move rig.head (props) to the model's b_Head world position and the gloves to b_*_Hand.
-   Then flip skin auto back on for real GPUs (skin3d.js want()).
-2. Transient things that still cover a bit: the floating chat log (top-left, fades 15 s) can cover a neighbour module in zoom;
-   the gesture bubble pops over a player chip for ~2 s (by design, like the real game).
-3. v11 (if asked): MAYDAY tables + 2-player fan variant (label "our reconstruction"/"fan variant").
+## Who decided what (2 Dec, 🤖 Sekre topic)
+- sean 33818 asked for full 3D; William 33820 "ok full 3d… take your time"; Parvez 33821 "i approve".
+- sean 33824: replace every flat element, look at hosting limits. sean 33825: models must not be a low-poly copy.
+- Parvez 33847 asked for ray tracing, then 33860 "sure no ray tracing but can you make the graphics good" → ray tracing is OUT.
+- sean 33855: summarise the plan, consult the managers, give status updates → plan posted as msg 33856 (edit THAT message for status,
+  no new posts). William 33859 "ok plan".
+- William 33864: without ray tracing the bot can judge the look itself from software renders (`?hq=1&shadows=1`). Only frame rate
+  on real phones needs a human.
+
+## v11 (this job): DG in-world HUD — see SPEC "v11 DG"
+- New file hud3d.js (`Bomb3D.hud`): bay clocks above every module, name plates (reuses each monkey's tag sprite), speech bubbles
+  (screen-constant size, pinned to the edge when the speaker is out of view / you lean in, scribble for Deaf + alarm, own line at the
+  bottom), `state()` for tests. Hooks itself into Bomb3D.init/timer/frame; app.js calls `hud.setInfo()` in hudSync() and `hud.say()` in hudChat().
+- app.js: hudWorld()/hudDg()/hudSync()/chatOpen()/dockIcons(); class `dg` on #game = bare scene (Blind + Deaf, every screen size);
+  `chatopen` = chat line shown; T/Enter/💬 open it, Esc/send close it. BN.chatOpen(v) for tests.
+- style.css (end of file): `#game.dg …` dock, chat line, solobar pill, b3ui float; portrait-phone column.
+- view3d.js resize(): aspect < 0.75 widens the lens (max 76°) instead of backing the camera out of the van.
+- briefcase.js: LCD shows the level name under the X row (`Bomb3D.lcdLabel`).
+- screens.js: Settings → "Classic HUD"; `?hud=classic|world`.
+- tests: e2e_new.py v11() = J38–J42 (desktop + 390×844), `--only-v11` runs just these; v8()/ui1() now force the classic HUD;
+  e2e.py opens the chat line with BN.chatOpen(true) before typing and checks the bubbles online (J4 DG4).
+- /work/bombanana_research/shot_eye.py: settle() + bubbles() before shots, chat-open shot, `--land` adds 844×390.
+
+## Release state of v11
+- Suites on 127.0.0.1:8795 (final code, 10:18–10:29): new 125/126 (only J36 = Metered relay candidate from this datacenter, the
+  known network flake), solo 65/65, online 52/52, touch ALL OK, avatars 40/40, core 32/32.
+- Eye check: /work/bn_eye/v11e (desktop 1280×800, phone 390×844, landscape 844×390 with `--land`). Found and fixed on the way:
+  camera outside the van on tall phones, bubbles over modules on phone-sized views, own-line bubble on the case, bubbles covering
+  the monkeys in Mute's van cam, ghost bubbles after a solo view switch, solo pill on the zoomed module (short landscape), oval Gesture button.
+- Mute gets NO bubbles in v11 (hudChat returns for Mute); it keeps the chat log. Re-enable when Mute is full-screen (v12).
+- First gesture after the wheel closes stalls ~1.5 s on SwiftShader (v10 too; not shader compile: renderer.compile() pre-warm did
+  not help). Look at it in v14 on a real device; e2e_new C7a retries the gesture once.
+- For v12: three r170 CSS3DRenderer.js is already downloaded to /work/bombanana_research/proto/v12/ (MIT; change its
+  `from 'three'` import to './three.module.min.js' when vendoring).
+
+## Next jobs (order approved by William)
+1. v12 BK — Mute in the van. Design (RESEARCH_3D §1): vendor three.js r170 `examples/jsm/renderers/CSS3DRenderer.js` (MIT; fix its
+   import path to ./three.module.min.js like vendor/FBXLoader.js), lay the existing manual DOM page (manualHTML) on a 3D binder that
+   lies on the felt in front of the Mute seat; CSS3D layer above the canvas with pointer events only on the page; WebGL binder shows
+   a plain page when not leaned in; tap = focus pose (reuse focusOn pattern: target along the page normal), tabs/arrows/swipe flip
+   (Avatars3D.turnPage() already animates the loose page + pose `pg`); own gesture → page fades to 35 %. Kitchen-timer prop next to
+   the book carries Mute's time (bay-clock texture can be reused: hud3d clockTex). Then `dg` for Mute too and remove the stacked page.
+   Start moving dock buttons onto props: van.js already has `props` + `interact()` (radio, banana box): radio = sound toggle.
+2. v13 ART — not low-poly, good graphics, NO ray tracing (see SPEC row). Judge with `?hq=1&shadows=1` shots yourself.
+3. v14 FEEL + PERF.
+Leftovers from v10 HANDOFF: skinned monkey props/gloves on bones (now part of v13); MAYDAY tables + 2-player variant only if asked.
+
+## Known v11 limits (not bugs)
+- Mute still has the v10 page layout (gets plates + bubbles in the van cam).
+- Bubbles and the own-line bubble can cover part of a neighbouring module for 2–9 s (never the leaned-in module on wide screens).
+- Solo "view as" pill sits at the top on phones (bubbles keep 58 px clear of it).
