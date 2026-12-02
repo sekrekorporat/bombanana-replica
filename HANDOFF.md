@@ -23,6 +23,22 @@
 - Tests: e2e_new.py v12() = J43–J50 on 1280×800, 390×844 (touch), 844×390 (touch) + zh; `--only-v12`. e2e.py J3 leans in before tapping a
   tab; e2e_avatars J16 accepts the full-screen book view. shot_eye.py now adds `<tag>_mutelean.png` / `_muteflip.png` (backup shot_eye.v11.bak).
 
+## Release state of v12
+- LIVE: main df4a836 (`?v=v12`), pushed 2 Dec 13:07, Pages live 13:08.
+- Local (127.0.0.1:8796, final code): new 178/179 (only J36 = Metered relay from this datacenter), solo 65/65, online 52/52, touch ALL OK,
+  avatars 40/40, core 32/32. Fixed on the way: J32/J8/J4-DG4 expectations (Mute now has bubbles, no flat strip, book flip = fade + 3D page);
+  J12 now waits for the whole 👍 pose (fingers too); J4 R5 waits for Blind's camera to settle before picking the hover point (the Mute
+  host's first book frame is slow on SwiftShader; it failed 3/3 before, main passed). LESSON: I edited served files while a chain ran
+  once (12:27) and had to throw that run away — keep edits for a second worktree.
+- Live suites (13:08–13:19): new 178/179 (J36), solo 65/65, online 52/52 first run, touch ALL OK, avatars 40/40.
+- Eye check: /work/bn_eye/v12a (local, before the fixes) and /work/bn_eye/v12live; sheet script eye_sheet_v12.sh.
+- Known v12 limits: the binder is boxy and flat (v13 look); at the seat a bubble can cover part of the page header for a few seconds on
+  wide screens; on phones the seat-view page is small (tap to read); the others still see only the small binder prop in Mute's hands.
+
+## Next jobs
+1. v13 ART (see SPEC row): not low-poly, CC0 PBR, soft light/shadows, no ray tracing; judge with `?hq=1&shadows=1` shots yourself.
+2. v14 FEEL + PERF (incl. remaining dock buttons as props, first-gesture stall, first lean-in stall on weak devices).
+
 ## Earlier: job 1 (v11, 09:25–11:15)
 
 Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance checks) and /work/bombanana_research/RESEARCH_3D.md
