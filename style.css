@@ -412,3 +412,9 @@ details{text-align:left;margin:8px 0}
 #game.dg.role-mute .b3keys .kchat{display:none}
 /* short landscape screens: leaned in, the module fills the height, so the solo "view as" pill steps aside (lean back to switch) */
 @media (max-height:540px){#game.dg.lean #solobar{display:none}}
+/* v11 DG5: leaned in on a phone-sized screen the module fills the view, so the dock keeps only gesture / feel / chat / mic (the rest comes back
+   when you lean back) and the key legend goes: nothing may sit on the module you work on */
+@media (max-width:699px),(max-height:540px){
+ #game.dg.lean #controls #btnMenu,#game.dg.lean #controls #btnView,#game.dg.lean #controls #btnSound{display:none!important}
+ #game.dg .b3keys{display:none}
+}

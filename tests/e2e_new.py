@@ -412,6 +412,8 @@ def v11(browser):
         p.evaluate("()=>Bomb3D.focusOn(1,true)"); p.wait_for_timeout(300); p.evaluate("()=>Bomb3D.frame(true)"); p.wait_for_timeout(200)
         st = p.evaluate(HS)
         check(f'J41 DG4 {tag}: leaned in, the bubbles are pinned to the top edge and stay on screen', len(st['bubbles']) == 2 and all(b['inside'] and b['pinned'] and b['box'][1] < (70 if tag == 'phone' else 30) for b in st['bubbles']), st['bubbles'])
+        cov = p.evaluate("""()=>{const out=[];for(const [x,y] of [[24,24],[488,24],[24,488],[488,488],[256,488],[488,256]]){const a=Bomb3D.project(1,x,y);const e=document.elementFromPoint(a[0],a[1]);if(!e||!e.classList.contains('c3d'))out.push([x,y,e?(e.id||e.className):null]);}return out;}""")
+        check(f'J42 DG5 {tag}: leaned in, no button or bar sits on the module (every corner of its face reaches the 3D view)', cov == [], cov)
         try: p.wait_for_function("()=>Bomb3D.hud.state().bubbles.length===0", timeout=9000); ok = True
         except Exception: ok = False
         check(f'J41 DG4 {tag}: bubbles go away by themselves', ok, p.evaluate(HS)['bubbles'])
