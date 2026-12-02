@@ -24,7 +24,7 @@
   tab; e2e_avatars J16 accepts the full-screen book view. shot_eye.py now adds `<tag>_mutelean.png` / `_muteflip.png` (backup shot_eye.v11.bak).
 
 ## Release state of v12
-- LIVE: main df4a836 (`?v=v12`), pushed 2 Dec 13:07, Pages live 13:08.
+- LIVE: v12b (`?v=v12b`, e85e016) since 13:30: phone tables in the book use fixed layout + 14 px + a 15 % first column (GREEN/WHITE stay whole, YELLOW and the first header still split on 390 px). Live after v12b: --only-v12 51/51, touch ALL OK. v12 (df4a836) went live 13:08.
 - Local (127.0.0.1:8796, final code): new 178/179 (only J36 = Metered relay from this datacenter), solo 65/65, online 52/52, touch ALL OK,
   avatars 40/40, core 32/32. Fixed on the way: J32/J8/J4-DG4 expectations (Mute now has bubbles, no flat strip, book flip = fade + 3D page);
   J12 now waits for the whole 👍 pose (fingers too); J4 R5 waits for Blind's camera to settle before picking the hover point (the Mute
