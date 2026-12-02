@@ -303,7 +303,9 @@ def online_tests(browser):
     try: B.wait_for_function("()=>Bomb3D.settled()", timeout=8000)   # v12: the camera must be still before we pick the hover point (3 browsers share one CPU; the Mute host's first book frame is slow on SwiftShader)
     except Exception: pass
     pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
-    B.mouse.move(pt['x'], pt['y']); B.mouse.move(pt['x'] + 2, pt['y'] + 1); D.wait_for_timeout(900)
+    B.mouse.move(pt['x'], pt['y']); B.mouse.move(pt['x'] + 2, pt['y'] + 1)
+    try: D.wait_for_function("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)", timeout=6000)   # v13: wait for the relay instead of a fixed 0.9 s (3 browsers on one CPU)
+    except Exception: pass
     check('J4 R5 Blind hovers a module part -> Deaf sees the hand', D.evaluate("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)"))
     D.evaluate("()=>Net.send({t:'point',mod:1,el:'x'})"); B.wait_for_timeout(500)
     check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))

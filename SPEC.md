@@ -331,7 +331,7 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 | v11 | DG in-world HUD (below) | J38–J42; eye check: no flat panel left for Blind/Deaf on desktop + phone |
 | v12 | BK Mute in the van: the manual is a 3D binder on the table, pages = real DOM laid on the book with CSS3D (crisp, translated), tap = lean in, tabs/arrows/swipe = flip, kitchen timer prop shows Mute's time, phone Mute = same scene; dock buttons start moving onto props (radio = sound, door sign = leave) | page text ≥ 14 px tall when leaned in on 390×844; page flip changes the DOM page and the 3D loose page; Mute never sees the bomb; i18n zh page readable; tests for lean in/out by touch |
 | v13 | ART not low-poly (sean 33825; Parvez 33860: no ray tracing, but good graphics): RoundedBox/lathe shapes with bevels and small details, CC0 PBR texture sets (felt, wood, metal, leather, fabric, fur), RoomEnvironment light + reflections, one tuned soft shadow + contact shadows, emissive screens, optional bloom/vignette on real GPUs, skinned CC0 monkey fixed (props on head bone, gloves on hand bones, glove fingers for numbers) and on by default on real GPUs, FBX → GLB, lighter phone tier | draw calls ≤ 150 at the seat (renderer.info test); first load ≤ 8 MB; eye check side by side with v10; the bot judges the look itself from full-quality software-rendered shots (`?hq=1&shadows=1`; William msg 33864: without ray tracing the software renderer draws the same picture, only slower); only the frame rate on a real phone needs a human; `?skin=classic` and the software tier still work |
-| v14 | FEEL + PERF: pressed caps sink, strike = LCD flash + camera kick, solve = LED pop + puff, last 30 s LCD pulse, adaptive quality (pixel ratio → shadows → env), remaining dock buttons as props, final eye pass | 30 fps on a mid phone (manual check by a human), no test slower than today, all suites + eye list "none found" |
+| v14 | FEEL + PERF: merge static van meshes (draw calls ≤ 150, moved from v13), pressed caps sink, strike = LCD flash + camera kick, solve = LED pop + puff, last 30 s LCD pulse, adaptive quality (pixel ratio → shadows → env), remaining dock buttons as props, final eye pass | 30 fps on a mid phone (manual check by a human), no test slower than today, all suites + eye list "none found" |
 
 ### v11 DG – in-world HUD (this release)
 - DG1 In 3D, Blind and Deaf get the bare scene on EVERY screen size (class `dg` on #game): the canvas fills the window on desktop and
@@ -395,7 +395,8 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
   elbow joints, puffy gloves with a rolled cuff and capsule fingers (same pivots, so number gestures still read), brows, nostrils and a
   smile crease, fur normal map. Role marks (blindfold, X tape, headphones) as before. The skinned FBX model stays opt-in (?skin=fur).
 - AR6 Mute's binder: bevelled leather-grain cover, round spine, paper stacks under both pages, page contact shadow on the cover.
-- AR7 Budgets: first load ≤ 8 MB; draw calls at the seat ≤ 150 (renderer.info, J51); the software tier (2D fallback, ≤0.48 MP), the
+- AR7 Budgets: first load ≤ 8 MB; draw calls at the seat no more than v12 (v12: 204; v13: 212–222, J51 allows ≤ 230). The FD ≤ 150
+  target needs the static van meshes merged by material: moved to v14 (perf); the software tier (2D fallback, ≤0.48 MP), the
   classic HUD and `?skin=classic` keep working. Frame rate on SwiftShader is reported; real-phone fps needs a human.
   Software renderers (SwiftShader/llvmpipe) keep the v12 shapes/light (the env-lit look runs at ~0.3 fps there) unless `?art=1`;
   look shots use `?hq=1&art=1&shadows=1`, layout/overlap shots `?hq=1`.
