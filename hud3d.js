@@ -5,7 +5,7 @@
      speaker is out of view or you are leaned in; scribble for Deaf / alarm; your own line shows briefly at the bottom.
    - DG6 state() for the tests.
    Original art (canvas drawings). No assets from the real game. */
-import * as THREE from './three_hi.js?v=v13';
+import * as THREE from './three_hi.js?v=v13b';
 
 const V = window.Bomb3D;
 const ROLES3 = ['blind', 'mute', 'deaf'];

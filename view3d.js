@@ -1,9 +1,9 @@
 /* BOMBANANA fan replica - 3D view (SPEC V1-V3). Three.js r170 vendored as an ES module, no build step.
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
-import * as THREE from './three_hi.js?v=v13';
-import {buildVan} from './van.js?v=v13';
-import {buildBriefcase} from './briefcase.js?v=v13';
+import * as THREE from './three_hi.js?v=v13b';
+import {buildVan} from './van.js?v=v13b';
+import {buildBriefcase} from './briefcase.js?v=v13b';
 import {RoomEnvironment} from './vendor/RoomEnvironment.js';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
@@ -56,7 +56,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     fur:{normalMap:'curly_teddy_natural_nor',rep:2.5,ns:0.55},rubber:{map:'rubber_tiles_diff',normalMap:'rubber_tiles_nor',rep:5,tint:0xb8c0d8},
     ribs:{normalMap:'painted_metal_shutter_nor',rep:2,ns:0.6}},
   _tx:{},
-  texOf(file,rep,srgb){const k=file+'|'+rep;if(this._tx[k])return this._tx[k];const t=new THREE.TextureLoader().load('assets/tex/'+file+'.jpg?v=v13');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;this._tx[k]=t;return t;},
+  texOf(file,rep,srgb){const k=file+'|'+rep;if(this._tx[k])return this._tx[k];const t=new THREE.TextureLoader().load('assets/tex/'+file+'.jpg?v=v13b');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;this._tx[k]=t;return t;},
   dress(m,name,rep){const d=this.TEX[name];if(!d||THREE.LOWPOLY)return m;const r=rep||d.rep;
     if(d.map){m.map=this.texOf(d.map,r,!d.keep);if(d.tint)m.color.setHex(d.tint);}   /* keep: a grey variation map (linear) that only shades our own colour */
     if(d.normalMap){m.normalMap=this.texOf(d.normalMap,r);const n=d.ns||1;m.normalScale.set(n,n);}
