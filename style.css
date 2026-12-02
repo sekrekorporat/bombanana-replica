@@ -439,6 +439,9 @@ details{text-align:left;margin:8px 0}
 .bkbody .mpage{font-size:1em;line-height:1.4}
 .bkbody .mpage table{font-size:15px;width:100%;max-width:100%;table-layout:fixed}
 .bkbody .mpage td,.bkbody .mpage th{overflow-wrap:anywhere;word-break:break-word;padding:3px 2px;hyphens:auto}
+.bkpage.narrow .bkbody .mpage table{font-size:14px;letter-spacing:-.4px}
+.bkpage.narrow .bkbody .mpage tr>:first-child{width:15%}
+.bkpage.narrow .bkbody .mpage td,.bkpage.narrow .bkbody .mpage th{padding:3px 1px}   /* phone page (< 330 px): columns shrink to whole words, never split a word */
 .bkbody .mpage img,.bkbody .mpage svg,.bkbody .mpage canvas{max-width:100%;height:auto}   /* v12: a sideways swipe flips the page, so nothing may need horizontal scrolling */
 .bkbody .manual .mpage.flip{animation:mfade .25s ease both}   /* in the 3D book the loose 3D page does the flip; the flat rotateY flip skewed the page and widened it for a moment */
 .bkbody .manual .mpage{margin-left:0}.bkbody .manual .mpage::before{display:none}

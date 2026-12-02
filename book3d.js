@@ -143,7 +143,7 @@ const B = {
     const pa = +clamp(f.w / f.h, 0.5, vh < 540 ? 1.15 : 0.85).toFixed(2); if (Math.abs(pa - this.pa) > 0.005) this.build(pa); const Hpx = Math.floor(Math.min(f.h, f.w / pa)), Wpx = Math.floor(Hpx * pa);
     this.Hpx = Hpx; this.Wpx = Wpx; this.free = f;
     this.page.style.width = Wpx + 'px'; this.page.style.height = Hpx + 'px';
-    this.page.style.setProperty('--bkfs', (Wpx < 330 ? 15 : 16) + 'px');
+    this.page.style.setProperty('--bkfs', (Wpx < 330 ? 15 : 16) + 'px'); this.page.classList.toggle('narrow', Wpx < 330);
     this.cssObj.scale.setScalar(HB / Hpx);
     if (this.css) this.css.setSize(vw, vh);
     V.lastR = 0;
