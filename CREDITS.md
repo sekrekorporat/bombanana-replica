@@ -50,6 +50,7 @@ Bahasa Indonesia and Simplified Chinese UI/manual texts (i18n.js) are our own fa
 - assets/monkey/monkey.fbx + textures (resized): "Monkey 3D model. Rigged. FBX." by tomk, CC0 —
   https://opengameart.org/content/monkey-3d-model-rigged-fbx (file Monkey_animated.zip, checked 2 Dec 2026: licence CC0).
 - vendor/FBXLoader.js, fflate.module.js, NURBSCurve.js, NURBSUtils.js: three.js r170 examples (MIT), fflate (MIT).
+- vendor/CSS3DRenderer.js: three.js r170 examples/jsm/renderers (MIT), import path changed to ./three.module.min.js (v12: Mute's 3D book page).
 
 ## Services (v10)
 - TURN relay: Metered (metered.ca) free tier, project "bombanana-replica"; iceServers are fetched in the browser as Metered documents.
