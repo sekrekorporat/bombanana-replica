@@ -40,6 +40,7 @@ const SFX={ctx:null,_on:true,vol:{master:1,sfx:0.8,music:0.5},_nb:null,_tk:0,_am
     [523,659,784].forEach(f=>this.tone(f,1.1,'sine',0.045,0,0.8));for(let i=0;i<8;i++)this.noise(0.04,0.08,7000,i*0.11,null,{type:'highpass'});},
   slap(){this.noise(0.09,0.7,1900,0,null,{type:'bandpass',q:1.2});this.tone(230,0.09,'sine',0.2,-130);},
   banana(){this.tone(300,0.3,'triangle',0.09,620);this.noise(0.14,0.3,850,0.28);this.tone(160,0.1,'sine',0.12,-80,0.28);},
+  burst(){this.noise(0.1,0.13,3200,0,null,{type:'highpass'});this.tone(620,0.14,'triangle',0.06,760);this.tone(1240,0.2,'sine',0.035,520,0.05);},   /* v14 FL3: solve pop/burst (synth, same bus as every sound) */
   pop(){this.tone(520,0.07,'sine',0.07,300);},
   click(){this.tone(250,0.045,'sine',0.085,-120);this.noise(0.012,0.07,2800,0,null,{type:'highpass'});},
   cut(){this.noise(0.03,0.3,4200,0,null,{type:'highpass'});this.tone(900,0.16,'triangle',0.05,-500,0.02);},

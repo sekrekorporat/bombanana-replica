@@ -1,3 +1,19 @@
+# BOMBANANA handoff — Full 3D, after job 4 (v14 feel + perf, 2 Dec 2026 15:08–17:05)
+
+## v14 (job 4): FL/PF/QA/PR — see SPEC "v14"
+- view3d.js: mergeStatic()/matKey() (PF1; vendor/BufferGeometryUtils.js, MIT), slotShown/press/strikeFx/solveFx/feelStep/pulsing (FL1–FL4),
+  prFor/qualityInit/setQuality/qualityTick (QA, `Bomb3D.Q`), timer() keeps `tleft`. van.js: `userData.dyn` on lamp/curtains/TV screen/fridge
+  door (never merged), walkie-talkie prop + TV prop (PR1). avatars3d.js: per-joint merge at the end of build(). board.js: press on tap,
+  strikeFx → Bomb3D.strikeFx, solveFx. app.js: 'solve' fx → Board.solveFx; onProp walkie/tv. sfx.js: SFX.burst().
+- Draw calls at the seat (?art=1, SwiftShader): Deaf 222 → 124 (desktop) / 212 → 129 (phone); Mute 190 → 124 / 173 → 126; Blind 250 → 157–204.
+  Probe: /work/.tmp/v14probe.py ['?art=1'] deaf mute blind (prints calls + objects per owner).
+- LESSONS: V.mat() makes a NEW material per call, so merging by material uuid saved almost nothing (van 115 → 95 objects); merging by a
+  material key with colours as vertex colours did it (→ 56). Blind doubles calls (one LineSegments per mesh): collect all edges of a parent
+  into one LineSegments. A face can't sink in z: its frame box is 0.007 behind it (it vanished) → scale + ring instead (no colour change: overlapping presses or an outage would leave it dark).
+  The idle loop still renders every 100 ms, so "fps" must be measured from rAF gaps right after a render, not from the render count.
+  Importing tests/e2e_new.py runs its main (no __main__ guard): probes exec only the helper head (see v14probe.py).
+  fx durations advance per drawn frame (dt capped 0.1 s), so on a 1–4 fps software render a 0.26 s press takes seconds: tests wait for state.
+
 # BOMBANANA handoff — Full 3D, after job 3 (v13 the look, 2 Dec 2026 13:35–15:30)
 
 ## Release state of v13

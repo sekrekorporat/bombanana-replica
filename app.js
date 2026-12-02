@@ -292,7 +292,7 @@ function strikesHTML(S){if(S.maxStrikes>4)return `<i class="x ${S.strikes?'on':'
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
-  if(window.Bomb3D&&!Bomb3D.onProp)Bomb3D.onProp=w=>{if(w==='radio'){$('#btnSound').click();toast('📻 '+(SFX.on?'🔊':'🔇'));}else if(w==='exit')$('#btnMenu').click();};   /* v12 BK5: radio = sound, EXIT sign = leave */
+  if(window.Bomb3D&&!Bomb3D.onProp)Bomb3D.onProp=w=>{if(w==='radio'){$('#btnSound').click();toast('📻 '+(SFX.on?'🔊':'🔇'));}else if(w==='exit')$('#btnMenu').click();else if(w==='walkie'){const b=$('#btnMic');if(b&&!b.classList.contains('hidden'))b.click();else toast('📻 voice chat is off here');}else if(w==='tv'){const b=$('#btnView');if(b&&!b.classList.contains('hidden'))b.click();}};   /* v14 PR1: walkie-talkie = mic, TV = 2D view */   /* v12 BK5: radio = sound, EXIT sign = leave */
   renderTop();if(window.ABus)ABus.setRole(role);SFX.duck=role==='blind'?0.45:1;   // Blind needs to hear the module sounds over the music // A2: Deaf hears everything through the muffle filter
   $('#strikes').innerHTML=strikesHTML(S);
   $('#lvlname').innerHTML=role==='blind'?'<span class="scribble">▒▒▒▒▒</span>':esc(S.levelName);
@@ -370,7 +370,7 @@ function onFx(m){
   switch(m.k){
     case 'start':C.chat=[];C.gest=[];C.points=[];C.page='intro';C.bombKey=null;Board.feel=null;if(window.Bomb3D&&Bomb3D.ok)Bomb3D.pose(null);SFX.caseOpen();SFX.music.start();SFX.amb(true);closeOverlay(true);toast('💣 '+(C.S?C.S.levelName:'')+' – go go go!');renderChat();renderGest();break;
     case 'strike':SFX.strike();flash('strike');vibrate([200,80,200]);Board.strikeFx(m.mod);break;
-    case 'solve':SFX.solve();break;
+    case 'solve':SFX.solve();Board.solveFx(m.mod);break;
     case 'won':SFX.music.stop();SFX.win();if(Board.is3d())Bomb3D.pose('won');break;
     case 'boom':SFX.music.stop();SFX.boom();flash('boom');vibrate([500]);if(window.Parts)Parts.boom(document.body);if(Board.is3d())Bomb3D.pose('boom');break;
     case 'hazard':break;

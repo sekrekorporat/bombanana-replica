@@ -9,7 +9,7 @@
    - BK4 Kitchen timer: a clip-on timer on the left page + the same time in the page header (Mute never sees the bomb's LCD).
    - BK6 state() for the tests.
    Original art (boxes + canvas drawings). No assets from the real game. */
-import * as THREE from './three_hi.js?v=v13b';
+import * as THREE from './three_hi.js?v=v14';
 import { CSS3DRenderer, CSS3DObject } from './vendor/CSS3DRenderer.js';
 
 const V = window.Bomb3D;

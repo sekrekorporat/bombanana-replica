@@ -331,7 +331,7 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 | v11 | DG in-world HUD (below) | J38–J42; eye check: no flat panel left for Blind/Deaf on desktop + phone |
 | v12 | BK Mute in the van: the manual is a 3D binder on the table, pages = real DOM laid on the book with CSS3D (crisp, translated), tap = lean in, tabs/arrows/swipe = flip, kitchen timer prop shows Mute's time, phone Mute = same scene; dock buttons start moving onto props (radio = sound, door sign = leave) | page text ≥ 14 px tall when leaned in on 390×844; page flip changes the DOM page and the 3D loose page; Mute never sees the bomb; i18n zh page readable; tests for lean in/out by touch |
 | v13 | ART not low-poly (sean 33825; Parvez 33860: no ray tracing, but good graphics): RoundedBox/lathe shapes with bevels and small details, CC0 PBR texture sets (felt, wood, metal, leather, fabric, fur), RoomEnvironment light + reflections, one tuned soft shadow + contact shadows, emissive screens, optional bloom/vignette on real GPUs, skinned CC0 monkey fixed (props on head bone, gloves on hand bones, glove fingers for numbers) and on by default on real GPUs, FBX → GLB, lighter phone tier | draw calls ≤ 150 at the seat (renderer.info test); first load ≤ 8 MB; eye check side by side with v10; the bot judges the look itself from full-quality software-rendered shots (`?hq=1&shadows=1`; William msg 33864: without ray tracing the software renderer draws the same picture, only slower); only the frame rate on a real phone needs a human; `?skin=classic` and the software tier still work |
-| v14 | FEEL + PERF: merge static van meshes (draw calls ≤ 150, moved from v13), pressed caps sink, strike = LCD flash + camera kick, solve = LED pop + puff, last 30 s LCD pulse, adaptive quality (pixel ratio → shadows → env), remaining dock buttons as props, final eye pass | 30 fps on a mid phone (manual check by a human), no test slower than today, all suites + eye list "none found" |
+| v14 (live, see v14 below) | FEEL + PERF: merge static van meshes (draw calls ≤ 150, moved from v13), pressed caps sink, strike = LCD flash + camera kick, solve = LED pop + puff, last 30 s LCD pulse, adaptive quality (pixel ratio → shadows → env), remaining dock buttons as props, final eye pass | 30 fps on a mid phone (manual check by a human), no test slower than today, all suites + eye list "none found" |
 
 ### v11 DG – in-world HUD (this release)
 - DG1 In 3D, Blind and Deaf get the bare scene on EVERY screen size (class `dg` on #game): the canvas fills the window on desktop and
@@ -402,6 +402,29 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
   look shots use `?hq=1&art=1&shadows=1`, layout/overlap shots `?hq=1`.
 - Journeys: J51 (e2e_new.py `--only-v13`, with `?art=1`): seat view on 1280×800 and 390×844 renders with env light on, beveled boxes present,
   textures loaded (no 404), draw calls ≤ 150, `?lowpoly=1` still renders; plus every earlier suite.
+
+### v14 FL/PF/QA/PR – feel + perf (this release; sean "continue" 2 Dec 15:08, msg 34174)
+- PF1 Fewer draw calls: `Bomb3D.mergeStatic(root, skip, local)` merges static meshes per material KEY (type, textures, roughness, metalness,
+  emissive, side…; colour moves into vertex colours) with three.js BufferGeometryUtils (MIT). Van: everything except props, loose things,
+  glowing screens, the table and parts marked `userData.dyn` (lamp, curtains, TV noise, fridge door). Stools, case parts and the 12 frames /
+  blank plates (`frameGroup`, rebuilt in setBomb) are merged too; monkeys merge siblings per joint (`local`), the talking muzzle stays alone.
+  Blind outlines: all merged edges of one parent become ONE LineSegments (lone static meshes hand their edges over too). `?merge=0` = off.
+  Budget: seat view ≤ 150 draw calls for Deaf and Mute (v13: 212–222 → v14: 124–129); Blind (outlines on) ≤ 230 (v13: 250–267 → 157–204).
+- FL1 Press: a Blind tap that sends an action makes the face dip (scale 0.965 + 18 % darker) with a dimple ring closing in at the finger, 0.26 s.
+  (A real z-sink is impossible: the face sits 0.007 in front of its frame box.)
+- FL2 Strike: camera kick (≤ 0.09 units, 0.42 s; not for Mute so the held book stays put), the case jolt (v10) and the lid LCD flashes red 3× in 0.7 s.
+- FL3 Solve: the face pops (+7 %), a green ring bursts out and 26 banana-yellow sparks fly off (ONE Points draw call), cleaned up after 0.95 s;
+  `SFX.burst()` = synth noise + rising tones (same SFX.tone/noise path → ctx.destination). White for Blind. Mute never sees it (bomb hidden).
+- FL4 Last 30 s: the lid LCD pulses (1 Hz, 2 Hz under 10 s), never for Blind or in an outage; the view renders at ~15 fps meanwhile.
+- QA Automatic quality: tiers 0 full (pixel ratio ≤ 2, shadows, env light), 1 pixel ratio ≤ 1.25, 2 + no shadows (≤ 1), 3 + no env light (v12
+  light) and pixel ratio ≤ 0.75. Auto: after 3 s, if drawn frames run under 26 fps (median of the rAF gaps that follow a render, ≥ 2 s window)
+  it steps ONE tier down, at most every 4 s, never back up. `?quality=high|mid|low|auto` or bnr_settings.quality; software renderers keep
+  their GFX1a tier unless ?quality is given. `Bomb3D.Q` = {tier, auto, fps, steps} for tests. The 2D view stays the fallback.
+- PR1 Props: the walkie-talkie on the dresser (next to the radio) = 🎙 mic on/off; the TV = 🟦 2D view. Dock buttons stay as well.
+- Journeys (tests/e2e_new.py v14(), `--only-v14`): J52 PF1 (Deaf + Mute ≤ 150, desktop + phone, `?art=1`), J55 (Blind ≤ 230, merged meshes
+  carry outlines), J53 FL1–FL4 + PR1, J54 QA (?quality=low/high, auto steps down on SwiftShader). J51's draw-call check is now ≤ 150.
+- Not in v14: bloom/tone mapping (module-face canvases would need toneMapped:false everywhere first), ?skin=fur props on bones,
+  a Settings switch for quality (URL/localStorage only), real-phone fps (needs a human).
 
 - Known differences after v11: Mute's manual is still a DOM book (v12); dock buttons are icons, not props yet (v12/v14); models are
   still the v10 shapes (v13).

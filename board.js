@@ -50,7 +50,7 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
     if(!r||S.phase!=='play')return;
     this.feelAt(mod,r.id,true);
     if(C.pointMode)return; // ✋ feel mode (phones): touch without pressing
-    if(r.a){SFX.click();Net.send({t:'act',mod,a:r.a,arg:r.arg});}
+    if(r.a){SFX.click();if(this.is3d()&&Bomb3D.press)Bomb3D.press(mod,x,y);Net.send({t:'act',mod,a:r.a,arg:r.arg});}   /* v14 FL1: the part sinks under the finger */
   },
   hover(mod,x,y){
     if(myRole()!=='blind'||!C.S||C.S.phase!=='play')return;
@@ -63,9 +63,10 @@ const Board={mode:null,root:null,cvs:[],regions:[],keys:[],seed:null,n:0,role:nu
   },
   attention(i){return (this.feel&&this.feel.mod===i&&Date.now()-this.feel.t<2500)||(this.is3d()&&Bomb3D.focus===i);},
   strikeFx(mod){
-    if(this.is3d()){const b=Bomb3D.bomb;Bomb3D.fx.push({t:0,dur:0.45,step:k=>{b.position.x=Math.sin(k*Math.PI*10)*0.08*(1-k);}});}
+    if(this.is3d()){if(Bomb3D.strikeFx)Bomb3D.strikeFx(mod);const b=Bomb3D.bomb;Bomb3D.fx.push({t:0,dur:0.45,step:k=>{b.position.x=Math.sin(k*Math.PI*10)*0.08*(1-k);}});}
     else{const c=this.cvs[mod];if(c){c.classList.add('shake');setTimeout(()=>c.classList.remove('shake'),600);}}
   },
+  solveFx(mod){if(this.is3d()&&Bomb3D.solveFx)Bomb3D.solveFx(mod);else if(window.SFX&&SFX.burst)SFX.burst();},   /* v14 FL3 */
   smoked(S,i,now){return (S.hazards||[]).some(h=>h.type==='smoke'&&h.mod===i&&h.until>now);},
   frame(){
     const S=C.S;if(!S||!this.root||$('#game').classList.contains('hidden'))return;

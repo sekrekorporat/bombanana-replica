@@ -1,10 +1,11 @@
 /* BOMBANANA fan replica - 3D view (SPEC V1-V3). Three.js r170 vendored as an ES module, no build step.
    The bomb's module faces are 512x512 canvases drawn by modules.js (same drawing + hit regions as the 2D fallback);
    taps are raycast to a face, its uv becomes canvas coords, and app.js resolves the hit region. */
-import * as THREE from './three_hi.js?v=v13b';
-import {buildVan} from './van.js?v=v13b';
-import {buildBriefcase} from './briefcase.js?v=v13b';
+import * as THREE from './three_hi.js?v=v14';
+import {buildVan} from './van.js?v=v14';
+import {buildBriefcase} from './briefcase.js?v=v14';
 import {RoomEnvironment} from './vendor/RoomEnvironment.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
 const SLOT=1.2,GAP=0.13,COLS=3,ROWS=2;
 const BW=COLS*SLOT+(COLS+1)*GAP,BH=ROWS*SLOT+(ROWS+1)*GAP,BD=1.3;
@@ -18,6 +19,7 @@ const seatXZ=(viewer,other)=>{const f=(SEAT_ANG[other]||0)-(SEAT_ANG[viewer]||0)
 const TILT=-0.85,BOMB_Y=-0.12;   // SPEC CAM1: the case leans back on the felt, you look at it from your stool
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const _d=new THREE.Vector3(),_Y=new THREE.Vector3(0,1,0);
 const lerp=(a,b,k)=>a+(b-a)*k;
+const sg2=n=>THREE.LOWPOLY?Math.max(8,n>>1):n;
 
 const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[],role:null,
   yaw:0,pitch:TILT,tyaw:0,tpitch:TILT,lookYaw:0,lookPitch:0,tlookYaw:0,tlookPitch:0,sens:1,debris:[],zoom:1,tzoom:1,focus:-1,cam:new THREE.Vector3(0,1,9),tcam:new THREE.Vector3(0,1,9),look:new THREE.Vector3(),tlook:new THREE.Vector3(),
@@ -36,14 +38,14 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
       const HI=this.env?0.62:1.1,SI=this.env?1.45:1.3;
       const hemi=new THREE.HemisphereLight(0xfff4d6,0x2a3d22,HI);sc.add(hemi);
       const sun=new THREE.DirectionalLight(0xfff2dc,SI);sun.position.set(3,6,5);sc.add(sun);this.lights=[[hemi,HI],[sun,SI]];this.sun=sun;
-      if(this.env){try{const pm=new THREE.PMREMGenerator(r);const rt=pm.fromScene(new RoomEnvironment(),0.04);sc.environment=rt.texture;sc.environmentIntensity=0.42;pm.dispose();this.lights.push([{set intensity(v){sc.environmentIntensity=v;},get intensity(){return sc.environmentIntensity;}},0.42]);}catch(e){console.warn('env',e);this.env=false;}}
+      if(this.env){try{const pm=new THREE.PMREMGenerator(r);const rt=pm.fromScene(new RoomEnvironment(),0.04);sc.environment=rt.texture;this.envTex=rt.texture;sc.environmentIntensity=0.42;pm.dispose();this.lights.push([{set intensity(v){sc.environmentIntensity=v;},get intensity(){return sc.environmentIntensity;}},0.42]);}catch(e){console.warn('env',e);this.env=false;}}
       // SPEC GFX1: quality tiers. Real shadows only on a real GPU (software renderers and ?shadows=0 skip them)
       let rn='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');rn=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):'';}catch(e){}
       this.soft=/swiftshader|llvmpipe|software|basic render/i.test(rn);let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}
       const qs=new URLSearchParams(location.search).get('shadows');this.shadows=qs!==null?qs==='1':(!this.soft&&st.shadows!==false);this.sens=+st.sens||1;
       if(this.shadows){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const c=sun.shadow.camera;c.left=-7;c.right=7;c.top=7;c.bottom=-7;c.near=0.5;c.far=28;sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.04;sun.shadow.radius=4;sun.position.set(-5,7.5,-2.5);}   /* light from the lamp's side so shadows fall on the felt in front of you */
       this.lineMat=new THREE.LineBasicMaterial({color:0xe9e9e9});this.blackMat=new THREE.MeshBasicMaterial({color:0x000000});
-      this.build();this.bindInput();this.ok=true;return true;
+      this.build();this.bindInput();this.qualityInit();this.ok=true;return true;
     }catch(e){console.warn('3D init failed',e);this.ok=false;return false;}
   },
   /* ---------- scene ---------- */
@@ -56,7 +58,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     fur:{normalMap:'curly_teddy_natural_nor',rep:2.5,ns:0.55},rubber:{map:'rubber_tiles_diff',normalMap:'rubber_tiles_nor',rep:5,tint:0xb8c0d8},
     ribs:{normalMap:'painted_metal_shutter_nor',rep:2,ns:0.6}},
   _tx:{},
-  texOf(file,rep,srgb){const k=file+'|'+rep;if(this._tx[k])return this._tx[k];const t=new THREE.TextureLoader().load('assets/tex/'+file+'.jpg?v=v13b');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;this._tx[k]=t;return t;},
+  texOf(file,rep,srgb){const k=file+'|'+rep;if(this._tx[k])return this._tx[k];const t=new THREE.TextureLoader().load('assets/tex/'+file+'.jpg?v=v14');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;this._tx[k]=t;return t;},
   dress(m,name,rep){const d=this.TEX[name];if(!d||THREE.LOWPOLY)return m;const r=rep||d.rep;
     if(d.map){m.map=this.texOf(d.map,r,!d.keep);if(d.tint)m.color.setHex(d.tint);}   /* keep: a grey variation map (linear) that only shades our own colour */
     if(d.normalMap){m.normalMap=this.texOf(d.normalMap,r);const n=d.ns||1;m.normalScale.set(n,n);}
@@ -66,6 +68,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     const sc=this.scene;
     // SPEC V7: van interior (research parts) instead of the round table in the jungle
     this.van=buildVan(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),tableY:-BH/2-0.62,seats:SEATS,env:this.env});sc.add(this.van.group);
+    {const vn=this.van;this.mergeStatic(vn.group,new Set([...(vn.stools||[]),...(vn.props||[]),...(vn.loose||[]),...(vn.glow||[]),vn.table].filter(Boolean)));for(const sg of vn.stools||[])this.mergeStatic(sg,new Set());}
     this.floor=new THREE.Object3D();
     const bomb=new THREE.Group();this.bomb=bomb;const bseat=new THREE.Group();this.bombSeat=bseat;sc.add(bseat);bseat.add(bomb);bomb.position.y=BOMB_Y;   // bombSeat turns the case round the table (B14)
     const body=new THREE.Mesh(new THREE.BoxGeometry(BW,BH,BD),this.mat(0x2e3033,{metalness:.2}));bomb.add(body);this.outline(body);
@@ -76,7 +79,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     for(let i=0;i<3;i++){const b=this.bananaMesh();b.position.set(-0.6+i*0.6,BH/2+0.16,-0.25);b.rotation.set(Math.PI/2,0,Math.PI/2);this.bananas.add(b);}
     const strap=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.08,0.5),this.mat(0x1b1b1b));strap.position.set(0,BH/2+0.2,-0.25);this.bananas.add(strap);this.outline(strap);
     sc.add(this.bananas);this.bananas.position.set(2.7,-BH/2-0.62+0.33-(BH/2+0.16),-0.7);this.bananas.rotation.y=-1.2;   // banana box on the felt (research parts)
-    this.case=buildBriefcase(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),W:BW,H:BH,D:BD,back:false,openAngle:0.32});bomb.add(this.case.group);
+    this.case=buildBriefcase(THREE,{mat:(c,o)=>this.mat(c,o),outline:(m,t)=>this.outline(m,t),W:BW,H:BH,D:BD,back:false,openAngle:0.32});bomb.add(this.case.group);this.mergeStatic(this.case.group,new Set([this.case.lcd.mesh]),true);   /* v14 PF1 */
     // timer box on top
     const tc=document.createElement('canvas');tc.width=256;tc.height=96;this.timerCanvas=tc;this.timerTex=new THREE.CanvasTexture(tc);this.timerTex.colorSpace=THREE.SRGBColorSpace;
     const tbox=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.55,0.5),this.mat(0x1b1b1b));tbox.position.set(0,BH/2+0.3,0.3);/*timer box replaced by the case LCD*/
@@ -93,6 +96,25 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   /* SPEC GFX1: who casts / receives shadows. The van shell only receives (the sun is a fake light outside the roof). */
   shadowize(){if(!this.shadows)return;const set=(root,cast)=>{if(root)root.traverse(o=>{if(o.isMesh){o.castShadow=cast;o.receiveShadow=true;}});};
     set(this.van&&this.van.group,false);set(this.bomb,true);set(this.bananas,true);for(const r in this.monkeys)set(this.monkeys[r],true);for(const o of (this.van&&this.van.loose)||[])set(o,true);},
+  /* SPEC v14 PF1: fewer draw calls. Static meshes under root (not props, loose things, animated parts marked userData.dyn, glowing screens,
+     contact shadows) are merged per material into one mesh with three.js BufferGeometryUtils (MIT); their Blind outlines are merged the same
+     way, so Blind's white edges stay. Only meshes whose children are just outlines are merged. ?merge=0 = off (comparison). Returns the count removed. */
+  mergeStatic(root,skip,local){if(/[?&]merge=0/.test(location.search)||!root)return 0;root.updateMatrixWorld(true);const groups=new Map();   /* local: merge siblings under the same parent (rigs: each joint keeps moving) */
+    const bad=o=>skip.has(o)||(o.userData&&(o.userData.dyn||o.userData.blob||o.userData.keep));
+    const walk=o=>{for(const c of o.children){if(bad(c)||!c.visible)continue;if(c.isMesh&&!c.isSkinnedMesh&&c.geometry&&c.material&&!Array.isArray(c.material)&&c.children.every(k=>k.isLineSegments)){const g=c.geometry;const key=(local?c.parent.uuid+'|':'')+this.matKey(c.material)+'|'+(g.index?1:0)+'|'+Object.keys(g.attributes).sort().join(',')+'|'+(c.matrixWorld.determinant()<0?1:0);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}if(c.children.length)walk(c);}};
+    walk(root);let removed=0;const EP=new Map();   /* Blind outlines: one LineSegments per parent for all merged meshes there */
+    for(const list of groups.values()){if(list.length<2){const m=list[0],ol=this.outl.find(x=>x.mesh===m);if(ol&&ol.e.isLineSegments){const P=local?m.parent:root;const M=new THREE.Matrix4().multiplyMatrices(new THREE.Matrix4().copy(P.matrixWorld).invert(),m.matrixWorld);   /* a lone static mesh keeps its mesh but its outline joins the shared one */
+        if(!EP.has(P))EP.set(P,{geos:[],meshes:[],lone:[]});const ep=EP.get(P);ep.geos.push(ol.e.geometry.clone().applyMatrix4(M));ep.lone.push(ol);m.remove(ol.e);}continue;}const geos=[],edges=[],gone=new Set(list);const P=local?list[0].parent:root;const inv=new THREE.Matrix4().copy(P.matrixWorld).invert();
+      for(const m of list){const M=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld);const g=m.geometry.clone().applyMatrix4(M);const n=g.attributes.position.count,col=new Float32Array(n*3),cc=m.material.color||{r:1,g:1,b:1};for(let i=0;i<n;i++){col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b;}g.setAttribute('color',new THREE.BufferAttribute(col,3));geos.push(g);const ol=this.outl.find(x=>x.mesh===m);if(ol)edges.push(ol.e.geometry.clone().applyMatrix4(M));}
+      let mg=null;try{mg=mergeGeometries(geos,false);}catch(e){mg=null;}if(!mg)continue;
+      const mat=list[0].material.clone();if(mat.color)mat.color.setRGB(1,1,1);mat.vertexColors=true;mat.userData=Object.assign({},list[0].material.userData,{merged:true});const mm=new THREE.Mesh(mg,mat);mm.userData.merged=list.length;if(list.every(m=>m.userData.fur))mm.userData.fur=true;P.add(mm);for(const m of list)m.parent.remove(m);removed+=list.length-1;
+      this.outl=this.outl.filter(x=>!gone.has(x.mesh));
+      if(!EP.has(P))EP.set(P,{geos:[],meshes:[],lone:[]});const ep=EP.get(P);for(const eg of edges)ep.geos.push(eg);ep.meshes.push(mm);}
+    for(const [P,ep] of EP){let eg=null;if(ep.geos.length){try{eg=mergeGeometries(ep.geos,false);}catch(e){}}const e=eg?new THREE.LineSegments(eg,this.lineMat):new THREE.Object3D();e.visible=false;e.userData.mergedEdges=true;e.raycast=()=>{};P.add(e);
+      for(const mm of ep.meshes)this.outl.push({mesh:mm,e,mat:mm.material});for(const ol of ep.lone)ol.e=e;}
+    this.merged=(this.merged||0)+removed;return removed;},
+  /* PF1: materials that differ only in colour share one merged mesh (the colour moves into vertex colours) */
+  matKey(m){const id=t=>t?t.uuid:'-';return [m.type,m.side,m.transparent?1:0,m.opacity,m.flatShading?1:0,m.roughness,m.metalness,m.emissive?m.emissive.getHexString():'-',m.emissiveIntensity,id(m.map),id(m.normalMap),id(m.roughnessMap),id(m.emissiveMap),m.vertexColors?1:0,m.depthWrite?1:0,m.toneMapped?1:0].join(',');},
   blob(w,d,op){if(!this._blobTex){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const gr=x.createRadialGradient(64,64,0,64,64,64);
       gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(0.45,'rgba(0,0,0,.75)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);this._blobTex=new THREE.CanvasTexture(c);}
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:this._blobTex,transparent:true,opacity:op,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
@@ -128,15 +150,17 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     return face===0?{x,y,z:BD/2+0.012,ry:0,face}:{x:-x,y,z:-BD/2-0.012,ry:Math.PI,face};},
   setBomb(n){
     if(this.slots.length===n)return;
-    for(const s of this.slots){this.bomb.remove(s.mesh);this.bomb.remove(s.frame);s.tex.dispose();}
+    for(const s of this.slots){this.bomb.remove(s.mesh);this.bomb.remove(s.frame);s.tex.dispose();}if(this.frameGroup){this.bomb.remove(this.frameGroup);const fg=this.frameGroup;this.outl=this.outl.filter(o=>{let q=o.mesh;while(q&&q!==fg)q=q.parent;return !q;});this.frameGroup=null;}
+    const fg=new THREE.Group();fg.name='frames';this.bomb.add(fg);this.frameGroup=fg;   /* v14 PF1: frames + blank plates in one group, merged into one mesh below */
     this.slots=[];if(this.case){this.case.setOpen(0);this.case.open();}   // SPEC A13: the case opens when a new bomb arrives
     for(let i=0;i<12;i++){const p=this.slotPos(i);
-      if(i>=n){const blank=new THREE.Mesh(new THREE.BoxGeometry(SLOT,SLOT,0.04),this.mat(0x37414b));blank.position.set(p.x,p.y,p.z-(p.face?-0.01:0.01));blank.rotation.y=p.ry;this.bomb.add(blank);this.outline(blank);this.slots.push({blank:true,mesh:blank,frame:blank,tex:{dispose(){}}});continue;}
+      if(i>=n){const blank=new THREE.Mesh(new THREE.BoxGeometry(SLOT,SLOT,0.04),this.mat(0x37414b));blank.position.set(p.x,p.y,p.z-(p.face?-0.01:0.01));blank.rotation.y=p.ry;fg.add(blank);this.outline(blank);this.slots.push({blank:true,mesh:blank,frame:blank,tex:{dispose(){}}});continue;}
       const c=document.createElement('canvas');c.width=c.height=512;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
       const mesh=new THREE.Mesh(new THREE.PlaneGeometry(SLOT,SLOT),new THREE.MeshBasicMaterial({map:tex}));mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=p.ry;mesh.userData.slot=i;
       const frame=new THREE.Mesh(new THREE.BoxGeometry(SLOT+0.08,SLOT+0.08,0.05),this.mat(0x22282e));frame.position.set(p.x,p.y,p.z+(p.face?0.032:-0.032));frame.rotation.y=p.ry;
-      this.bomb.add(frame);this.bomb.add(mesh);this.outline(frame);
+      fg.add(frame);this.bomb.add(mesh);this.outline(frame);
       this.slots.push({mesh,frame,canvas:c,ctx:c.getContext('2d'),tex,key:null});}
+    this.mergeStatic(fg,new Set(),false);if(this.role==='blind')for(const o of this.outl){let q=o.mesh;while(q&&q!==fg)q=q.parent;if(q){o.e.visible=true;o.mesh.material=this.blackMat;}}
     this.shadowize();
   },
   /* SPEC V9: power outage darkens the van, screens keep glowing */
@@ -177,7 +201,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   onBomb(cx,cy){if(!this.bomb.visible)return false;const r=this.renderer.domElement.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1),this.camera);
     const vis=o=>{while(o){if(!o.visible)return false;o=o.parent;}return true;};return this.ray.intersectObject(this.bomb,true).some(x=>vis(x.object));},
   resize(){const [w,h]=this.size();
-    if(this.soft&&!/[?&]hq=1/.test(location.search))this.renderer.setPixelRatio(Math.min(1,Math.sqrt(480000/Math.max(1,w*h))));   // GFX1a: software renderers draw at most ~0.48 MP (the full-window view would crawl)
+    {const qt=this.Q?this.prFor(this.Q.tier):this.prFor(0);if(this.soft&&!/[?&]hq=1/.test(location.search)&&!(this.Q&&this.Q.forced))this.renderer.setPixelRatio(Math.min(qt,1,Math.sqrt(480000/Math.max(1,w*h))));else this.renderer.setPixelRatio(qt);}   // GFX1a: software renderers draw at most ~0.48 MP (the full-window view would crawl)
     this.renderer.setSize(w,h,false);this.camera.aspect=w/h;{const a=w/Math.max(1,h);this.camera.fov=(this.role==='mute'&&a<1.8&&!this.bookMode)?Math.min(80,2*Math.atan(Math.tan(23*Math.PI/180)*1.8/a)*180/Math.PI):(a<0.75?Math.min(76,2*Math.atan(Math.tan(23*Math.PI/180)*0.75/a)*180/Math.PI):46);}   /* v11 DG1: a tall full-screen phone view widens the lens instead of backing the camera out through the van wall */   /* UI1h: Mute's narrower side-by-side van cam keeps the wide view, so both monkeys stay on screen */
     this.camera.updateProjectionMatrix();if(this.focus>=0)this.focusOn(this.focus,false);else this.overview();},
   /* ---------- picking ---------- */
@@ -217,7 +241,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
     el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false}); // no ghost click on whatever appears under the finger (e.g. the result screen)
   },
   tap(h,e){
-    if(h&&h.prop){const what=this.van.interact(h.obj);if(what==='banana')this.eatBanana(h.obj);if((what==='radio'||what==='exit')&&this.onProp)this.onProp(what);   /* v12 BK5: props replace dock buttons */this.propUntil=performance.now()+2300;this.lastR=0;return;}
+    if(h&&h.prop){const what=this.van.interact(h.obj);if(what==='banana')this.eatBanana(h.obj);if((what==='radio'||what==='exit'||what==='walkie'||what==='tv')&&this.onProp)this.onProp(what);   /* v12 BK5: props replace dock buttons */this.propUntil=performance.now()+2300;this.lastR=0;return;}
     if(h&&h.bananas){this.eggClicks++;this.wiggle();if(this.eggClicks>=3){this.eggClicks=0;this.showEgg();}return;}
     if(h&&h.egg){this.hideEgg();return;}
     if(!h){if(this.focus>=0)this.overview();return;}
@@ -252,8 +276,58 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   showEgg(){if(!this.egg)return;const f=this.egg.obj;f.visible=true;f.scale.setScalar(0.01);this.fx.push({t:0,dur:0.6,step:k=>f.scale.setScalar(Math.max(0.01,Math.sin(k*Math.PI/2)*(1+0.2*Math.sin(k*Math.PI))))});
     if(window.SFX)[523,659,784,1046,1318].forEach((fq,i)=>SFX.tone(fq,0.16,'triangle',0.1,0,i*0.09));clearTimeout(this.eggT);this.eggT=setTimeout(()=>this.hideEgg(),9000);},
   hideEgg(){if(this.egg)this.egg.obj.visible=false;},
+  /* ---------- SPEC v14 FL: game feel ---------- */
+  slotShown(i){const s=this.slots[i];if(!s||s.blank)return null;let o=s.mesh;while(o){if(!o.visible)return null;o=o.parent;}return s;},
+  dotTex(){if(!this._dot){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,30);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.55,'rgba(255,255,255,.85)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);this._dot=new THREE.CanvasTexture(c);}return this._dot;},
+  /* FL1 a pressed part sinks: the face dips (scale) and a dimple ring closes in at the finger, ~0.25 s */
+  press(i,x,y){const s=this.slotShown(i);if(!s)return false;const m=s.mesh,B=this.role==='blind';this.feelN=(this.feelN||0)+1;this.lastFeel=this.lastPress={k:'press',slot:i,t:performance.now()};
+    const ring=new THREE.Mesh(new THREE.RingGeometry(0.05,0.075,sg2(24)),new THREE.MeshBasicMaterial({color:B?0xffffff:0x111111,transparent:true,opacity:0.55,depthWrite:false,toneMapped:false}));ring.position.set((x/512-0.5)*SLOT,(0.5-y/512)*SLOT,0.004);ring.raycast=()=>{};m.add(ring);
+    this.fx.push({t:0,dur:0.26,step:k=>{const d=k<0.3?k/0.3:Math.max(0,Math.cos((k-0.3)/0.7*Math.PI*1.4)*(1-(k-0.3)/0.7));m.scale.setScalar(1-0.04*d);ring.scale.setScalar(1.6-k);ring.material.opacity=0.55*(1-k);},end:()=>{m.scale.setScalar(1);m.remove(ring);ring.geometry.dispose();ring.material.dispose();}});
+    this.lastR=0;return true;},
+  /* FL2 strike: the camera gets a short kick, the case jolts (Board.strikeFx) and the lid LCD flashes red three times */
+  strikeFx(i){const now=performance.now();this.lastFeel={k:'strike',slot:i,t:now};this.feelN=(this.feelN||0)+1;
+    if(!(this.role==='mute'))this.kickT=now;this.flashT=now;this.fx.push({t:0,dur:0.7,step:()=>{}});this.lastR=0;},
+  /* FL3 solve: the face pops, a green ring bursts out of it and banana-yellow sparks fly off (one Points draw call) + a synth burst */
+  solveFx(i){const s=this.slotShown(i);if(window.SFX&&SFX.burst)SFX.burst();if(!s)return false;const B=this.role==='blind';this.lastFeel={k:'solve',slot:i,t:performance.now()};this.feelN=(this.feelN||0)+1;
+    const m=s.mesh;m.updateMatrixWorld(true);const c=m.getWorldPosition(new THREE.Vector3()),n=new THREE.Vector3(0,0,1).transformDirection(m.matrixWorld);
+    const N=26,pos=new Float32Array(N*3),vel=[];const t1=new THREE.Vector3().crossVectors(n,_Y).normalize();if(t1.lengthSq()<0.1)t1.set(1,0,0);const t2=new THREE.Vector3().crossVectors(n,t1);
+    for(let k=0;k<N;k++){const a=Math.random()*Math.PI*2,r=0.6+Math.random()*1.6;vel.push(new THREE.Vector3().addScaledVector(n,1.2+Math.random()*1.6).addScaledVector(t1,Math.cos(a)*r).addScaledVector(t2,Math.sin(a)*r));pos.set([c.x,c.y,c.z],k*3);}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const pm=new THREE.PointsMaterial({size:0.13,map:this.dotTex(),color:B?0xffffff:0xffd84a,transparent:true,depthWrite:false,toneMapped:false});const pts=new THREE.Points(geo,pm);pts.raycast=()=>{};this.scene.add(pts);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(0.42,0.5,sg2(40)),new THREE.MeshBasicMaterial({color:B?0xffffff:0x4cff6a,transparent:true,opacity:0.85,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}));ring.position.z=0.01;ring.raycast=()=>{};m.add(ring);
+    this.fx.push({t:0,dur:0.95,step:k=>{const dt=0.016;for(let j=0;j<N;j++){const v=vel[j];v.y-=6*dt;pos[j*3]+=v.x*dt;pos[j*3+1]+=v.y*dt;pos[j*3+2]+=v.z*dt;}geo.attributes.position.needsUpdate=true;pm.opacity=1-k*k;
+        ring.scale.setScalar(0.6+k*1.3);ring.material.opacity=0.85*(1-k);m.scale.setScalar(1+0.07*Math.sin(Math.min(1,k*2.5)*Math.PI));},
+      end:()=>{this.scene.remove(pts);geo.dispose();pm.dispose();m.remove(ring);ring.geometry.dispose();ring.material.dispose();m.scale.setScalar(1);}});
+    this.lastR=0;return true;},
+  /* per frame: camera kick, LCD strike flash + last-30-s pulse (FL4) */
+  feelStep(now){const cam=this.camera;
+    if(this.kickT&&now-this.kickT<420){const k=(now-this.kickT)/420,a=0.09*(1-k)*(1-k);cam.position.x+=Math.sin(k*47)*a;cam.position.y+=Math.cos(k*39)*a*0.8;cam.rotateZ(Math.sin(k*31)*a*0.35);cam.updateMatrixWorld();}
+    const lm=this.case&&this.case.lcd&&this.case.lcd.mesh&&this.case.lcd.mesh.material;if(!lm)return;const B=this.role==='blind';let r=1,g=1,b=1;
+    if(!B&&this.flashT&&now-this.flashT<700){const k=(now-this.flashT)/700,on=Math.sin(k*Math.PI*6)>0;if(on){g=0.35;b=0.35;r=1.25;}}
+    else if(!B&&this.tleft>0&&this.tleft<=30&&!this.dark){const p=0.5+0.5*Math.cos(now/1000*Math.PI*2*(this.tleft<=10?2:1));g=b=1-0.45*p;r=1;}
+    lm.color.setRGB(r,g,b);this.lcdTint=[r,g,b];},
+  pulsing(){return this.role!=='blind'&&this.tleft>0&&this.tleft<=30&&!this.dark;},
+  /* ---------- SPEC v14 QA: automatic quality ----------
+     tier 0 = full (pixel ratio <= 2, shadows, room env light), 1 = pixel ratio <= 1.25, 2 = + no shadows (pixel ratio <= 1), 3 = + no env light (v12 light), pixel ratio <= 0.75.
+     auto: after 3 s, if the frames that were drawn run under 26 fps (median over >= 2 s) the view steps ONE tier down, at most every 4 s, never back up
+     by itself (no flicker). ?quality=high|mid|low|auto or bnr_settings.quality picks it; software renderers keep their own GFX1a tier unless ?quality is given. */
+  prFor(t){const d=window.devicePixelRatio||1;return [Math.min(d,2),Math.min(d,1.25),Math.min(d,1),Math.min(d,0.75)][t||0];},
+  qualityInit(){const qs=new URLSearchParams(location.search).get('quality');let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}
+    const want=String(qs||st.quality||'auto');this.Q={want,tier:0,auto:want==='auto'&&!(this.soft&&!qs),forced:!!qs,fps:0,gaps:[],t0:performance.now(),since:performance.now(),steps:[],rendered:false};
+    const T={high:0,mid:2,low:3};if(T[want]!==undefined)this.setQuality(T[want],'set '+want);},
+  setQuality(t,why){const Q=this.Q,r=this.renderer;t=clamp(t|0,0,3);Q.tier=t;let re=false;
+    const sh=!!this.shadows&&t<2;if(r.shadowMap.enabled!==sh){r.shadowMap.enabled=sh;if(this.sun)this.sun.castShadow=sh;re=true;}
+    const env=t<3?(this.envTex||null):null;if(this.scene.environment!==env){this.scene.environment=env;re=true;
+      const L=this.lights||[];if(L[0]&&L[1]&&this.envTex){L[0][1]=env?0.62:1.1;L[1][1]=env?1.45:1.3;for(const [l,i] of [L[0],L[1]])l.intensity=this.dark?i*0.06:i;}}
+    if(re)this.scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);});
+    Q.steps.push({tier:t,why,fps:Q.fps});this.applyPR();this.lastR=0;},
+  applyPR(){const [w,h]=this.size();const qt=this.prFor(this.Q?this.Q.tier:0);if(this.soft&&!/[?&]hq=1/.test(location.search)&&!(this.Q&&this.Q.forced))this.renderer.setPixelRatio(Math.min(qt,1,Math.sqrt(480000/Math.max(1,w*h))));else this.renderer.setPixelRatio(qt);this.renderer.setSize(w,h,false);},   /* no camera reset (resize() would re-centre the view) */
+  qualityTick(now){const Q=this.Q;if(!Q)return;if(Q.rendered&&Q.prev){const g=now-Q.prev;if(g<1000)Q.gaps.push(g);}Q.prev=now;Q.rendered=false;
+    if(now-Q.t0<2000)return;const G=Q.gaps.sort((a,b)=>a-b);Q.t0=now;Q.gaps=[];if(G.length<8)return;Q.fps=Math.round(1000/G[G.length>>1]);
+    if(Q.auto&&Q.tier<3&&now-Q.since>3000&&Q.fps<26&&now-(Q.lastStep||0)>4000){Q.lastStep=now;this.setQuality(Q.tier+1,'auto: '+Q.fps+' fps');}},
+  qualityStep(){if(this.Q)this.Q.rendered=true;},
   /* ---------- per frame ---------- */
-  timer(txt,strikes,max,blind){if(this.case){const p=String(txt).split(':');this.case.lcd.draw((+p[0]||0)*60+(+p[1]||0),strikes,max,{blind,dark:this.dark,label:this.lcdLabel||''});}const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;this.lastR=0;
+  timer(txt,strikes,max,blind){{const q=String(txt).split(':');this.tleft=(+q[0]||0)*60+(+q[1]||0);}if(this.case){const p=String(txt).split(':');this.case.lcd.draw((+p[0]||0)*60+(+p[1]||0),strikes,max,{blind,dark:this.dark,label:this.lcdLabel||''});}const c=this.timerCanvas,x=c.getContext('2d');const key=txt+'|'+strikes+'|'+max+'|'+blind;if(this.tkey===key)return;this.tkey=key;this.lastR=0;
     x.fillStyle='#000';x.fillRect(0,0,256,96);if(blind){x.strokeStyle='#e9e9e9';x.lineWidth=4;x.strokeRect(6,6,244,84);}
     else{x.fillStyle='#ff3b30';x.font='bold 64px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,96,52);}
     for(let i=0;i<max;i++){x.beginPath();x.arc(206+((i%2)*26),28+Math.floor(i/2)*30,10,0,7);x.fillStyle=i<strikes?(blind?'#fff':'#ff3b30'):'#333';x.fill();}
@@ -280,7 +354,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
   clearDebris(){for(const b of this.debris){if(b.tmp){this.scene.remove(b.o);}else{b.o.position.copy(b.p0);b.o.quaternion.copy(b.q0);b.o.scale.copy(b.s0);}}this.debris=[];this.debrisUntil=0;},
   pose(kind){if(kind==='boom')this.explode();else if(!kind)this.clearDebris();this.mood=kind||null;this.moodT=performance.now();for(const r in this.monkeys){const m=this.monkeys[r];m.rotation.z=0;m.userData.y0=m.userData.y0===undefined?m.position.y:m.userData.y0;m.position.y=m.userData.y0;}},
   frame(dirty){
-    if(!this.ok)return;const now=performance.now();if(!dirty&&this.settled()&&!this.fx.length&&!(this.case&&this.case.opening)&&!(now<(this.propUntil||0))&&!(now<(this.debrisUntil||0))&&!(this.mood&&now-this.moodT<3000)&&now-(this.lastR||0)<100)return;if(now-(this.lastR||0)<30)return;this.lastR=now;
+    if(!this.ok)return;const now=performance.now();this.qualityTick(now);if(!dirty&&this.settled()&&!this.fx.length&&!(this.case&&this.case.opening)&&!(now<(this.propUntil||0))&&!(now<(this.debrisUntil||0))&&!(this.mood&&now-this.moodT<3000)&&!(this.pulsing()&&now-(this.lastR||0)>66)&&now-(this.lastR||0)<100)return;if(now-(this.lastR||0)<30)return;this.lastR=now;
     const dt=Math.min(0.1,(now-(this.last||now))/1000);this.last=now;
     const k=1-Math.pow(0.0025,dt);
     this.yaw=lerp(this.yaw,this.tyaw,k);this.pitch=lerp(this.pitch,this.tpitch,k);this.lookYaw=lerp(this.lookYaw,this.tlookYaw,k);this.lookPitch=lerp(this.lookPitch,this.tlookPitch,k);if(this.debris.length)this.stepDebris(dt);this.gamepad(dt);this.cam.lerp(this.tcam,k);this.look.lerp(this.tlook,k);
@@ -292,7 +366,7 @@ const V={ok:false,el:null,renderer:null,scene:null,camera:null,bomb:null,slots:[
       if(this.mood==='won')m.position.y=y0+Math.abs(Math.sin(mt*7+r.length))*0.5;
       else if(this.mood==='boom'){m.rotation.z=Math.min(1.35,mt*4)*(m.position.x<0?1:-1);}}
     if(this.van)this.van.update(tt);if(this.case)this.case.update(dt);
-    this.apply();this.renderer.render(this.scene,this.camera);
+    this.apply();this.feelStep(now);this.qualityStep(now,dirty);this.renderer.render(this.scene,this.camera);
   },
   /* SPEC PAD1: controller. Right stick = look, left stick = cursor, A = interact, B = back, X = flip, Y = gesture wheel. */
   gamepad(dt){const gps=navigator.getGamepads?navigator.getGamepads():[];let g=null;for(const x of gps)if(x&&x.connected){g=x;break;}if(!g){if(this.padCur){this.padCur.style.display='none';}return;}

@@ -73,3 +73,6 @@ Only normal/roughness maps are used for most of them, so the colours stay ours.
 
 three.js addons (MIT, same licence as three.js r170, copied unchanged except the import path): vendor/RoundedBoxGeometry.js (bevelled
 boxes) and vendor/RoomEnvironment.js (room light for the PMREM environment map). The monkeys, binder and van shapes are our own.
+
+- vendor/BufferGeometryUtils.js: three.js r170 examples/jsm/utils (MIT), import path changed to ./three.module.min.js (v14: static meshes merged to cut draw calls).
+- v14 props (walkie-talkie) and feel effects (dimple ring, spark dots, solve ring, synth burst): our own shapes, canvas and WebAudio, no assets.

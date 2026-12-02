@@ -610,12 +610,12 @@ def v13(browser):
         p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'", timeout=10000); settle(p)
         p.wait_for_function("()=>Object.values(Bomb3D._tx).every(t=>t.image&&t.image.width>0)", timeout=15000)
         st = p.evaluate("""()=>{const V=Bomb3D;V.renderer.info.autoReset=true;V.frame(true);const calls=V.renderer.info.render.calls,tris=V.renderer.info.render.triangles;
-          let rounded=0,flat=0,tex=new Set();V.scene.traverse(o=>{if(o.isMesh){if(o.geometry.type==='RoundedBoxGeometry'||o.geometry.constructor.name==='BoxGeometry'&&o.geometry.attributes.position.count>24)rounded++;
+          let rounded=0,flat=0,mparts=0,tex=new Set();V.scene.traverse(o=>{if(o.isMesh){if(o.userData.merged)mparts+=o.userData.merged;if(o.geometry.type==='RoundedBoxGeometry'||o.geometry.constructor.name==='BoxGeometry'&&o.geometry.attributes.position.count>24)rounded++;
             const m=o.material;if(m&&m.flatShading)flat++;if(m&&m.userData&&m.userData.tex)tex.add(m.userData.tex);}});
-          return {calls,tris,env:!!V.scene.environment,rounded,flat,tex:[...tex].sort(),blob:!!V.caseShadow,ntex:Object.keys(V._tx).length}}""")
+          return {calls,tris,env:!!V.scene.environment,rounded,mparts,flat,tex:[...tex].sort(),blob:!!V.caseShadow,ntex:Object.keys(V._tx).length}}""")
         check(f'J51 AR3 {tag}: room env light (PMREM) on, no flat-shaded material', st['env'] and st['flat'] == 0, st)
-        check(f'J51 AR1/AR2 {tag}: bevelled boxes + CC0 texture sets loaded (no 404)', st['rounded'] > 40 and len(st['tex']) >= 6 and not bad, {'rounded': st['rounded'], 'tex': st['tex'], 'http_errors': bad})
-        check(f'J51 AR7 {tag}: draw calls at the seat no more than v12 (204-220; the <=150 merge moved to v14)', st['calls'] <= 230, {'calls': st['calls'], 'tris': st['tris']})
+        check(f'J51 AR1/AR2 {tag}: bevelled boxes (alone or inside v14 merged meshes) + CC0 texture sets loaded (no 404)', st['rounded'] > 20 and st['rounded'] + st['mparts'] > 40 and len(st['tex']) >= 6 and not bad, {'rounded': st['rounded'], 'merged_parts': st['mparts'], 'tex': st['tex'], 'http_errors': bad})
+        check(f'J51 AR7 {tag}: draw calls at the seat <= 150 (v14 PF1 merge)', st['calls'] <= 150, {'calls': st['calls'], 'tris': st['tris']})
         check(f'J51 AR4 {tag}: contact shadow under the case', st['blob'])
         fps = p.evaluate("""()=>new Promise(r=>{let n=0;const t0=performance.now();const f=()=>{n++;if(performance.now()-t0<3000)requestAnimationFrame(f);else r(Math.round(n*10000/(performance.now()-t0))/10);};requestAnimationFrame(f);})""")
         print(f'INFO J51 {tag}: SwiftShader fps at the seat ~{fps}, draw calls {st["calls"]}, triangles {st["tris"]}', flush=True)
@@ -627,6 +627,63 @@ def v13(browser):
     ok = p.evaluate("()=>new Promise(r=>setTimeout(()=>r(Bomb3D.ok&&!Bomb3D.scene.environment&&Bomb3D.renderer.info.render.calls>0),1500))")
     print('INFO lowpoly', flush=True)
     check('J51 AR1 ?lowpoly=1 still renders (v12 look: no env, plain shapes)', ok)
+    ctx.close()
+
+def v14(browser):
+    """SPEC v14 (Full 3D, release 4): J52 PF1 draw calls <= 150 at the seat (Deaf + Mute, desktop + phone, full look ?art=1); J53 FL1-FL4 game feel
+    (press, strike kick + LCD flash, solve burst cleaned up, last-30-s LCD pulse); J54 QA quality tiers (?quality=low/high, auto steps down on a slow
+    renderer); J55 merged van keeps Blind's outlines."""
+    for (w, h, tag) in ((1280, 800, 'desktop'), (390, 844, 'phone')):
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=tag == 'phone')
+        p = ctx.new_page(); p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+        solo_start(p, q='?art=1')
+        calls = {}
+        for r in ('deaf', 'mute', 'blind'):
+            p.click(f'#solobar button[data-role="{r}"]'); p.wait_for_function(f"()=>Bomb3D.role==='{r}'", timeout=10000); settle(p)
+            calls[r] = p.evaluate("()=>{const V=Bomb3D;V.renderer.info.autoReset=true;V.frame(true);return V.renderer.info.render.calls}")
+        check(f'J52 PF1 {tag}: draw calls at the seat <= 150 (Deaf, Mute; v13 was 212-222)', calls['deaf'] <= 150 and calls['mute'] <= 150, calls)
+        check(f'J55 PF1 {tag}: Blind (outlines on) stays under v13 (<= 230)', calls['blind'] <= 230, calls)
+        if tag == 'desktop':
+            st = p.evaluate("()=>{const V=Bomb3D;let lines=0,merged=0;V.van.group.traverseVisible(o=>{if(o.isLineSegments)lines++;if(o.userData.merged)merged++;});return {lines,merged,removed:V.merged}}")
+            check('J55 PF1: merged van meshes carry Blind outlines (white edges visible)', st['lines'] > 5 and st['merged'] >= 3 and st['removed'] > 100, st)
+        ctx.close()
+    # J53 game feel (soft tier, Blind presses)
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1); p = ctx.new_page()
+    p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+    solo_start(p)
+    p.click('#solobar button[data-role="blind"]'); p.wait_for_function("()=>Bomb3D.role==='blind'", timeout=10000); settle(p)
+    r = p.evaluate("""()=>{const V=Bomb3D;V.focusOn(0,true);BN.C.S.strikes=0;const rs=BN.Board.regions[0].filter(x=>x.a);const c=regionCenter(rs[0]);const n0=V.feelN||0;BN.Board.tap(0,c[0],c[1]);
+        return {n0,feel:V.lastPress&&V.lastPress.k,slot:V.lastPress&&V.lastPress.slot}}""")
+    check('J53 FL1: a Blind tap on a part runs the press (the face sinks + dimple ring)', r['feel'] == 'press' and r['slot'] == 0, r)
+    p.wait_for_function("()=>Bomb3D.slots[0].mesh.scale.x===1&&Bomb3D.slots[0].mesh.children.filter(c=>c.geometry&&c.geometry.type==='RingGeometry').length===0", timeout=15000)
+    check('J53 FL1: the face springs back and the ring is removed', True)
+    p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'", timeout=10000); settle(p)
+    r = p.evaluate("""()=>new Promise(res=>{const V=Bomb3D;V.overview();BN.Board.strikeFx(0);const tints=[],rolls=[];const t0=performance.now();const f=()=>{V.frame(true);tints.push(V.lcdTint?V.lcdTint[1]:1);rolls.push(Math.abs(V.camera.rotation.z));if(performance.now()-t0<900)requestAnimationFrame(f);else res({feel:V.lastFeel.k,minG:Math.min(...tints),maxRoll:Math.max(...rolls),last:tints[tints.length-1]});};f();})""")
+    check('J53 FL2: a strike flashes the lid LCD red and kicks the camera, then the LCD is normal again', r['feel'] == 'strike' and r['minG'] < 0.5 and r['last'] == 1, r)
+    r = p.evaluate("""()=>{const V=Bomb3D;let n=0;BN.Board.solveFx(1);V.scene.traverse(o=>{if(o.isPoints)n++;});return {feel:V.lastFeel.k,points:n,routed:window.SFX?1:0}}""")
+    check('J53 FL3: a solve bursts sparks (Points) + a ring out of the module', r['feel'] == 'solve' and r['points'] >= 1, r)
+    p.wait_for_function("()=>{let n=0;Bomb3D.scene.traverse(o=>{if(o.isPoints)n++;});return n===0}", timeout=20000)
+    check('J53 FL3: the burst cleans itself up', True)
+    r = p.evaluate("""()=>new Promise(res=>{const V=Bomb3D;const g=[];const t0=performance.now();const f=()=>{V.timer('00:20',0,3,false);V.frame(true);g.push(V.lcdTint?V.lcdTint[1]:1);if(performance.now()-t0<1300)requestAnimationFrame(f);else res({pulsing:V.pulsing(),min:Math.min(...g),max:Math.max(...g)});};f();})""")
+    check('J53 FL4: under 30 s the LCD pulses', r['pulsing'] and r['max'] - r['min'] > 0.15, r)
+    r = p.evaluate("""()=>{const V=Bomb3D;const a=V.van.interact(V.van.walkie.children[0]),b=V.van.interact(V.van.tv.children[0]);const was=BN.Board.is3d();V.tap({prop:true,obj:V.van.tv});return {a,b,was,now:BN.Board.is3d()}}""")
+    check('J53 PR1: walkie-talkie = mic prop, TV = 2D view prop (tap the TV switches to the 2D board)', r['a'] == 'walkie' and r['b'] == 'tv' and r['was'] and not r['now'], r)
+    ctx.close()
+    # J54 quality tiers
+    for q, want in (('?quality=low&art=1', 3), ('?quality=high&art=1', 0)):
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1); p = ctx.new_page()
+        solo_start(p, q=q)
+        st = p.evaluate("()=>({tier:Bomb3D.Q.tier,pr:Bomb3D.renderer.getPixelRatio(),env:!!Bomb3D.scene.environment,sh:Bomb3D.renderer.shadowMap.enabled,auto:Bomb3D.Q.auto})")
+        ok = st['tier'] == want and (st['pr'] <= 0.75 and not st['env'] and not st['sh'] if want == 3 else st['env'])
+        check(f'J54 QA {q}: tier {want} (low = pixel ratio <= 0.75, no shadows, no env light; high = env light on)', ok, st)
+        ctx.close()
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1); p = ctx.new_page()
+    solo_start(p, q='?quality=auto&art=1')
+    try:
+        p.wait_for_function("()=>{Bomb3D.tlookYaw=Math.sin(performance.now()/400)*0.4;Bomb3D.lastR=0;return Bomb3D.Q.tier>=1}", timeout=40000, polling=500)
+    except Exception: pass
+    st = p.evaluate("()=>({tier:Bomb3D.Q.tier,fps:Bomb3D.Q.fps,steps:Bomb3D.Q.steps,pr:Bomb3D.renderer.getPixelRatio()})")
+    check('J54 QA auto: on a slow renderer the view steps down by itself', st['tier'] >= 1 and 'auto' in str(st['steps']), st)
     ctx.close()
 
 def v10(browser):
@@ -682,6 +739,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
     ONLY11 = '--only-v11' in sys.argv
+    if '--only-v14' in sys.argv: v14(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v13' in sys.argv: v13(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v12' in sys.argv: v12(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if ONLY11: v11(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
@@ -693,6 +751,7 @@ with sync_playwright() as pw:
     if '--only-v10' not in sys.argv or '--v11' in sys.argv: v11(b)
     if '--only-v10' not in sys.argv or '--v12' in sys.argv: v12(b)
     if '--only-v10' not in sys.argv or '--v13' in sys.argv: v13(b)
+    if '--only-v10' not in sys.argv or '--v14' in sys.argv: v14(b)
     if ONLINE and '--only-v10' not in sys.argv: online(b)
     if ONLINE and '--no-v10' not in sys.argv: v10(b)
     b.close()

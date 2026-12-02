@@ -4,7 +4,7 @@
    - each player drives their own monkey: head follows pointer / 👀 pad, Blind's hand reaches the part it feels,
      Deaf points at the bomb and leans in when zoomed; poses go to the host at ≤10 Hz (posePacket/poseFor in core.js);
    - camera: 🎥 seat view (first person) or orbit (third person, your own monkey visible); Mute gets a "van cam" over the manual. */
-import * as THREE from './three_hi.js?v=v13b';
+import * as THREE from './three_hi.js?v=v14';
 
 const V=window.Bomb3D;
 const ROLES3=['blind','mute','deaf'];
@@ -75,12 +75,13 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
       g.userData.bookFlip={hinge,t0:-1,pg:0};g.userData.bookRest={y:-0.93,z:1.0,rx:-0.12};}
     const tag=V.sprite(({blind:'🙈',mute:'🙊',deaf:'🙉'})[role],0.5);tag.position.set(0,1.25,0);g.add(tag);g.userData.tag=tag;
     const lab=V.sprite(' ',0.01,'rgba(255,255,255,.92)');lab.position.set(0,2.0,0);lab.visible=false;g.add(lab);
+    muzzle.userData.dyn=true;V.mergeStatic(g,new Set(),true);   /* v14 PF1: fewer draw calls (static parts per joint merged; muzzle moves when talking) */
     g.userData.rig={role,head,muzzle,arms,body,lab,labTxt:''};g.visible=false;V.scene.add(g);return g;
   },
   install(){
     if(this.installed||!V.ok)return;this.installed=true;
     for(const r of ROLES3){const old=V.monkeys[r];if(old)V.scene.remove(old);V.monkeys[r]=this.build(r);this.rigs[r]=V.monkeys[r];}
-    /* SPEC G1 (v10) */ import('./skin3d.js?v=v13b').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
+    /* SPEC G1 (v10) */ import('./skin3d.js?v=v14').then(({Skin})=>{if(!Skin.want(V.soft))return;return Skin.load().then(()=>{for(const r of ROLES3)Skin.attach(this.rigs[r],r);Skin.mode='fur';});}).catch(e=>console.warn('skin off',e));
     // cloth over the bomb for Mute's van cam (Mute never sees the bomb)
     // Mute never sees the bomb: like in the real game there is a wrapped present in its place (orange box, red ribbon + bow). Original shapes.
     const cloth=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.0,2.5),V.mat(0xf28c1e,{roughness:.9,tex:'felt',rep:2}));cloth.position.y=-0.75;cloth.visible=false;V.scene.add(cloth);V.outline(cloth,30);this.cloth=cloth;

@@ -47,11 +47,11 @@ export function buildVan(THREE, o) {
   const rail = add(new THREE.CylinderGeometry(0.05, 0.05, 2 * X - 1, 6), mat(0x9fd8d0), 0, ROOF - 1.6, 0.35, front); rail.rotation.z = Math.PI / 2;
   const curtM = mat(0xc62222, { tex: 'felt', rep: 2, roughness: .95 });
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
-    const c = add(new THREE.CylinderGeometry(0.32, 0.32, 4.2, 6), curtM, s * (3.3 + i * 0.55), ROOF - 3.75, 0.45, front); anim.push(t => { c.rotation.z = Math.sin(t * 0.9 + i) * 0.015; });
+    const c = add(new THREE.CylinderGeometry(0.32, 0.32, 4.2, 6), curtM, s * (3.3 + i * 0.55), ROOF - 3.75, 0.45, front); c.userData.dyn = true; anim.push(t => { c.rotation.z = Math.sin(t * 0.9 + i) * 0.015; });
   }
 
   // ---- hanging lamp (orange shade) above the table: the main warm light
-  const lampG = new THREE.Group(); lampG.position.set(0, ROOF, 0.5); g.add(lampG);
+  const lampG = new THREE.Group(); lampG.position.set(0, ROOF, 0.5); g.add(lampG); lampG.userData.dyn = true;
   add(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 4), mat(0xd23b2a), 0, -0.4, 0, lampG);   // short cord: the shade must not hang in front of the LCD from the seat
   const shade = add(new THREE.CylinderGeometry(0.35, 1.2, 0.7, 12, 1, true), mat(0xff7a1a, { side: THREE.DoubleSide }), 0, -1.0, 0, lampG);
   const bulbM = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 1.4 });
@@ -119,7 +119,7 @@ export function buildVan(THREE, o) {
   add(new THREE.BoxGeometry(2.2, 1.6, 1.6), mat(0xd9852c), 0, 0.8, 0, tv); add(new THREE.BoxGeometry(2.0, 1.2, 1.4), mat(0xc27120), 0, 2.2, 0, tv);
   add(new THREE.BoxGeometry(1.7, 1.4, 1.2), mat(0x8a5ad9), 0, 3.5, 0, tv);
   const tvScr = add(new THREE.PlaneGeometry(1.3, 1.0), new THREE.MeshStandardMaterial({ map: tvTex, emissive: 0xffffff, emissiveMap: tvTex, emissiveIntensity: .8 }), 0.0, 3.5, 0.61, tv); tv.rotation.y = Math.PI / 3; glow.push(tvScr);
-  anim.push(t => { tvScr.position.x = (Math.random() - .5) * 0.004; });
+  tvScr.userData.dyn = true; anim.push(t => { tvScr.position.x = (Math.random() - .5) * 0.004; });
   // basketball hoop on a purple hexagon board, right wall
   const hoop = new THREE.Group(); hoop.position.set(X - 0.2, 2.8, -3.2); hoop.rotation.y = -Math.PI / 2; g.add(hoop);
   add(new THREE.CylinderGeometry(1.8, 1.8, 0.12, 6), mat(0x6a3fb8), 0, 0, 0.06, hoop).rotation.x = Math.PI / 2;
@@ -133,6 +133,13 @@ export function buildVan(THREE, o) {
   const radio = add(new THREE.BoxGeometry(1.1, 0.7, 1.6), mat(0x9ad7e6), 0, 2.95, -0.6, dresser); radio.userData.radio = true;   /* v12 BK5: tap the radio = sound on/off */
   add(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), mat(0x222222), 0.56, 2.95, -0.95, dresser).rotation.z = Math.PI / 2;
   add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), mat(0xbbbbbb), 0, 3.6, -0.1, dresser).rotation.x = 0.4;
+  /* v14 PR1: a walkie-talkie stands next to the radio: tap it = voice mic on/off (same as 🎙). Our own shapes. */
+  const walkie = new THREE.Group(); walkie.position.set(0.1, 2.6, 1.05); walkie.rotation.y = 0.5; dresser.add(walkie); walkie.userData.walkie = true;
+  add(new THREE.BoxGeometry(0.42, 0.78, 0.24), mat(0x2b2f36, { roughness: .55 }), 0, 0.39, 0, walkie);
+  add(new THREE.BoxGeometry(0.3, 0.22, 0.03), mat(0x9fd8a0, { emissive: 0x2f6b30, emissiveIntensity: .5 }), 0.0, 0.58, 0.125, walkie);
+  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.28, 0.035, 0.02), mat(0x111111), 0, 0.2 + i * 0.08, 0.125, walkie);
+  add(new THREE.CylinderGeometry(0.03, 0.035, 0.55, 12), mat(0x111111), 0.13, 1.05, 0, walkie);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), mat(0xe0322e), -0.12, 0.81, 0, walkie);
   // hazard triangle sign + a 'no smoking'-style poster with an original pictogram (banana + bomb), back-left wall
   const signTex = canvasTex(256, 224, (c) => { c.fillStyle = '#f7cf1f'; c.beginPath(); c.moveTo(128, 6); c.lineTo(250, 218); c.lineTo(6, 218); c.closePath(); c.fill(); c.lineWidth = 10; c.strokeStyle = '#222'; c.stroke();
     c.fillStyle = '#222'; c.beginPath(); c.arc(128, 150, 14, 0, 7); c.fill(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; c.beginPath(); c.moveTo(128, 150); c.arc(128, 150, 52, a - .5, a + .5); c.closePath(); c.fill(); } });
@@ -160,7 +167,7 @@ export function buildVan(THREE, o) {
   // ---- interactive props (D3/D4): raycast a tap, then call van.interact(hitObject)
   const ballHome = ball.position.clone(), hoopPos = new THREE.Vector3(X - 0.9, 2.25, -3.2);
   let toss = null, fridgeOpen = 0, lastT = 0;
-  const doorPivot = new THREE.Group(); doorPivot.position.set(0.95, 0, 0.9); fridge.add(doorPivot); fridge.remove(door); door.position.set(-0.95, 1.45, 0); doorPivot.add(door);
+  const doorPivot = new THREE.Group(); doorPivot.position.set(0.95, 0, 0.9); fridge.add(doorPivot); doorPivot.userData.dyn = true; fridge.remove(door); door.position.set(-0.95, 1.45, 0); doorPivot.add(door);
   anim.push(t => {
     lastT = t;
     if (toss) { const k = Math.min(1, (t - toss.t0) / toss.d); const p = toss.a.clone().lerp(toss.b, k); p.y += Math.sin(k * Math.PI) * toss.h; ball.position.copy(p); ball.rotation.x += 0.2;
@@ -188,10 +195,12 @@ export function buildVan(THREE, o) {
         if (o.userData && o.userData.bananaBox) return 'banana';
         if (o.userData && o.userData.radio) return 'radio';
         if (o.userData && o.userData.exit) return 'exit';
+        if (o.userData && o.userData.walkie) return 'walkie';
+        if (o === tv) return 'tv';   /* v14 PR1: the TV = the flat 2D view (same as 🟦) */
       }
       return null;
     },
-    props: [ball, door, box, radio, exitSign], radio, exitSign, loose,
+    props: [ball, door, box, radio, exitSign, walkie, tv], radio, exitSign, walkie, tv, loose,
     update(t) { for (const f of anim) f(t); },
   };
 }
