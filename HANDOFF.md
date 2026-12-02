@@ -1,5 +1,15 @@
 # BOMBANANA handoff — Full 3D, after job 3 (v13 the look, 2 Dec 2026 13:35–15:30)
 
+## Release state of v13
+- LIVE: v13b (`?v=v13b`, main d5a2545) since 14:57. v13 (3aeb03d) went live 14:28; v13b = light monkey segments on software renderers.
+- Local: new 187/188 (only J36 relay from this datacenter), solo 65/65, online 47/52 (PeerJS "ID is taken") → 51/52 (R5) → 52/52 after the
+  R5 wait; after v13b: online 52/52 first run, avatars 40/40, solo 65/65, touch ALL OK, --only-v12 51/51, --only-v13 9/9; core 32/32.
+- Live v13: new 187/188 (J36), solo 65/65, online 51/52 (R5, before v13b), touch ALL OK, avatars 40/40. Live v13b: online 52/52 first run, avatars 40/40, --only-v13 9/9. First load 3.82 MB (71 files; music 2 MB, three 0.7 MB, textures 0.48 MB).
+- Eye check: /work/bn_eye/v13L (layout, `?hq=1 --land`), /work/bn_eye/v13A (look, `?hq=1&art=1&shadows=1`), before = /work/bn_eye/v13before;
+  sheet /work/bn_eye/v13_before_after.jpg.
+- Not done in v13 (→ v14): draw calls ≤ 150 (merge static van meshes), skinned CC0 monkey on bones (stays opt-in ?skin=fur), tone
+  mapping/bloom (would change module-face colours unless every canvas material sets toneMapped:false), adaptive quality on real GPUs.
+
 ## v13 (job 3): AR the look — see SPEC "v13 AR"
 - three_hi.js: re-exports three r170 but bevels every BoxGeometry (vendor/RoundedBoxGeometry.js, MIT; r = 22 % of the thinnest side
   ≤ 0.07, 1 segment, 2 for boxes > 0.5) and raises segment counts of cylinders/cones/spheres/icosahedra/tori/capsules. view3d, van (via
