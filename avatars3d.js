@@ -8,6 +8,7 @@ import * as THREE from './three_hi.js?v=v13';
 
 const V=window.Bomb3D;
 const ROLES3=['blind','mute','deaf'];
+const LO=!!THREE.LOWPOLY,sg=(hi,lo)=>LO?lo:hi;   /* v13: software renderers (v12 look) get light segment counts so 3 test browsers on one CPU stay fast */
 const UPPER=0.52,FORE=0.48,FINGER=0.15;
 const FRONT=[0,-0.55,4.6];
 const SIDE=[[-3.75,-0.75,-0.6],[3.75,-0.75,-0.6]]; // beside the bomb, turned half toward the viewer so gestures read
@@ -19,7 +20,7 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
   /* v13 AR5: smooth pear-shaped body (lathe, 48 segments), 1.3 tall like the old cylinder (r 0.45 top, 0.7 bottom) but with round shoulders and a soft base */
   bodyGeo(){if(this._bg)return this._bg;const P=[];const H=1.3;for(let i=0;i<=24;i++){const t=i/24,y=-H/2+t*H;
       let r=0.7-(0.25)*t;r*=1+0.07*Math.sin(t*Math.PI);if(t<0.12)r*=Math.sqrt(Math.max(0.0001,1-((0.12-t)/0.12)**2))*0.25+0.75;if(t>0.86)r*=Math.sqrt(Math.max(0,1-((t-0.86)/0.14)**2))*0.55+0.45;P.push(new THREE.Vector2(Math.max(0.001,r),y));}
-    P.unshift(new THREE.Vector2(0.001,-H/2));P.push(new THREE.Vector2(0.001,H/2));return this._bg=new THREE.LatheGeometry(P,48);},
+    P.unshift(new THREE.Vector2(0.001,-H/2));P.push(new THREE.Vector2(0.001,H/2));return this._bg=new THREE.LatheGeometry(P,sg(48,14));},
   build(role){
     /* SPEC B7: rounder cartoon monkeys (smooth shading) with white gloves; Blind = red blindfold, Mute = red X tape, Deaf = red headphones. Original shapes. */
     const g=new THREE.Group();const sm=(c,o)=>V.mat(c,Object.assign({flatShading:false,roughness:.85,metalness:0},o||{}));
@@ -37,9 +38,9 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     for(const s of [-1,1]){add(head,new THREE.IcosahedronGeometry(0.24,1),fur,s*0.66,0.07,0,[0.7,1,1]);add(head,new THREE.IcosahedronGeometry(0.14,1),skin,s*0.71,0.07,0.07,[0.6,1,0.8]);
       if(role!=='blind'){add(head,new THREE.IcosahedronGeometry(0.105,2),dark,s*0.2,0.14,0.5,[1,1.25,0.8],14);add(head,new THREE.IcosahedronGeometry(0.03,1),white,s*0.2+0.03,0.2,0.585);}}
     /* v13 AR5 detail: brows (not under Blind's band), nostrils, a smile crease */
-    if(role!=='blind')for(const s of [-1,1]){const br=add(head,new THREE.CapsuleGeometry(0.025,0.12,4,12),furD,s*0.2,0.3,0.5,null,60);br.rotation.z=Math.PI/2+s*0.25;br.rotation.y=s*0.35;}
-    for(const s of [-1,1])add(head,new THREE.SphereGeometry(0.022,12,8),dark,s*0.05,-0.07,0.73,[1,0.7,0.6],60);
-    if(role!=='mute'){const sm2=add(head,new THREE.TorusGeometry(0.15,0.014,8,32,Math.PI*0.7),furD,0,-0.16,0.645,null,60);sm2.rotation.z=Math.PI+Math.PI*0.15;sm2.rotation.x=-0.35;}
+    if(role!=='blind')for(const s of [-1,1]){const br=add(head,new THREE.CapsuleGeometry(0.025,0.12,sg(4,1),sg(12,5)),furD,s*0.2,0.3,0.5,null,60);br.rotation.z=Math.PI/2+s*0.25;br.rotation.y=s*0.35;}
+    for(const s of [-1,1])add(head,new THREE.SphereGeometry(0.022,sg(12,5),sg(8,4)),dark,s*0.05,-0.07,0.73,[1,0.7,0.6],60);
+    if(role!=='mute'){const sm2=add(head,new THREE.TorusGeometry(0.15,0.014,sg(8,3),sg(32,8),Math.PI*0.7),furD,0,-0.16,0.645,null,60);sm2.rotation.z=Math.PI+Math.PI*0.15;sm2.rotation.x=-0.35;}
     if(role==='blind'){const band=add(head,new THREE.TorusGeometry(0.585,0.13,6,18),red,0,0.15,0.03,[1,1.06,1]);band.rotation.x=Math.PI/2;
       for(const s of [-1,1]){const k=add(head,new THREE.BoxGeometry(0.14,0.34,0.05),red,s*0.1,-0.02,-0.66);k.rotation.z=s*0.35;}}
     if(role==='mute'){const a=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.665);a.rotation.z=0.5;const b=add(head,new THREE.BoxGeometry(0.5,0.11,0.05),red,0,-0.17,0.667);b.rotation.z=-0.5;}
@@ -48,16 +49,16 @@ const A={rigs:{},anim:{},remote:{},local:{y:0,p:0,l:0,r:null},look:{y:0,p:0},cam
     const arms={};
     for(const side of [-1,1]){ // -1 = right arm (-x), +1 = left arm
       const sh=new THREE.Group();sh.position.set(side*0.52,-0.42,0.05);g.add(sh);
-      const up=add(sh,new THREE.CylinderGeometry(0.11,0.13,UPPER,6),fur,0,-UPPER/2,0);add(sh,new THREE.SphereGeometry(0.14,24,16),fur,0,0,0,null,60);   /* v13: round shoulder + elbow joints, no gaps when the arm bends */
+      const up=add(sh,new THREE.CylinderGeometry(0.11,0.13,UPPER,6),fur,0,-UPPER/2,0);add(sh,new THREE.SphereGeometry(0.14,sg(24,8),sg(16,6)),fur,0,0,0,null,60);   /* v13: round shoulder + elbow joints, no gaps when the arm bends */
       const el=new THREE.Group();el.position.y=-UPPER;sh.add(el);
-      add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);add(el,new THREE.SphereGeometry(0.112,24,16),fur,0,0,0,null,60);
+      add(el,new THREE.CylinderGeometry(0.09,0.11,FORE,6),fur,0,-FORE/2,0);add(el,new THREE.SphereGeometry(0.112,sg(24,8),sg(16,6)),fur,0,0,0,null,60);
       const wr=new THREE.Group();wr.position.y=-FORE;wr.scale.setScalar(1.45);el.add(wr);
-      add(wr,new THREE.SphereGeometry(0.15,32,20),glove,0,-0.1,0,[0.9,0.76,0.48],60);add(wr,new THREE.TorusGeometry(0.1,0.035,12,32),glove,0,0.02,0,null,60).rotation.x=Math.PI/2;   /* v13: puffy cartoon glove + rolled cuff */
+      add(wr,new THREE.SphereGeometry(0.15,sg(32,10),sg(20,8)),glove,0,-0.1,0,[0.9,0.76,0.48],60);add(wr,new THREE.TorusGeometry(0.1,0.035,sg(12,5),sg(32,10)),glove,0,0.02,0,null,60).rotation.x=Math.PI/2;   /* v13: puffy cartoon glove + rolled cuff */
       const fingers=[];
       for(let i=0;i<5;i++){
         const p=new THREE.Group();
         if(i===0){p.position.set(-side*0.15,-0.05,0.03);}else p.position.set(-0.1+(i-1)*0.066,-0.21,0);
-        {const L=i===0?0.13:(i===2?FINGER*1.15:FINGER),R=i===0?0.036:0.03;add(p,new THREE.CapsuleGeometry(R,Math.max(0.01,L-2*R),4,12),glove,0,-L/2,0,null,60);}   /* v13: round capsule fingers (same length/pivot as the old boxes) */
+        {const L=i===0?0.13:(i===2?FINGER*1.15:FINGER),R=i===0?0.036:0.03;add(p,new THREE.CapsuleGeometry(R,Math.max(0.01,L-2*R),sg(4,1),sg(12,5)),glove,0,-L/2,0,null,60);}   /* v13: round capsule fingers (same length/pivot as the old boxes) */
         wr.add(p);fingers.push(p);}
       const held=V.bananaMesh();held.scale.setScalar(0.55);held.position.set(0,-0.28,0.1);held.visible=false;wr.add(held);
       arms[side]={sh,el,wr,fingers,held,up,cur:{sx:-0.35,sz:0.18,el:0.9,wy:0,wz:0,f:[0.55,0.6,0.6,0.6,0.6]},stretch:1};

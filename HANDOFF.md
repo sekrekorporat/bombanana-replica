@@ -16,6 +16,9 @@
   fps). So software renderers keep the v12 shapes/light unless `?art=1` (three_hi.js detects the renderer itself). Tests run the soft
   tier; J51 runs `?art=1`. Look shots: `shot_eye.py <url> <dir> '?hq=1&art=1&shadows=1'` (slow: bubbles expire before the shot, so
   judge bubble overlaps from the `?hq=1` run). Triangles: first cut 120 k (capsules 8×20 = 1.6 k each!) → 69 k after trimming.
+- LESSON (tests): the first v13 build gave the soft tier 48 k triangles (monkey lathe/joints/capsules kept their high segment counts)
+  and the online J4 R5 hover relay then missed its 0.9 s window in 3 of 4 runs. avatars3d.js now uses `sg(hi,lo)` (low counts when
+  THREE.LOWPOLY) → soft tier 14 k triangles, ~13 fps; J4 R5 also waits for the relay (≤ 6 s) instead of a fixed 0.9 s.
 - Draw calls at the seat were already 204 in v12 (216 now), above the SPEC ≤150 target: merging static van meshes by material moved to v14.
 
 # (older) BOMBANANA handoff — Full 3D, after job 2 (v12, 2 Dec 2026 11:31–13:50; cut off 11:53 by account usage, resumed 11:54)
