@@ -335,7 +335,8 @@ def v9(browser):
     t0 = p.evaluate("()=>Avatars3D.pageTurns||0")
     p.evaluate("()=>document.querySelectorAll('#main .mtab')[1].click()"); p.wait_for_timeout(100)
     fl = p.evaluate("()=>({turns:Avatars3D.pageTurns||0,flip:!!document.querySelector('#main .mpage.flip'),anim:getComputedStyle(document.querySelector('#main .mpage')).animationName})")
-    check('J32 B11b turning a page in the manual counts a page turn and plays the 3D flip', fl['turns'] == t0 + 1 and fl['flip'] and fl['anim'] == 'mflip', fl)
+    fl['book'] = p.evaluate("()=>!!(window.Book3D&&Book3D.on)")   # v12: in the 3D book the loose 3D page swings (BK3) and the DOM page only fades
+    check('J32 B11b turning a page in the manual counts a page turn and plays the flip (flat page: 3D CSS flip; v12 book: loose 3D page + fade)', fl['turns'] == t0 + 1 and fl['flip'] and fl['anim'] == ('mfade' if fl['book'] else 'mflip') and (not fl['book'] or p.evaluate("()=>Book3D.flips>0")), fl)
     p.context.close()
     p = new_page(browser, 390, 844); solo_start(p); p.click('#solobar button[data-role="mute"]'); p.wait_for_timeout(500)
     p.evaluate("()=>document.querySelectorAll('#main .mtab')[1].click()"); p.wait_for_timeout(100)
@@ -462,8 +463,140 @@ def v11(browser):
             role(p, 'mute'); p.wait_for_timeout(1200)   # the view switch itself wipes the old viewer's bubbles
             p.evaluate("()=>{onFx({k:'chat',from:'blind',name:'Bob',text:'to the mute'});}"); p.wait_for_timeout(300)
             mm = p.evaluate("()=>({dg:document.getElementById('game').classList.contains('dg'),man:!!document.querySelector('#main .manual'),log:document.getElementById('chatlog').textContent,h:Bomb3D.hud.state()})")
-            check('J38/J40 Mute keeps the manual page and the chat log (until the 3D book): name plates in its van cam, no bubbles over the monkeys', (not mm['dg']) and mm['man'] and mm['h']['on'] and mm['h']['plates']['blind']['visible'] and mm['h']['plates']['deaf']['visible'] and mm['h']['bubbles'] == [] and 'to the mute' in mm['log'], mm)
+            check('J38/J40 v12 Mute is in the bare scene too (3D book): name plates over the others and a bubble for the line it hears', mm['dg'] and mm['man'] and mm['h']['on'] and mm['h']['plates']['blind']['visible'] and mm['h']['plates']['deaf']['visible'] and len(mm['h']['bubbles']) == 1 and mm['h']['bubbles'][0]['text'] == 'to the mute' and mm['h']['bubbles'][0]['inside'], mm)
         p.context.close()
+
+def v12(browser):
+    """SPEC v12 BK (Full 3D, release 2): Mute's 3D book. J43 BK1 full-screen van + book, never the bomb; J44 BK2 lean in/out by tap/touch,
+    text >= 14 px, nothing on the page; J45 BK3 flip by key / tab / swipe changes the DOM page + the 3D loose page + pose counter;
+    J46 BK4 kitchen timer; J47 BK5 radio + EXIT props; J48 zh page; J49 bubbles beside the leaned-in page; J50 classic setting.
+    Desktop 1280x800, phone 390x844 and 844x390 (touch)."""
+    BS = "()=>Book3D.state()"
+    def calm(p):
+        try: p.wait_for_function("()=>!Book3D.busy()", timeout=9000)
+        except Exception: pass
+        p.wait_for_timeout(250)
+    def inside(b, W, H, m=0): return b and b[0] >= -m and b[1] >= -m and b[0] + b[2] <= W + m and b[1] + b[3] <= H + m
+    for (w, h, tag) in ((1280, 800, 'desktop'), (390, 844, 'phone'), (844, 390, 'land')):
+        touch = tag != 'desktop'
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=1, has_touch=touch)
+        p = ctx.new_page(); p.on('pageerror', lambda e: print('PAGEERROR', e, flush=True))
+        dialogs = []; p.on('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
+        solo_start(p)
+        p.click('#solobar button[data-role="mute"]'); p.wait_for_function("()=>Bomb3D.role==='mute'&&window.Book3D&&Book3D.on", timeout=10000); calm(p)
+        m = p.evaluate("""()=>{const vis=s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect();return getComputedStyle(e).display!=='none'&&r.width>0&&r.height>0;};
+          const c=Bomb3D.renderer.domElement.getBoundingClientRect();const g=document.getElementById('game');
+          return {canvas:[c.left,c.top,c.width,c.height].map(Math.round),cls:[g.classList.contains('dg'),g.classList.contains('mbook')],flat:['#top','#gest','#chatlog','#chatform','.b3hint','.b3ui'].filter(vis),
+            bomb:Bomb3D.bomb.visible,cloth:Avatars3D.cloth.visible,man:!!document.querySelector('#bookpage #bookbody .manual'),docH:document.documentElement.scrollHeight}}""")
+        st = p.evaluate(BS)
+        check(f'J43 BK1 {tag}: Mute gets the full-screen van (bare scene, no flat panel) with the manual on the 3D book', m['canvas'] == [0, 0, w, h] and m['cls'] == [True, True] and m['flat'] == [] and m['man'] and st['visible'] and m['docH'] <= h, (m, st))
+        check(f'J43 BK1 {tag}: Mute never sees the bomb (present instead)', (not m['bomb']) and m['cloth'], m)
+        check(f'J43 BK1 {tag}: at the seat the whole page is on screen', inside(st['box'], w, h), st['box'])
+        # J44 lean in by a real tap on the page
+        b = st['box']; cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+        pg0 = p.evaluate("()=>BN.C.page")
+        if touch: p.touchscreen.tap(cx, cy)
+        else: p.mouse.click(cx, cy)
+        try: p.wait_for_function("()=>Book3D.lean", timeout=4000); ok = True
+        except Exception: ok = False
+        calm(p); st = p.evaluate(BS)
+        check(f'J44 BK2 {tag}: a {"touch" if touch else "click"} on the book leans in (the first tap does not flip a page)', ok and st['lean'] and p.evaluate("()=>BN.C.page") == pg0, st)
+        f = st['free']
+        check(f'J44 BK2 {tag}: leaned in, the page fills the free part of the screen at 1:1', inside(st['box'], w, h) and abs(st['box'][3] - st['Hpx']) <= 3 and abs(st['box'][2] - st['Wpx']) <= 3 and st['box'][1] >= f['y'] - 2 and st['box'][0] >= f['x'] - 2, (st['box'], f, st['Wpx'], st['Hpx']))
+        fs = dict(st['fonts'])
+        check(f'J44 BK2 {tag}: leaned in, the page text is at least 14 px tall', fs and min(fs.values()) >= 14, fs)
+        cov = p.evaluate("""()=>{const r=Book3D.page.getBoundingClientRect();const out=[];for(const [fx,fy] of [[0,0],[1,0],[0,1],[1,1],[.5,1],[1,.5]]){const x=r.left+6+(r.width-12)*fx,y=r.top+6+(r.height-12)*fy;const e=document.elementFromPoint(x,y);if(!e||!e.closest('#bookpage'))out.push([fx,fy,e?(e.id||e.className||e.tagName):null]);}return out;}""")
+        check(f'J44 BK2 {tag}: no button, pad or bar sits on the leaned-in page (every corner reaches the page)', cov == [], cov)
+        # J45 flip
+        h3 = p.evaluate("()=>(document.querySelector('#bookbody .mpage h3')||{}).textContent||''")
+        f0 = p.evaluate("()=>[Book3D.flips,Avatars3D.local.pg||0,BN.C.page]")
+        if tag == 'desktop': p.keyboard.press('ArrowRight')
+        else:
+            r = st['box']; y0 = r[1] + r[3] * 0.55
+            p.mouse.move(r[0] + r[2] * 0.85, y0); p.mouse.down(); p.mouse.move(r[0] + r[2] * 0.5, y0 + 4, steps=4); p.mouse.move(r[0] + r[2] * 0.15, y0 + 6, steps=4); p.mouse.up()
+        try: p.wait_for_function("()=>Book3D.state().hinge", timeout=1500)   # the loose page swings for 550 ms; at ~4 fps one frame can take 250 ms
+        except Exception: pass
+        f1 = p.evaluate("()=>[Book3D.flips,Avatars3D.local.pg||0,BN.C.page,Book3D.state().hinge,(document.querySelector('#bookbody .mpage h3')||{}).textContent||'']")
+        check(f'J45 BK3 {tag}: {"→ key" if tag == "desktop" else "a swipe"} flips to the next page: new DOM page, 3D loose page swings, pose counter +1', f1[0] == f0[0] + 1 and f1[1] == f0[1] + 1 and f1[2] != f0[2] and f1[3] and f1[4] != h3, (f0, f1, h3))
+        calm(p)
+        tab = p.evaluate("()=>{const t=[...document.querySelectorAll('#bookbody .mtab')].find(x=>x.dataset.page==='intro');const r=t.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];}")
+        if touch: p.touchscreen.tap(tab[0], tab[1])
+        else: p.mouse.click(tab[0], tab[1])
+        p.wait_for_timeout(300)
+        check(f'J45 BK3 {tag}: leaned in, tapping a tab opens that page', p.evaluate("()=>BN.C.page") == 'intro' and p.evaluate("()=>Book3D.lean"))
+        allp = p.evaluate("""async()=>{const tabs=[...document.querySelectorAll('#bookbody .mtab')].map(t=>t.dataset.page);const seen=[];
+          for(let i=0;i<tabs.length+2;i++){const b=document.querySelector('#bookbody .mpage');const bb=document.getElementById('bookbody');seen.push([BN.C.page,b?b.innerText.trim().length:0,bb.scrollWidth-bb.clientWidth]);if(!Book3D.flip(1))break;await new Promise(r=>setTimeout(r,60));}
+          const types=[...new Set(BN.C.S.mods.map(m=>m.type))];return {tabs,seen,types};}""")
+        pages = [x[0] for x in allp['seen']]
+        check(f'J45 BK3 {tag}: flipping → reaches every manual page in order, each with text and nothing wider than the page (a sideways swipe flips, so no horizontal scroll), incl. a page for every module on this bomb', pages == allp['tabs'] and all(n > 40 and ov <= 1 for _, n, ov in allp['seen']) and all(t in pages for t in allp['types']), allp)
+        p.evaluate("()=>{const t=[...document.querySelectorAll('#bookbody .mtab')].find(x=>x.dataset.page==='intro');t.click();}"); calm(p)
+        if tag == 'desktop':
+            p.keyboard.press('ArrowLeft'); p.wait_for_timeout(150)
+            check('J45 BK3 desktop: ← on the first page stays (no wrap), → / ← flip both ways', p.evaluate("()=>BN.C.page") == 'intro')
+        # J46 kitchen timer
+        bx0 = p.evaluate(BS)['box']
+        p.evaluate("()=>{BN.Host.S.strikes=1;BN.Host.state();}"); p.wait_for_function("()=>BN.C.S.strikes===1", timeout=5000); p.wait_for_timeout(700)
+        sb = p.evaluate("()=>({box:Book3D.state().box,lean:Book3D.lean,cls:document.getElementById('game').classList.contains('lean')})")
+        check(f'J46 BK4 {tag}: a strike (re-render) leaves the leaned-in page where it was, still leaned in', sb['lean'] and sb['cls'] and all(abs(a - b) <= 3 for a, b in zip(sb['box'], bx0)), (bx0, sb))
+        t = p.evaluate("()=>{const tl=Math.ceil(timeLeft());return {clip:Book3D.state().timer,tl};}")
+        mm_ = t['clip'].replace('⏱', '').strip().split()[0].split(':')
+        secs = int(mm_[0]) * 60 + int(mm_[1]) if len(mm_) == 2 and mm_[1].isdigit() else -99
+        check(f'J46 BK4 {tag}: the clip-on kitchen timer shows Mute\'s time and strikes', abs(secs - t['tl']) <= 2 and t['clip'].endswith('✖1/3'), t)
+        p.evaluate("()=>{BN.Host.S.strikes=0;BN.Host.state();}")
+        # J49 bubbles beside the page
+        p.evaluate("()=>{onFx({k:'chat',from:'blind',name:'Bob',text:'cut the red one please'});}"); p.wait_for_timeout(500); p.evaluate("()=>Bomb3D.frame(true)"); p.wait_for_timeout(200)
+        hs = p.evaluate("()=>({b:Bomb3D.hud.state().bubbles,p:Book3D.state().box})")
+        def hit(a, b): return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+        check(f'J49 BK1/DG4 {tag}: Mute gets a bubble, on screen and never under the leaned-in page', len(hs['b']) == 1 and hs['b'][0]['inside'] and not hit(hs['b'][0]['box'], hs['p']), hs)
+        # lean back: tap outside the page (desktop: also Esc and ↩)
+        if tag == 'desktop':
+            p.keyboard.press('Escape'); p.wait_for_timeout(200); a1 = p.evaluate("()=>Book3D.lean")
+            p.evaluate("()=>Book3D.setLean(true)"); calm(p); p.click('#bkback'); p.wait_for_timeout(200); a2 = p.evaluate("()=>Book3D.lean")
+            p.evaluate("()=>Book3D.setLean(true)"); calm(p)
+            check('J44 BK2 desktop: Esc and the ↩ on the page lean back', a1 is False and a2 is False, (a1, a2))
+        bx = p.evaluate(BS)['box']
+        ox, oy = (max(8, bx[0] / 2), h * 0.5) if bx[0] > 60 else (w * 0.5, max(8, bx[1] / 2))
+        if touch: p.touchscreen.tap(ox, oy)
+        else: p.mouse.click(ox, oy)
+        try: p.wait_for_function("()=>!Book3D.lean", timeout=4000); ok = True
+        except Exception: ok = False
+        check(f'J44 BK2 {tag}: a {"touch" if touch else "click"} beside the page leans back to the seat', ok, (ox, oy, bx))
+        calm(p)
+        if tag == 'desktop':
+            # J47 props: radio = sound, EXIT sign = leave (asks first)
+            s0 = p.evaluate("()=>SFX.on")
+            p.evaluate("()=>Bomb3D.tap({prop:true,obj:Bomb3D.van.radio},{})"); p.wait_for_timeout(200); s1 = p.evaluate("()=>SFX.on")
+            p.evaluate("()=>Bomb3D.tap({prop:true,obj:Bomb3D.van.radio},{})"); p.wait_for_timeout(200); s2 = p.evaluate("()=>SFX.on")
+            check('J47 BK5 tapping the radio switches the sound off and on (same as 🔊)', s1 != s0 and s2 == s0, (s0, s1, s2))
+            ex = p.evaluate("""()=>{const v=Bomb3D.van.exitSign.getWorldPosition(Bomb3D.cam.clone()).project(Bomb3D.camera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight,v.z];}""")
+            on = 0 < ex[0] < w and 0 < ex[1] < h and ex[2] < 1
+            if on: p.mouse.click(ex[0], ex[1]); p.wait_for_timeout(400)
+            check('J47 BK5 the EXIT sign is in view from the seat and a click on it asks "Leave the game?" (dismissed here)', on and any('Leave' in d for d in dialogs) and not p.evaluate("()=>document.getElementById('game').classList.contains('hidden')"), (ex, dialogs))
+            # J50 classic HUD
+            p.evaluate("()=>{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='classic';localStorage.setItem('bnr_settings',JSON.stringify(s));applySettings(s);}"); p.wait_for_timeout(600)
+            cl = p.evaluate("()=>({mbook:document.getElementById('game').classList.contains('mbook'),flat:!!document.querySelector('#main > .manual'),layer:!!document.querySelector('.bk3layer'),on:Book3D.on,m3:!!document.getElementById('mute3d')})")
+            check('J50 BK6 Settings → Classic HUD gives Mute the v10 page (van cam + flat manual) again', cl == {'mbook': False, 'flat': True, 'layer': False, 'on': False, 'm3': True}, cl)
+            p.evaluate("()=>{const s=JSON.parse(localStorage.getItem('bnr_settings')||'{}');s.hud='world';localStorage.setItem('bnr_settings',JSON.stringify(s));applySettings(s);}"); p.wait_for_timeout(600)
+            cl = p.evaluate("()=>({mbook:document.getElementById('game').classList.contains('mbook'),flat:!!document.querySelector('#main > .manual'),book:!!document.querySelector('#bookbody .manual'),on:Book3D.on})")
+            check('J50 BK6 switching back restores the 3D book', cl == {'mbook': True, 'flat': False, 'book': True, 'on': True}, cl)
+            p.click('#btnView'); p.wait_for_timeout(500)
+            cl = p.evaluate("()=>({mbook:document.getElementById('game').classList.contains('mbook'),flat:!!document.querySelector('#main > .manual'),pref:BN.Board.pref()})")
+            p.evaluate("()=>BN.Board.setPref('3d')"); p.evaluate("()=>renderGame()")
+            check('J50 BK6 Mute\'s 🟦 2D button gives the flat page (no 3D)', cl['mbook'] is False and cl['flat'] and cl['pref'] == '2d', cl)
+            # other roles: the book is gone
+            p.click('#solobar button[data-role="deaf"]'); p.wait_for_function("()=>Bomb3D.role==='deaf'", timeout=8000); p.wait_for_timeout(500)
+            d = p.evaluate("()=>({on:Book3D.on,vis:Book3D.group.visible,layer:!!document.querySelector('.bk3layer'),mbook:document.getElementById('game').classList.contains('mbook')})")
+            check('J43 BK1 the book belongs to Mute: Deaf\'s view has no book layer', d == {'on': False, 'vis': False, 'layer': False, 'mbook': False}, d)
+        ctx.close()
+    # J48 zh page in the book, leaned in on a phone
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1, has_touch=True); p = ctx.new_page()
+    p.goto(BASE + '?lang=zh'); p.fill('#name', 'Tester'); p.click('#btnSolo'); p.wait_for_selector('#btnStart'); p.click('#btnStart'); p.wait_for_selector('#game:not(.hidden)')
+    p.click('#solobar button[data-role="mute"]'); p.wait_for_function("()=>Bomb3D.role==='mute'&&Book3D.on", timeout=10000)
+    p.evaluate("()=>Book3D.setLean(true)"); calm(p)
+    z = p.evaluate("()=>{const m=document.querySelector('#bookbody .manual');const t=m?m.innerText:'';const cjk=(t.match(/[一-鿿]/g)||[]).length;return {cjk,st:Book3D.state()};}")
+    fs = dict(z['st']['fonts'])
+    check('J48 BK7 zh: the page in the 3D book is Chinese and readable when leaned in on 390x844 (≥14 px)', z['cjk'] > 40 and fs and min(fs.values()) >= 14, (z['cjk'], fs))
+    ctx.close()
 
 def v10(browser):
     """J34-J36: public rooms, host migration, Metered relay (SPEC v10)."""
@@ -518,6 +651,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                            args=['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] + GL)
     ONLY11 = '--only-v11' in sys.argv
+    if '--only-v12' in sys.argv: v12(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if ONLY11: v11(b); b.close(); fails = [r for r in results if not r[1]]; print(f'\n{len(results) - len(fails)}/{len(results)} checks passed'); sys.exit(1 if fails else 0)
     if '--only-v10' not in sys.argv: solo(b)
     if '--only-v10' not in sys.argv: v7(b)
@@ -525,6 +659,7 @@ with sync_playwright() as pw:
     if '--only-v10' not in sys.argv: v9(b)
     if '--only-v10' not in sys.argv or '--ui1' in sys.argv: ui1(b)
     if '--only-v10' not in sys.argv or '--v11' in sys.argv: v11(b)
+    if '--only-v10' not in sys.argv or '--v12' in sys.argv: v12(b)
     if ONLINE and '--only-v10' not in sys.argv: online(b)
     if ONLINE and '--no-v10' not in sys.argv: v10(b)
     b.close()

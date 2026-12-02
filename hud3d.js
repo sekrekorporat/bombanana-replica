@@ -156,7 +156,7 @@ const H = {
   place(b, now) {
     const cam = V.camera; const [vw, vh] = V.size();
     cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-    const t = (now - b.t0) / 1000, own = b.kind === 'own', lean = V.focus >= 0 && V.role !== 'mute';
+    const t = (now - b.t0) / 1000, own = b.kind === 'own', lean = (V.focus >= 0 && V.role !== 'mute') || !!(V.bookLean && V.role === 'mute');   /* v12: Mute leaned in over its book */
     /* on-screen size: the canvas is 512 wide, the bubble inside it b.bw wide */
     const land = vw > vh; let Wpx = clamp(vw * 0.4, 215, 330) * (own ? 0.68 : 1) * (lean ? 0.88 : 1);
     if (lean && land) { const gut = (vw - vh) / 2 - 14; if (gut >= 150) Wpx = Math.min(Wpx, gut * b.cw / b.bw); }   /* leaned in on a wide screen: bubbles live in the side gutters, never on the module you work on */
@@ -188,6 +188,26 @@ const H = {
     b.ndc = [nx, ny]; b.pinned = pinned;
     b.box = [Math.round((nx + 1) / 2 * vw - bwPx / 2 - tailPx), Math.round((1 - (ny + hh)) / 2 * vh), Math.round(bwPx), Math.round(Hpx)];
   },
+  /* v12: two bubbles pinned to the same spot (top edge on phones, leaned in) must not cover each other: the newest stays where it is,
+     an older one moves beside it (right, then left), below it only on roomy views (not phone-sized, not leaned in), else fades out in 0.4 s */
+  stack() {
+    if (this.bub.length < 2) return; const [vw, vh] = V.size(); const cam = V.camera; const placed = []; const now = performance.now();
+    const lean = V.focus >= 0 || !!(V.bookLean && V.role === 'mute'), compact = vw < 700 || vh < 500, narrow = vw < 700 && vw < vh;
+    const hit = (a, c) => a[0] < c[0] + c[2] && c[0] < a[0] + a[2] && a[1] < c[1] + c[3] && c[1] < a[1] + a[3];
+    const xMax = vw - (narrow ? 72 : 10);
+    const move = (b, dx, dy) => { b.box[0] += dx; b.box[1] += dy; b.ndc[0] += 2 * dx / vw; b.ndc[1] -= 2 * dy / vh; b.sp.position.set(b.ndc[0], b.ndc[1], 0.2).unproject(cam); b.pinned = true; };
+    for (const b of [...this.bub].sort((x, y) => y.t0 - x.t0)) {
+      for (let n = 0; n < 4; n++) {
+        const o = placed.find(c => hit(b.box, c)); if (!o) break;
+        const cand = [[o[0] + o[2] + 6 - b.box[0], 0], [o[0] - 6 - b.box[2] - b.box[0], 0]];
+        if (!lean && !compact) cand.push([0, o[1] + o[3] + 4 - b.box[1]]);
+        const ok = cand.find(([dx, dy]) => { const r = [b.box[0] + dx, b.box[1] + dy, b.box[2], b.box[3]]; return r[0] >= 10 && r[0] + r[2] <= xMax && r[1] + r[3] <= vh - 8 && !placed.some(c => hit(r, c)); });
+        if (!ok) { b.dur = Math.min(b.dur, (now - b.t0) / 1000 + 0.4); break; }
+        move(b, ok[0], ok[1]);
+      }
+      placed.push(b.box);
+    }
+  },
   drop(b) { V.scene.remove(b.sp); b.tex.dispose(); b.sp.material.dispose(); },
   clear() { for (const b of this.bub) this.drop(b); this.bub = []; },
   active() { return this.bub.length > 0; },
@@ -199,6 +219,7 @@ const H = {
     if (!this.bub.length) return;
     const now = performance.now();
     this.bub = this.bub.filter(b => { if ((now - b.t0) / 1000 >= b.dur) { this.drop(b); return false; } this.place(b, now); return true; });
+    this.stack();
     V.lastR = 0;
   },
 

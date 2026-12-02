@@ -336,7 +336,7 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
 ### v11 DG – in-world HUD (this release)
 - DG1 In 3D, Blind and Deaf get the bare scene on EVERY screen size (class `dg` on #game): the canvas fills the window on desktop and
   phone; the top card (chips, timer, level name), the gesture strip and the chat log are not shown. Settings → "Classic HUD"
-  (`bnr_settings.hud='classic'`, `?hud=classic|world`) brings the v10 layout back. Mute keeps the v10 layout (page + chat log) until the 3D book (v12);
+  (`bnr_settings.hud='classic'`, `?hud=classic|world`) brings the v10 layout back. Mute kept the v10 layout until v12 (now: BK below; Classic HUD keeps it);
   it gets the DG3 name plates in its van cam, but no bubbles (they would cover the monkeys in the small view). The 2D view always uses the classic layout.
 - DG2 Time and strikes live on the case: the lid LCD (also shows the level name under the X row; Blind's LCD stays blank), plus a small
   green "bay clock" strip above every module (mm:ss and ✖n/max), so you can still read the time when you lean in. Not drawn for Blind.
@@ -358,5 +358,25 @@ Look (sean 33825 "not a low poly copy"): smooth normals, rounded/bevelled shapes
   timer and strikes, absent for Blind; J40 DG3 plates carry names, hidden for Blind; J41 DG4 chat → bubble over the speaker, scribble for
   Deaf (online: e2e.py J4), pinned inside the screen when leaned in, gone after its time; J42 DG5 dock buttons clickable, chat opens with 💬 and T, a module
   tap still works; classic HUD setting restores the v10 layout.
+### v12 BK – Mute's 3D book (this release)
+- BK1 In 3D with the world HUD, Mute gets the same bare full-screen van as Blind/Deaf (#game `dg mbook`): no flat manual page, no ~70 px
+  van strip (also on landscape phones). An open red ring binder is held at the bottom of the view; the others and the wrapped present are
+  above it. Mute never sees the bomb. The book is held: it follows Mute's real camera (seat head), not the overview target.
+  The right page is the real manual DOM (manualHTML) laid on the 3D page with three.js r170 CSS3DRenderer (vendor/CSS3DRenderer.js, MIT):
+  crisp, translated by i18n, scrollable. The left page is a canvas texture (cover sheet). Name plates + speech bubbles like Blind/Deaf.
+- BK2 Tap/touch the book = lean in: the book comes up so the right page fills the free part of the screen at 1:1 CSS pixels (text ≥ 14 px
+  on 1280×800, 390×844, 844×390). The first tap only lifts the book (never flips). Tap beside the page, ↩ on the page or Esc = lean back.
+  Leaned in: bubbles sit in the side gutters (wide) or the top strip (portrait), the gesture pad hides, no control covers the page.
+- BK3 Flip: the tabs on the page, ←/→ (PageUp/PageDown) or a horizontal swipe on the page while leaned in; no wrap at the ends. Every flip
+  swings a loose 3D page over the rings and bumps the pose counter `pg` (the others see the binder flip). Every manual page is reachable.
+- BK4 Kitchen timer: a clip-on timer on the left page and the page header show Mute's time and strikes (✖n/max).
+- BK5 Props: tapping the van radio = sound on/off (same as 🔊); the green EXIT sign on the front wall = leave (asks first).
+- BK6 Settings → Classic HUD, `?hud=classic` or Mute's 🟦 2D button give the v10 page (van cam + flat manual) back. A re-render (strike,
+  state update) never moves the leaned-in page.
+- BK7 zh: the page in the book is Chinese and readable when leaned in on 390×844.
+- Journeys (tests/e2e_new.py v12(), `--only-v12`; 1280×800, 390×844 touch, 844×390 touch): J43 BK1, J44 BK2 (corner check: every corner
+  of the leaned-in page reaches the page), J45 BK3 (key/swipe/tab, all pages), J46 BK4 (+ strike keeps the page), J47 BK5, J48 BK7,
+  J49 bubbles never under the page, J50 BK6.
+
 - Known differences after v11: Mute's manual is still a DOM book (v12); dock buttons are icons, not props yet (v12/v14); models are
   still the v10 shapes (v13).

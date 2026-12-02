@@ -80,7 +80,7 @@ def run(br):
     a = A(p)
     check('J14 rigs installed: 3 articulated monkeys (arms, head)', a['installed'] and set(a['rigs']) == {'blind', 'mute', 'deaf'}, a['installed'])
     p.evaluate("()=>Avatars3D.gesture('mute','yes',null,'deaf')")
-    try: p.wait_for_function("()=>Avatars3D.rigs.mute.userData.rig.arms[-1].cur.sx<-1.0", timeout=6000)   # wait for the pose, not for a number of frames
+    try: p.wait_for_function("()=>{const c=Avatars3D.rigs.mute.userData.rig.arms[-1].cur;return c.sx<-1.0&&c.f&&c.f[0]<0.3&&Math.min(...c.f.slice(1))>0.7;}", timeout=6000)   # wait for the whole pose (arm AND fingers), not for a number of frames: after a view switch SwiftShader can stall frames ~1-2 s
     except Exception: pass
     p.wait_for_timeout(250)
     a = A(p)['rigs']['mute']
@@ -174,7 +174,8 @@ def run(br):
     view(q, 'mute')
     q.wait_for_timeout(400)
     vb = q.locator('#mute3d').bounding_box()
-    check('J16 phone: Mute van cam fits on screen and leaves room for the manual', vb is not None and vb['height'] <= 844 * 0.36 and vb['width'] <= 390, vb)
+    bk = q.evaluate("()=>document.getElementById('game').classList.contains('mbook')")
+    check('J16 phone: Mute van cam fits on screen (classic: leaves room for the manual; v12 book: the van fills the screen with the book in it)', vb is not None and vb['width'] <= 390 and (vb['height'] <= 844 * 0.36 if not bk else vb['height'] <= 844), (vb, bk))
     gest(q, 'n4', tap=True); q.wait_for_timeout(900)
     check('J16 phone: Mute 4 fingers in the van cam', A(q)['rigs']['mute']['anim'] == 'n4')
     q.screenshot(path=f'{SHOTS}/a_phone_mute.png')

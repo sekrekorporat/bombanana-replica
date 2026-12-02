@@ -146,6 +146,8 @@ def solo_tests(browser):
     view(p, 'mute')
     check('J3/V5 Mute sees the manual + van cam, never the bomb, no chat input', p.locator('.manual').count() == 1 and p.locator('#main canvas').count() == p.locator('#mute3d canvas').count() == 1
           and p.evaluate("()=>!Bomb3D.bomb.visible&&Avatars3D.cloth.visible") and not p.is_visible('#chatin'))
+    if p.evaluate("()=>!!(window.Book3D&&Book3D.on)"):   # v12 BK2: in the 3D book the first tap only lifts the book; lean in first
+        p.evaluate("()=>Book3D.setLean(true)"); p.wait_for_function("()=>!Book3D.busy()", timeout=8000)
     p.click('.mtab[data-page="cable"]')
     check('J3 Manual Cable page shows the lookup table', 'cables' in p.inner_text('.mpage') and p.locator('.mpage table').count() == 1)
     # gestures (R4/J8)
@@ -157,7 +159,8 @@ def solo_tests(browser):
     gest(p, 'wave'); p.wait_for_timeout(200)
     check('J8 R4 Blind can still send a gesture (stays invisible to Blind)', p.locator('#gest .gi').count() == 0)
     view(p, 'mute')
-    check('J8 switching back to Mute shows the gestures again', p.locator('#gest .gi').count() >= 2 and p.is_visible('#gest'))
+    bk = p.evaluate("()=>!!(window.Book3D&&Book3D.on)")   # v12: Mute's full-screen book scene has no flat gesture strip (gestures are the monkeys' arms, like Blind/Deaf in v11); the strip keeps the record
+    check('J8 switching back to Mute shows the gestures again (v12 book: strip records them, the scene shows the arms)', p.locator('#gest .gi').count() >= 2 and (p.is_visible('#gest') or bk), bk)
     view(p, 'blind')
     check('J8 solo has no voice button', not p.is_visible('#btnMic'))
     p.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); p.fill('#chatin', 'what colour is cable one'); p.press('#chatin', 'Enter'); p.wait_for_timeout(200)
@@ -297,6 +300,8 @@ def online_tests(browser):
             pg.add_script_tag(path=os.path.join(HERE, 'solver.js')); pg.evaluate("document.scripts[document.scripts.length-1].dataset.solver=1")
     check('J4 all three see their role view (3D bomb x2, manual)', B.evaluate("()=>BN.Board.mode") == '3d' and D.evaluate("()=>BN.Board.mode") == '3d' and M.locator('.manual').count() == 1 and M.evaluate("()=>!Bomb3D.bomb.visible"))
     # R5 Blind's hand -> Deaf sees it
+    try: B.wait_for_function("()=>Bomb3D.settled()", timeout=8000)   # v12: the camera must be still before we pick the hover point (3 browsers share one CPU; the Mute host's first book frame is slow on SwiftShader)
+    except Exception: pass
     pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
     B.mouse.move(pt['x'], pt['y']); B.mouse.move(pt['x'] + 2, pt['y'] + 1); D.wait_for_timeout(900)
     check('J4 R5 Blind hovers a module part -> Deaf sees the hand', D.evaluate("()=>BN.C.points.some(x=>x.from==='blind'&&x.mod===0)"))
@@ -304,7 +309,8 @@ def online_tests(browser):
     check('R6 Deaf cannot point for Blind any more (host drops it)', not B.evaluate("()=>BN.C.points.some(x=>x.mod===1)"))
     B.evaluate("()=>BN.chatOpen&&BN.chatOpen(true)"); B.fill('#chatin', 'banana time'); B.press('#chatin', 'Enter'); M.wait_for_timeout(800)
     hb = [P_.evaluate("()=>(window.Bomb3D&&Bomb3D.hud?Bomb3D.hud.state().bubbles:[]).map(b=>[b.role,b.kind,b.text])") for P_ in (B, M, D)]
-    check('J4 DG4 the chat line is a speech bubble: own for Blind, a scribble over Blind for Deaf; Mute keeps the chat log (no bubble in the small van cam)', ['blind', 'own', 'banana time'] in hb[0] and hb[1] == [] and ['blind', 'muffled', ''] in hb[2], hb)
+    mbk = M.evaluate("()=>!!(window.Book3D&&Book3D.on)")   # v12: Mute in its full-screen book scene gets bubbles too; classic Mute keeps the chat log
+    check('J4 DG4 the chat line is a speech bubble: own for Blind, a scribble over Blind for Deaf, words over Blind for Mute (v12 book; classic Mute: no bubble)', ['blind', 'own', 'banana time'] in hb[0] and hb[1] == ([['blind', 'text', 'banana time']] if mbk else []) and ['blind', 'muffled', ''] in hb[2], (hb, mbk))
     check('J4 Blind chat -> Mute reads it', 'banana time' in M.inner_text('#chatlog'))
     check("J4 Blind chat -> Deaf can't read it", 'banana time' not in D.inner_text('#chatlog') and 'muffled' in D.inner_text('#chatlog'))
     gest(M, 'n4'); D.wait_for_timeout(800)
@@ -338,6 +344,8 @@ def adbg(p):
 
 def pose_tests(h, B, M, D):
     # J15 P1-P4: avatar poses sync over PeerJS, host-relayed, never to Blind
+    try: B.wait_for_function("()=>Bomb3D.settled()", timeout=8000)   # v12: the camera must be still before we pick the hover point (3 browsers share one CPU; the Mute host's first book frame is slow on SwiftShader)
+    except Exception: pass
     pt = B.evaluate("()=>{const r=BN.Board.regions[0][0];return BN.Board.where(0,r.id)}")
     for k in range(6):
         B.mouse.move(pt['x'] + k, pt['y'] + (k % 2)); B.wait_for_timeout(120)

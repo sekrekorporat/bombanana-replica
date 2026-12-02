@@ -418,3 +418,33 @@ details{text-align:left;margin:8px 0}
  #game.dg.lean #controls #btnMenu,#game.dg.lean #controls #btnView,#game.dg.lean #controls #btnSound{display:none!important}
  #game.dg .b3keys{display:none}
 }
+/* ---------- v12 BK: Mute's 3D book (full-screen van, the manual page laid on the binder with CSS3D) ---------- */
+#game.dg.mbook #main{display:block!important}
+#game.dg.mbook #main .mute3d{position:absolute;inset:0;height:100%!important;width:100%;min-height:0!important;max-height:none!important;margin:0!important;border-radius:0;background:#101820}
+#game.dg.mbook .mute3d .vchint{display:none}
+.bk3layer{position:absolute!important;left:0;top:0;z-index:2;pointer-events:none}
+.bkpage{position:relative;display:flex;flex-direction:column;background:#fdfcf6;border-radius:4px 10px 10px 4px;overflow:hidden;box-shadow:inset 6px 0 10px -6px rgba(0,0,0,.35);pointer-events:auto;cursor:zoom-in;font-size:var(--bkfs,16px)}
+.bkpage.leaned{cursor:auto}
+.bkhead{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px 4px 10px;background:#efe6c8;border-bottom:2px solid #d8ceaa;font-family:system-ui,sans-serif}
+.bkclip{font:700 15px "DejaVu Sans Mono","Courier New",monospace;color:#8dff7a;background:#07140b;border:2px solid #2a2f3a;border-radius:7px;padding:2px 8px;white-space:nowrap}
+.bkhint{font-size:14px;color:#5b513a;flex:1;text-align:center}
+.bkpage.leaned .bkhint{visibility:hidden}
+.bkback{display:none;min-width:40px;min-height:36px;font-size:18px;padding:2px 10px;border-radius:10px;background:#d8ceaa;color:#2a2418;border:0}
+.bkpage.leaned .bkback{display:block}
+.bkbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+.bkpage:not(.leaned) .bkbody{overflow:hidden}
+.bkbody .manual{border-radius:0;border:0;box-shadow:none;padding:4px;min-height:100%;font-size:1em}
+.bkbody .mtabs{gap:6px;padding:6px 4px}
+.bkbody .mtab{font-size:14px;padding:6px 9px}
+.bkbody .mpage{font-size:1em;line-height:1.4}
+.bkbody .mpage table{font-size:15px;width:100%;max-width:100%;table-layout:fixed}
+.bkbody .mpage td,.bkbody .mpage th{overflow-wrap:anywhere;word-break:break-word;padding:3px 2px;hyphens:auto}
+.bkbody .mpage img,.bkbody .mpage svg,.bkbody .mpage canvas{max-width:100%;height:auto}   /* v12: a sideways swipe flips the page, so nothing may need horizontal scrolling */
+.bkbody .manual .mpage.flip{animation:mfade .25s ease both}   /* in the 3D book the loose 3D page does the flip; the flat rotateY flip skewed the page and widened it for a moment */
+.bkbody .manual .mpage{margin-left:0}.bkbody .manual .mpage::before{display:none}
+#game.dg.mbook.lean .avui{display:none}
+#game.dg.mbook .mute3d canvas.c3d{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
+#game.dg.mbook .b3ui{display:none!important}
+#game.dg.mbook .avui{left:auto;right:12px;bottom:84px;align-items:flex-end}
+@media (max-width:699px) and (orientation:portrait){#game.dg.mbook .avui{right:auto;left:8px;bottom:12px;align-items:flex-start}}
+@media (max-height:540px){#game.dg.mbook .avui{right:auto;left:8px;bottom:8px;align-items:flex-start}}

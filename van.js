@@ -126,12 +126,17 @@ export function buildVan(THREE, o) {
   const dresser = new THREE.Group(); dresser.position.set(-X + 1.2, FLOOR, -1.2); g.add(dresser);
   add(new THREE.BoxGeometry(2.0, 2.6, 3.6), mat(0x8a4b22), 0, 1.3, 0, dresser);
   for (const z of [-1, 0, 1]) add(new THREE.SphereGeometry(0.15, 6, 5), mat(0x333344), 1.02, 1.6, z * 1.1, dresser);
-  add(new THREE.BoxGeometry(1.1, 0.7, 1.6), mat(0x9ad7e6), 0, 2.95, -0.6, dresser);
+  const radio = add(new THREE.BoxGeometry(1.1, 0.7, 1.6), mat(0x9ad7e6), 0, 2.95, -0.6, dresser); radio.userData.radio = true;   /* v12 BK5: tap the radio = sound on/off */
   add(new THREE.CylinderGeometry(0.27, 0.27, 0.1, 12), mat(0x222222), 0.56, 2.95, -0.95, dresser).rotation.z = Math.PI / 2;
   add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), mat(0xbbbbbb), 0, 3.6, -0.1, dresser).rotation.x = 0.4;
   // hazard triangle sign + a 'no smoking'-style poster with an original pictogram (banana + bomb), back-left wall
   const signTex = canvasTex(256, 224, (c) => { c.fillStyle = '#f7cf1f'; c.beginPath(); c.moveTo(128, 6); c.lineTo(250, 218); c.lineTo(6, 218); c.closePath(); c.fill(); c.lineWidth = 10; c.strokeStyle = '#222'; c.stroke();
     c.fillStyle = '#222'; c.beginPath(); c.arc(128, 150, 14, 0, 7); c.fill(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 3; c.beginPath(); c.moveTo(128, 150); c.arc(128, 150, 52, a - .5, a + .5); c.closePath(); c.fill(); } });
+  /* v12 BK5: a green EXIT sign on the front wall; tapping it = leave the game (asks first) */
+  const exitTex = canvasTex(256, 128, (c) => { c.fillStyle = '#1f9d4a'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#eaffef'; c.lineWidth = 8; c.strokeRect(6, 6, 244, 116);
+    c.fillStyle = '#fff'; c.font = '900 54px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('EXIT', 150, 66);
+    c.fillRect(30, 34, 34, 62); c.fillStyle = '#1f9d4a'; c.beginPath(); c.arc(56, 66, 4, 0, 7); c.fill(); });
+  const exitSign = add(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshBasicMaterial({ map: exitTex }), 6.4, 2.35, ZF + 0.08); exitSign.userData.exit = true;   /* front wall, top right: in view from every seat */
   const sign = add(new THREE.PlaneGeometry(2.2, 1.9), new THREE.MeshBasicMaterial({ map: signTex, transparent: true }), -X + 0.12, 3.9, 4.2); sign.rotation.y = Math.PI / 2;
   const posTex = canvasTex(384, 128, (c, w, h) => { c.fillStyle = '#ffd34d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1b3478'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#e4382b'; c.font = 'bold 52px sans-serif'; c.fillText('NO PEELING', 30, 82); });
   const poster = add(new THREE.PlaneGeometry(3.4, 1.15), new THREE.MeshBasicMaterial({ map: posTex }), -0.9, 2.75, ZF - 1.3); poster.rotation.z = -0.05; poster.scale.setScalar(0.8);
@@ -177,10 +182,12 @@ export function buildVan(THREE, o) {
           toss = { a: ball.position.clone(), b: top, h: 3.5, d: 1.1, t0, next: { a: top, b: ballHome.clone(), h: score ? 0.3 : 1.5, d: 0.9 } }; return score ? 'ball:score' : 'ball:miss'; }
         if (o === door) { fridgeOpen = !fridgeOpen; return 'fridge'; }
         if (o.userData && o.userData.bananaBox) return 'banana';
+        if (o.userData && o.userData.radio) return 'radio';
+        if (o.userData && o.userData.exit) return 'exit';
       }
       return null;
     },
-    props: [ball, door, box], loose,
+    props: [ball, door, box, radio, exitSign], radio, exitSign, loose,
     update(t) { for (const f of anim) f(t); },
   };
 }

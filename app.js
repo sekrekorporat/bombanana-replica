@@ -292,14 +292,23 @@ function strikesHTML(S){if(S.maxStrikes>4)return `<i class="x ${S.strikes?'on':'
 function renderGame(){
   const S=C.S;if(!S)return;show('game');const role=myRole();
   const g=$('#game');g.className='screen role-'+role+(C.L&&C.L.solo?' solo':'');
+  if(window.Bomb3D&&!Bomb3D.onProp)Bomb3D.onProp=w=>{if(w==='radio'){$('#btnSound').click();toast('📻 '+(SFX.on?'🔊':'🔇'));}else if(w==='exit')$('#btnMenu').click();};   /* v12 BK5: radio = sound, EXIT sign = leave */
   renderTop();if(window.ABus)ABus.setRole(role);SFX.duck=role==='blind'?0.45:1;   // Blind needs to hear the module sounds over the music // A2: Deaf hears everything through the muffle filter
   $('#strikes').innerHTML=strikesHTML(S);
   $('#lvlname').innerHTML=role==='blind'?'<span class="scribble">▒▒▒▒▒</span>':esc(S.levelName);
   if(role==='mute'){
     Board.unmount();const key=S.seed+':manual';
-    if(C.bombKey!==key||!$('#main .manual')){$('#main').classList.remove('m3d');$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
-    if(window.Avatars3D&&Board.pref()!=='2d')Avatars3D.mountMute($('#main')); // van cam: Mute sees the monkeys' gestures, not the bomb
-  }else{C.bombKey=null;Board.show(S,role);}
+    if(muteBook()){   /* SPEC v12 BK1: Mute sits in the van full screen; the manual is the right page of the 3D binder (CSS3D) */
+      const old=$('#main > .manual');if(old)old.remove();$('#main').classList.remove('m3d');
+      if(!document.getElementById('mute3d'))Avatars3D.mountMute($('#main'));g.classList.add('mbook','dg');if(Book3D.lean)g.classList.add('lean');Book3D.show(true);   /* dg/lean before show(): show() measures the box, and className was just reset */
+      const body=Book3D.body;if(C.bombKey!==key||!body.querySelector('.manual')){body.innerHTML=manualHTML(S,C.page);C.bombKey=key;}
+      {const b=$('#btnView');if(b){b.textContent='🟦 2D';b.classList.remove('hidden');}}
+    }else{
+      if(window.Book3D)Book3D.show(false);if(!$('#main > .manual'))C.bombKey=null;
+      if(C.bombKey!==key||!$('#main > .manual')){$('#main').classList.remove('m3d');$('#main').innerHTML=manualHTML(S,C.page);C.bombKey=key;}
+      if(window.Avatars3D&&Board.pref()!=='2d')Avatars3D.mountMute($('#main')); // van cam: Mute sees the monkeys' gestures, not the bomb
+    }
+  }else{C.bombKey=null;if(window.Book3D)Book3D.show(false);Board.show(S,role);}
   applyPoints();applyHazards(true);
   // chat input rights
   const canType=role==='blind'||role==='deaf';
@@ -313,18 +322,21 @@ function renderGame(){
 /* SPEC v11 DG1/DG5: the in-world HUD. `dg` = bare scene for Blind and Deaf in 3D on every screen size (Mute keeps the v10 page until the
    3D book, but gets plates + bubbles in its van cam). Settings -> Classic HUD or ?hud=classic brings the v10 layout back. */
 function hudWorld(){let q='';try{q=new URLSearchParams(location.search).get('hud')||'';}catch(e){}if(q==='classic')return false;if(q==='world')return true;let st={};try{st=JSON.parse(localStorage.getItem('bnr_settings')||'{}');}catch(e){}return st.hud!=='classic';}
-function hudDg(){return Board.is3d()&&myRole()!=='mute'&&hudWorld();}
+function hudDg(){return hudWorld()&&(myRole()==='mute'?muteBook():Board.is3d());}
+/* SPEC v12 BK1: Mute gets the 3D book (full-screen van) when the world HUD is on and 3D works; Classic HUD / 2D keep the v10 page */
+function muteBook(){return hudWorld()&&!!window.Book3D&&!!window.Avatars3D&&Board.pref()!=='2d'&&Board.can3d();}
+function manualBox(){const b=window.Book3D&&Book3D.body;return b&&b.isConnected&&$('#game').classList.contains('mbook')?b:$('#main');}
 function chatOpen(v){const g=$('#game');C.chatOpen=!!v&&hudDg()&&!$('#chatform').classList.contains('hidden');g.classList.toggle('chatopen',C.chatOpen);const b=$('#btnChat');if(b)b.classList.toggle('on',C.chatOpen);const i=$('#chatin');if(C.chatOpen){try{i.focus({preventScroll:true});}catch(e){i.focus();}}else if(document.activeElement===i)i.blur();return C.chatOpen;}
 function dockIcons(){for(const b of document.querySelectorAll('#controls button')){const t=(b.textContent||'').trim();const ico=t.split(/\s+/)[0]||'';if(b.dataset.ico!==ico)b.dataset.ico=ico;const two=/\s/.test(t);if(b.classList.contains('ico')!==two)b.classList.toggle('ico',two);}}
 function hudSync(){
-  const g=$('#game'),S=C.S,L=C.L,role=myRole();if(!S)return;const dg=hudDg();const T=s=>{try{return window.I18N&&I18N.t?I18N.t(s):s;}catch(e){return s;}};
-  g.classList.toggle('dg',dg);g.classList.toggle('lean',Board.is3d()&&!!window.Bomb3D&&Bomb3D.focus>=0);if(!dg)C.chatOpen=false;g.classList.toggle('chatopen',!!C.chatOpen);
+  const g=$('#game'),S=C.S,L=C.L,role=myRole();if(!S)return;if(role==='mute'&&muteBook()!==g.classList.contains('mbook')&&!C._hs){C._hs=1;try{renderGame();}finally{C._hs=0;}return;}   /* v12: Classic HUD / 2D switch while viewing Mute */const dg=hudDg();const T=s=>{try{return window.I18N&&I18N.t?I18N.t(s):s;}catch(e){return s;}};
+  g.classList.toggle('dg',dg);g.classList.toggle('lean',(Board.is3d()&&!!window.Bomb3D&&Bomb3D.focus>=0)||(role==='mute'&&!!window.Book3D&&Book3D.on&&Book3D.lean));if(!dg)C.chatOpen=false;g.classList.toggle('chatopen',!!C.chatOpen);
   const canType=role==='blind'||role==='deaf';const bc=$('#btnChat');if(bc){bc.classList.toggle('hidden',!(dg&&canType));bc.classList.toggle('on',!!C.chatOpen);}
   dockIcons();
   if(window.Bomb3D&&Bomb3D.hud&&Bomb3D.ok){const names={};for(const r of ROLE_KEYS){const p=L&&L.players.find(x=>x.role===r);names[r]=L&&L.solo?T(ROLES[r].short):(p?p.name:'');}
     Bomb3D.hud.setInfo({on:hudWorld()&&(Board.is3d()||role==='mute'),names,level:role==='blind'?'':T(String(S.levelName||''))});}
 }
-function hudChat(m){const role=myRole();const hud=window.Bomb3D&&Bomb3D.hud;if(!hud||!hud.on||!Board.is3d()||role==='mute')return;   /* Mute keeps the chat log until its view is full-screen too (v12): bubbles would cover the monkeys in the small van cam */
+function hudChat(m){const role=myRole();const hud=window.Bomb3D&&Bomb3D.hud;if(!hud||!hud.on||!hudDg())return;   /* v12: Mute gets bubbles too once its view is the full-screen book scene (classic Mute keeps the chat log) */
   const own=m.from===role,canRead=role!=='deaf'||m.from==='deaf',alarm=C.haz.has('alarm');
   hud.say(m.from,m.text,{kind:own?'own':(alarm||!canRead?'muffled':'text'),name:m.name,blind:role==='blind'});}
 function renderChat(){
@@ -463,7 +475,7 @@ window.closeOverlay=closeOverlay;
 function initGameInput(){
   const main=$('#main');
   main.addEventListener('click',e=>{
-    const tab=e.target.closest('.mtab');if(tab&&tab.dataset.page!==C.page){C.page=tab.dataset.page;$('#main').innerHTML=manualHTML(C.S,C.page);$('#main').scrollTop=0;const mp=$('#main .mpage');if(mp)mp.classList.add('flip');if(window.Avatars3D&&Avatars3D.turnPage)Avatars3D.turnPage();if(SFX.page)SFX.page();}   /* SPEC B11b page flip */
+    const tab=e.target.closest('.mtab');if(tab&&tab.dataset.page!==C.page){C.page=tab.dataset.page;const mb=manualBox();mb.innerHTML=manualHTML(C.S,C.page);mb.scrollTop=0;const mp=mb.querySelector('.mpage');if(mp)mp.classList.add('flip');if(window.Avatars3D&&Avatars3D.turnPage)Avatars3D.turnPage();if(SFX.page)SFX.page();}   /* SPEC B11b page flip */
   });
   main.addEventListener('contextmenu',e=>e.preventDefault());
   // a tap that ends the game must not land on the result buttons that pop up under the finger
@@ -474,7 +486,7 @@ function initGameInput(){
   window.addEventListener('keydown',e=>{const tg=document.activeElement?document.activeElement.tagName:'';if((e.key==='t'||e.key==='T'||(e.key==='Enter'&&!/BUTTON|SELECT|A/.test(tg)))&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&C.S&&C.S.phase==='play'&&hudDg()&&!C.chatOpen&&!/INPUT|TEXTAREA/.test(tg)&&!$('#game').classList.contains('hidden')&&$('#overlay').classList.contains('hidden')&&!$('#chatform').classList.contains('hidden')){e.preventDefault();chatOpen(true);}});
   new MutationObserver(dockIcons).observe($('#controls'),{subtree:true,childList:true,characterData:true});
   $('#btnPoint').onclick=()=>{C.pointMode=!C.pointMode;$('#btnPoint').classList.toggle('on',C.pointMode);$('#btnPoint').textContent=C.pointMode?'✋ Feel: ON':'✋ Feel';toast(C.pointMode?'✋ Feel mode: taps only touch (read Braille, listen) without pressing':'👆 Press mode');};
-  $('#btnView').onclick=()=>{Board.setPref(Board.is3d()?'2d':'3d');if(C.S)renderGame();};
+  $('#btnView').onclick=()=>{const is=myRole()==='mute'?Board.pref()!=='2d':Board.is3d();Board.setPref(is?'2d':'3d');if(C.S)renderGame();};   /* v12: Mute's 🟦 2D = the flat manual page */
   window.addEventListener('resize',()=>{if(Board.is3d())Bomb3D.resize();});
   $('#btnEmote').onclick=()=>openWheel();
   window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat&&C.S&&C.S.phase==='play'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!$('#game').classList.contains('hidden'))openWheel();});

@@ -1,4 +1,29 @@
-# BOMBANANA handoff — Full 3D, after job 1 (2 Dec 2026, 09:25–11:15)
+# BOMBANANA handoff — Full 3D, after job 2 (v12, 2 Dec 2026 11:31–13:50; cut off 11:53 by account usage, resumed 11:54)
+
+## v12 (job 2): BK Mute's 3D book — see SPEC "v12 BK"
+- New file book3d.js (`Bomb3D.book` / `window.Book3D`): red ring binder held at the bottom of Mute's full-screen view; right page = the real
+  manual DOM (manualHTML) placed with vendor/CSS3DRenderer.js (three r170, MIT, import fixed to ./three.module.min.js) in a `.bk3layer`
+  over the canvas; left page = canvas texture (MeshBasic so it matches the DOM page's brightness) with a clip-on kitchen timer.
+  Hooks V.frame (update + renderCss after each WebGL render), V.tap (first tap on the book = lean, tap elsewhere while leaned = lean back),
+  V.resize, Avatars3D.busy/turnPage. `state()` for tests. setLean(v), flip(d), show(on).
+- The book pose is computed in CAMERA space (`lp`/`lq`, then composed with V.camera.matrixWorld each frame). LESSON: Mute's real camera is
+  the seat head (≈0.85 world units in front of V.tcam), so a pose built from tcam/tlook put the book off the bottom of a phone screen.
+- app.js: muteBook() (world HUD + 3D possible + pref not 2D) → `#game.dg.mbook`, manual rendered into Book3D.body (manualBox()); Classic HUD,
+  `?hud=classic` and 🟦 2D give the v10 page back; hudSync re-renders when that choice flips. Mute gets bubbles (hudChat uses hudDg()).
+  Bomb3D.onProp: radio = 🔊 toggle, EXIT sign = ✖ leave (confirm). van.js: radio.userData.radio, new EXIT sign on the front wall.
+- LESSON (strike bug): renderGame resets #game.className; Book3D.show() measured the box before `dg` was back (378×250 instead of
+  390×844) and kept that size; also board.js onFocus(-1) (called by overview() in every resize) removed `lean`. Fixes: add `dg`/`lean`
+  before show(), update() re-checks V.size() every frame, onFocus keeps `lean` while the book is leaned. J46 now checks a strike.
+- Wide manual tables overflowed the 310 px phone page and could not be scrolled (sideways swipe = flip): tables are fixed-layout 100 %
+  width with wrapping cells; J45 checks scrollWidth on every page.
+- hud3d.js stack(): bubbles that overlap — at the seat older ones move below the newest; leaned in (module or book) the older one fades
+  out in 0.4 s instead (no room below the top strip without covering the page/module).
+- SwiftShader: the first lean-in stalls rAF for ~1–2.5 s once (warm-up; the Blind view also stalls ~2 s at game start), then ~55 fps.
+  Tests wait for conditions; real-phone fps still needs a human.
+- Tests: e2e_new.py v12() = J43–J50 on 1280×800, 390×844 (touch), 844×390 (touch) + zh; `--only-v12`. e2e.py J3 leans in before tapping a
+  tab; e2e_avatars J16 accepts the full-screen book view. shot_eye.py now adds `<tag>_mutelean.png` / `_muteflip.png` (backup shot_eye.v11.bak).
+
+## Earlier: job 1 (v11, 09:25–11:15)
 
 Read first: SPEC.md section "Full 3D (FD)" (plan v11–v14 with acceptance checks) and /work/bombanana_research/RESEARCH_3D.md
 (sources; no need to redo the research). Skill: bombanana-game.
